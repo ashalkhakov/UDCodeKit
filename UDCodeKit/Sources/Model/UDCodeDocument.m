@@ -41,6 +41,8 @@ NSURL *UDURLOfLocation(NSString *location) {
     BOOL _mirroring;     // the custom document's text being put in the text model
     BOOL _applying;      // the text typed being given to the custom document
     BOOL _textPending;   // text typed that the custom document did not take
+    BOOL _textStale;     // the custom document changed since its text was put in the text model
+    NSUInteger _textShown;   // the text sessions showing the text
 }
 
 
@@ -96,10 +98,10 @@ NSURL *UDURLOfLocation(NSString *location) {
 
 - (instancetype)initWithCustomDocument:(id<UDCustomDocument>)customDocument URL:(NSURL *)URL
                     fileSystemProvider:(id<UDFileSystemProvider>)provider languageMode:(UDLanguageMode *)languageMode {
-    NSString *text = [customDocument respondsToSelector:@selector(textOfDocument)] ? [customDocument textOfDocument] : nil;
-    self = [self initWithText:text ?: @"" URL:URL fileSystemProvider:provider languageMode:languageMode];
+    self = [self initWithText:@"" URL:URL fileSystemProvider:provider languageMode:languageMode];
     if (!self) return nil;
     _customDocument = customDocument;
+    _textStale = YES;
     // the text's undo the model's: typing there and its edit of the model one step
     _textModel.undoManager = customDocument.undoManager;
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
@@ -258,9 +260,29 @@ NSURL *UDURLOfLocation(NSString *location) {
     return ok;
 }
 
+- (void)beginShowingText {
+    if (_textShown++ == 0) [self updateText];
+}
+
+- (void)endShowingText {
+    if (_textShown > 0) _textShown--;
+}
+
+- (void)updateText {
+    if (_textStale) [self _mirrorCustomDocument];
+}
+
 /// The custom document's text put in the text model, not as an edit of
-/// its own (its undo is the model's).
+/// its own (its undo is the model's), while a session shows it; else when
+/// it is next shown or read.
+- (void)_textOfCustomDocumentChanged {
+    _textPending = NO;
+    _textStale = YES;
+    if (_textShown > 0) [self _mirrorCustomDocument];
+}
+
 - (void)_mirrorCustomDocument {
+    _textStale = NO;
     if (![_customDocument respondsToSelector:@selector(textOfDocument)]) return;
     NSString *text = [_customDocument textOfDocument];
     _textPending = NO;
@@ -278,12 +300,12 @@ NSURL *UDURLOfLocation(NSString *location) {
 /// still to come: then once it is done).
 - (void)_customDocumentDidChange:(NSNotification *)note {
     NSUndoManager *undo = _customDocument.undoManager;
-    if (!_applying && !undo.isUndoing && !undo.isRedoing) [self _mirrorCustomDocument];
+    if (!_applying && !undo.isUndoing && !undo.isRedoing) [self _textOfCustomDocumentChanged];
     [[NSNotificationCenter defaultCenter] postNotificationName:UDCodeDocumentTextDidChangeNotification object:self];
 }
 
 - (void)_customDocumentDidUndo:(NSNotification *)note {
-    [self _mirrorCustomDocument];
+    [self _textOfCustomDocumentChanged];
     [[NSNotificationCenter defaultCenter] postNotificationName:UDCodeDocumentTextDidChangeNotification object:self];
 }
 

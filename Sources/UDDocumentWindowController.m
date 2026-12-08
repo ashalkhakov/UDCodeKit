@@ -885,7 +885,9 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 
 /// UDWorkspaceEditDocuments: an open file's model, for an edit to go through its editor.
 - (nullable UDTextModel *)textModelForFileURL:(NSURL *)url {
-    return [self _documentOfFileURL:url].textModel;
+    UDCodeDocument *document = [self _documentOfFileURL:url];
+    [document updateText];
+    return document.textModel;
 }
 
 /// The open document of the file at @a url, by its path (URLs of one file can
@@ -2081,9 +2083,20 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     for (UDCodeDocument *document in documents) [self _closeDocumentIfUnshown:document];
 }
 
-/// @a document, in no tab now: its session and its place in the workspace go.
+/// @a document, in no tab now: its session and its place in the workspace go;
+/// a custom document in no text tab: its text's session.
 - (void)_closeDocumentIfUnshown:(UDCodeDocument *)document {
-    if ([self _itemsForDocument:document].count > 0) return;
+    NSArray<UDTabBarItem *> *items = [self _itemsForDocument:document];
+    if (items.count > 0) {
+        for (UDTabBarItem *item in items) {
+            if ([[_editorTabs viewControllerForItem:item] isKindOfClass:[UDCodeEditorViewController class]]) return;
+        }
+        if (!document.customDocument) return;
+        [[self _sessionForDocument:document] close];
+        [_sessions removeObjectForKey:document];
+        [[NSNotificationCenter defaultCenter] removeObserver:self name:UDDiagnosticsDidChangeNotification object:document.diagnosticStore];
+        return;
+    }
     [[self _sessionForDocument:document] close];
     [_sessions removeObjectForKey:document];
     [_savedCopies removeObjectForKey:document];

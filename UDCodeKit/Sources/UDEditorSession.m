@@ -26,12 +26,14 @@
 
 @implementation UDEditorSession {
     NSMutableDictionary<NSNumber *, UDSymbolsRequest *> *_symbolRequests;
+    BOOL _closed;
 }
 
 - (instancetype)initWithDocument:(UDCodeDocument *)document {
     self = [super init];
     if (!self) return nil;
     _document    = document;
+    [document beginShowingText];
     _textStorage = [[UDTextModelTextStorage alloc] initWithTextModel:document.textModel];
     return self;
 }
@@ -187,6 +189,8 @@ static void UDTell(id target, SEL action, NSArray<UDDocumentSymbol *> *symbols) 
 }
 
 - (void)close {
+    if (!_closed) [_document endShowingText];
+    _closed = YES;
     [_lspCoordinator closeDocument];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }

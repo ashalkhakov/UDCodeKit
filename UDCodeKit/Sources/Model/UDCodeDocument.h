@@ -53,10 +53,21 @@ UDCODEKIT_EXPORT NSNotificationName const UDCodeDocumentFileURLDidChangeNotifica
 
 /// The extension's model it is of, when it is one's (UDCustomDocument.h: an
 /// archive, a decl as Core Data objects); nil: its text is its model. Its
-/// text is then the model's (-textOfDocument), kept as the model changes, and
-/// typing in it gives it back to the model; whether it is modified, saving,
-/// reverting and undo are the model's.
+/// text is then the model's (-textOfDocument), asked for only while a text
+/// session shows it (kept as the model changes) or when it is read
+/// (-updateText), and typing in it gives it back to the model; whether it
+/// is modified, saving, reverting and undo are the model's.
 @property (nonatomic, strong, readonly, nullable) id<UDCustomDocument> customDocument;
+
+/// A text session's (UDEditorSession's), for as long as it shows the text:
+/// a custom document's text is kept as its model changes while one does,
+/// and is brought up to date as the first begins.
+- (void)beginShowingText;
+- (void)endShowingText;
+/// A custom document's text brought up to date with its model, when the
+/// model changed while no session showed it: before its text is read
+/// outside one.
+- (void)updateText;
 
 /// Human-readable display name derived from fileURL.lastPathComponent,
 /// or "Untitled" for unsaved scratch buffers; an untitled one's may be

@@ -12,7 +12,8 @@
  *  redo its undoManager's while its editor is in front.
  *
  *  Its text, when it has one (-textOfDocument: a decl's), is what View >
- *  Open as Text shows, kept as the model is; typing there gives the text
+ *  Open as Text shows, kept as the model is while a text tab shows it, and
+ *  asked for only then or when it is read; typing there gives the text
  *  back to the model (-applyText:error:), its undo the model's. A model with
  *  no text (an archive) is not shown as text.
  *--------------------------------------------------------------------------------------------*/

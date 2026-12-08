@@ -5,8 +5,9 @@
 //  documents are its CustomEditorProviders' (a hex editor's): opened by the
 //  extension, edited in its editor, its undo, its tab's dot, saving,
 //  reverting and closing the model's; its text, when it has one, shown and
-//  typed in as text, given back to the model; one with none (an archive's)
-//  not shown as text.
+//  typed in as text, given back to the model, and asked of the model only
+//  while a text tab shows it or when it is read; one with none (an
+//  archive's) not shown as text.
 //
 
 #import <XCTest/XCTest.h>
@@ -115,13 +116,15 @@
 @end
 
 /// The same with a text, its lines: shown as text, typed in, saved as
-/// another file.
+/// another file; how many times it was asked for.
 @interface UDCustomTestText : UDCustomTestArchive
+@property (nonatomic) NSUInteger textsAsked;
 @end
 
 @implementation UDCustomTestText
 
 - (NSString *)textOfDocument {
+    _textsAsked++;
     return self.lines;
 }
 
@@ -248,7 +251,8 @@ static UDCustomTestExtension *UDCustomTestExtensionShared;
     XCTAssertEqualObjects(document.fileURL.lastPathComponent, @"one.udcustom");
     XCTAssertEqual([_controller.editorTabs viewControllerForItem:_controller.editorTabs.selectedItem],
                    UDCustomTestExtensionShared.editors.lastObject, @"its editor in the tab");
-    XCTAssertEqualObjects([document.textModel getValue], @"a=1\nb=2\n", @"its text the model's");
+    [document updateText];
+    XCTAssertEqualObjects([document.textModel getValue], @"a=1\nb=2\n", @"its text the model's, when read");
     XCTAssertFalse(document.isModified);
     XCTAssertFalse(_controller.editorTabs.selectedItem.dirty);
 
@@ -268,18 +272,23 @@ static UDCustomTestExtension *UDCustomTestExtensionShared;
     UDCustomTestText *model = (UDCustomTestText *)document.customDocument;
     XCTAssertEqual(_controller.window.undoManager, model.undoManager, @"its editor in front: the model's undo");
 
+    NSUInteger asked = model.textsAsked;
     [model setEntry:@"2" forName:@"a"];
     XCTAssertTrue(document.isModified);
     XCTAssertTrue(_controller.editorTabs.selectedItem.dirty, @"its tab's dot");
-    XCTAssertEqualObjects([document.textModel getValue], @"a=2\n", @"its text kept as the model is");
+    XCTAssertEqual(model.textsAsked, asked, @"its text not asked for while no text tab shows it");
+    [document updateText];
+    XCTAssertEqualObjects([document.textModel getValue], @"a=2\n", @"its text the model's, when read");
 
     [_controller.window.undoManager undo];
     XCTAssertEqualObjects(model.entries[@"a"], @"1");
+    [document updateText];
     XCTAssertEqualObjects([document.textModel getValue], @"a=1\n");
     XCTAssertFalse(document.isModified, @"undone back to as saved");
     XCTAssertFalse(_controller.editorTabs.selectedItem.dirty);
 
     [_controller.window.undoManager redo];
+    [document updateText];
     XCTAssertEqualObjects([document.textModel getValue], @"a=2\n");
     XCTAssertTrue(_controller.editorTabs.selectedItem.dirty);
 
@@ -303,6 +312,7 @@ static UDCustomTestExtension *UDCustomTestExtensionShared;
     [self write:@"c=3\n" to:@"one.udcustom"];
     XCTAssertTrue([document reloadFromFileIfUnmodified]);
     XCTAssertEqualObjects(model.entries, @{ @"c": @"3" });
+    [document updateText];
     XCTAssertEqualObjects([document.textModel getValue], @"c=3\n");
     // with changes of its own: left as it is
     [model setEntry:@"4" forName:@"d"];
@@ -367,6 +377,16 @@ static UDCustomTestExtension *UDCustomTestExtensionShared;
     [self type:@"bad\n" at:PTRangeMake(1, 1, 1, 1) in:document];
     [model setEntry:@"9" forName:@"a"];
     XCTAssertEqualObjects([document.textModel getValue], @"a=9\nb=2\nc=oops\n");
+
+    // its text tab closed: its text asked for again only when it is shown
+    [_controller closeEditorTab:nil];
+    XCTAssertEqual([(id<UDWorkbench>)_controller selectedDocument], document, @"its editor's tab left");
+    NSUInteger asked = model.textsAsked;
+    [model setEntry:@"8" forName:@"a"];
+    XCTAssertEqual(model.textsAsked, asked);
+    XCTAssertEqualObjects([document.textModel getValue], @"a=9\nb=2\nc=oops\n");
+    [_controller openAsText:nil];
+    XCTAssertEqualObjects([document.textModel getValue], @"a=8\nb=2\nc=oops\n");
 }
 
 - (void)testAModelWithoutTextIsNotShownAsText {

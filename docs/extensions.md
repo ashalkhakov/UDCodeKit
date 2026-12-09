@@ -286,7 +286,11 @@ text; it returns nil for what isn't its. The model adopts `UDCustomDocument`
   `-saveCustomDocumentAsURL:error:`. When its file changes on disk, or its
   provider says so, a model with no changes of its own is reverted.
 - **Its text.** A model with a text (`-textOfDocument`: a decl's) can be
-  shown with Open as Text, kept as the model changes. What is typed there is
+  shown with Open as Text, kept as the model changes while a text tab shows
+  it. It is asked of the model only then, or when something reads the text
+  (`-[UDCodeDocument updateText]`; a workspace edit, a line of it), so a
+  model whose text costs (one written as XML) is not written on every edit.
+  What is typed there is
   given back to the model (`-applyText:error:`) as one edit, undone with the
   typing. Text the model can't take stays as typed, and the document stays
   edited, until it is text the model takes or the model changes in its

@@ -3135,12 +3135,6 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
         [self showProjectSettings:nil];
         return;
     }
-    // the file the build made (on Windows hello.exe for hello)
-    NSString *executable = UDExecutableAtPath(program);
-    if (!executable) {
-        [self _tell:@"The program isn't there" detail:[NSString stringWithFormat:@"%@ wasn't made by the build.", program]];
-        return;
-    }
     NSArray<NSString *> *command = [UDDebugger adapterCommandForDebugger:_project.debugger];
     if (!command) {
         [self _tell:@"No debugger" detail:[NSString stringWithFormat:@"None of the debuggers UDCode knows (%@) was found. "
@@ -3149,6 +3143,12 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
         return;
     }
     Class debugger = [UDDebugger classOfAdapterCommand:command] ?: [UDDebugger class];
+    // the file the build made, as its debugger runs it (on Windows hello.exe for hello)
+    NSString *executable = [debugger programAtPath:program];
+    if (!executable) {
+        [self _tell:@"The program isn't there" detail:[NSString stringWithFormat:@"%@ wasn't made by the build.", program]];
+        return;
+    }
     NSMutableDictionary *arguments = [[debugger launchArgumentsForProgram:executable arguments:_project.runArguments
                                                                 directory:_project.runDirectory
                                                               environment:_project.buildEnvironment] mutableCopy];

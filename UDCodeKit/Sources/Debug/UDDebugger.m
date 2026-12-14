@@ -5,6 +5,7 @@
 #import "UDDebugger.h"
 #import "UDLanguageModeRegistry.h"
 #import "UDExtension.h"
+#import "UDPaths.h"
 
 static NSMutableArray<Class> *UDRegisteredDebuggers;
 
@@ -70,6 +71,10 @@ static NSMutableArray<Class> *UDRegisteredDebuggers;
 
 + (BOOL)isAdapterCommand:(NSArray<NSString *> *)command {
     return NO;
+}
+
++ (NSString *)programAtPath:(NSString *)path {
+    return UDExecutableAtPath(path);
 }
 
 + (NSDictionary *)launchArgumentsForProgram:(NSString *)program arguments:(NSArray<NSString *> *)arguments

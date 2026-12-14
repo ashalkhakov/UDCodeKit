@@ -70,6 +70,11 @@ static NSMutableArray<Class> *UDRegisteredBuildSystems;
     return nil;
 }
 
+- (BOOL)readLine:(NSString *)line inFolder:(NSString *)folder
+      diagnostic:(UDDiagnosticItem **)diagnostic path:(NSString **)path {
+    return NO;
+}
+
 - (NSArray<UDTestRunner *> *)testRunners {
     return @[];
 }

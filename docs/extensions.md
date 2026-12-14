@@ -339,7 +339,7 @@ beside it:
 | `TreeItem.command`, `vscode.open` | `UDTreeItem`'s `target` and `action`, `-openResource:` |
 | `registerFileSystemProvider("quarry", …)` | `-workbench:fileSystemProviderForScheme:` returning a `UDFileSystemProvider` |
 | `menus` → `view/item/context` | `-treeView:menuForElements:`, a menu from the extension's XIB |
-| task, debug and test providers | `-buildSystemClasses`, `-debuggerClasses`, `-testRunnersForProject:` |
+| task, debug and test providers | `-buildSystemClasses`, `-debuggerClasses`, `-testRunnersForProject:`. A build system whose tool reports in its own words reads its build's lines (`-readLine:inFolder:diagnostic:path:`); a debugger that runs what is no executable (a page in a browser) says what it runs (`+programAtPath:`) |
 | custom editors | `-workbench:editorForDocument:`, and custom documents (above) |
 
 **Activation.** An extension whose LanguageInfo.plist has an

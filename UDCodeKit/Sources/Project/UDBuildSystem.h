@@ -16,7 +16,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@class UDTestRunner;
+@class UDTestRunner, UDDiagnosticItem;
 
 @interface UDBuildSystem : NSObject
 
@@ -53,6 +53,14 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly, copy, nullable) NSString *product;
 /// What runs all its tests in one (make check, ctest, xcodebuild test).
 @property (nonatomic, readonly, copy, nullable) NSString *testCommand;
+/// One line of its build's output, which it may understand, of a tool whose
+/// messages aren't a compiler's "<file>:<line>: error: …" (those are read
+/// without it): an issue the line reports returned in @a diagnostic, its
+/// file's absolute path in @a path (a relative one is in @a folder). NO: not
+/// a line of its.
+- (BOOL)readLine:(NSString *)line inFolder:(NSString *)folder
+      diagnostic:(UDDiagnosticItem *_Nullable *_Nonnull)diagnostic path:(NSString *_Nullable *_Nonnull)path;
+
 /// What finds and runs its tests, made anew each time: none, unless it
 /// knows better.
 - (NSArray<UDTestRunner *> *)testRunners;

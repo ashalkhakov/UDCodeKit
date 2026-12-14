@@ -108,7 +108,7 @@ NSRange UDEvaluatableExpressionRange(NSString *line, NSRange word) {
     atCharacterRange:(NSRange)characterRange ofTextView:(NSTextView *)textView {
     (void)self.view;
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
-    [center removeObserver:self];
+    [self _stopObservingSession];
     _variable = variable;
     _session = session;
     [center addObserver:self selector:@selector(_variablesDidLoad:)
@@ -127,8 +127,11 @@ NSRange UDEvaluatableExpressionRange(NSString *line, NSRange word) {
 - (void)_fit {
     NSScrollView *scroll = _outlineView.enclosingScrollView;
     CGFloat title = NSHeight(_titleField.frame) + 6.0;
-    NSInteger rows = _variable.hasChildren ? MIN(MAX(_outlineView.numberOfRows, 1), UDDebugHoverMaxRows) : 0;
+    NSInteger shown = _outlineView.numberOfRows;
+    NSInteger rows = _variable.hasChildren ? MIN(MAX(shown, 1), UDDebugHoverMaxRows) : 0;
     CGFloat list = rows ? rows * (_outlineView.rowHeight + _outlineView.intercellSpacing.height) + 4.0 : 0.0;
+    // Where its rows are: a table's style may pad them, above and below.
+    if (rows && shown) list = NSMaxY([_outlineView rectOfRow:rows - 1]) + NSMinY([_outlineView rectOfRow:0]);
     CGFloat width = MIN(MAX([_titleField.cell cellSize].width + 16.0, UDDebugHoverMinWidth), UDDebugHoverMaxWidth);
     if (rows) width = MAX(width, 320.0);
     NSRect frame = _panel.frame;
@@ -152,8 +155,16 @@ NSRange UDEvaluatableExpressionRange(NSString *line, NSRange word) {
     return self.isShown && NSPointInRect([NSEvent mouseLocation], _panel.frame);
 }
 
+/// The session's notifications only: the outline tells its delegate of a
+/// row opened by one too.
+- (void)_stopObservingSession {
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center removeObserver:self name:UDDebugSessionDidLoadVariablesNotification object:nil];
+    [center removeObserver:self name:UDDebugSessionDidSelectFrameNotification object:nil];
+}
+
 - (void)close {
-    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [self _stopObservingSession];
     if (_panel.isVisible) UDHideEditorPopup(_panel);
     _variable = nil;
     _session = nil;
@@ -176,6 +187,7 @@ NSRange UDEvaluatableExpressionRange(NSString *line, NSRange word) {
     } else if ([_outlineView rowForItem:variable] >= 0) {
         [_outlineView reloadItem:variable reloadChildren:YES];
         [_outlineView expandItem:variable];
+        [self _fit];
     }
 }
 
@@ -206,6 +218,14 @@ NSRange UDEvaluatableExpressionRange(NSString *line, NSRange word) {
 - (void)outlineViewItemWillExpand:(NSNotification *)note {
     UDDebugVariable *variable = note.userInfo[@"NSObject"];
     if ([variable isKindOfClass:[UDDebugVariable class]] && !variable.children) [_session loadChildrenOfVariable:variable];
+}
+
+- (void)outlineViewItemDidExpand:(NSNotification *)note {
+    if (_panel.isVisible) [self _fit];
+}
+
+- (void)outlineViewItemDidCollapse:(NSNotification *)note {
+    if (_panel.isVisible) [self _fit];
 }
 
 @end

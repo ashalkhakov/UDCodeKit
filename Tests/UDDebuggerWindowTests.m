@@ -889,6 +889,27 @@ static NSString * const UDProgram =
     XCTAssertEqualObjects(hover.titleField.stringValue, @"info = {length=25}");
     XCTAssertEqual(hover.outlineView.numberOfRows, 2);
     XCTAssertFalse([hover.outlineView.enclosingScrollView isHidden]);
+    // A child that has children opens too, shown a second time as well.
+    UDDebugVariable *info = [hover valueForKey:@"variable"];
+    for (NSInteger time = 0; time < 2; time++) {
+        UDDebugVariable *inner = [[UDDebugVariable alloc] init], *outer = [[UDDebugVariable alloc] init];
+        [inner setValue:@"info" forKey:@"name"];
+        [inner setValue:@"{}" forKey:@"value"];
+        [inner setValue:@(info.variablesReference) forKey:@"variablesReference"];
+        [outer setValue:@"outer" forKey:@"name"];
+        [outer setValue:@"{}" forKey:@"value"];
+        [outer setValue:@(info.variablesReference) forKey:@"variablesReference"];
+        [outer setValue:@[ inner ] forKey:@"children"];
+        [hover showVariable:outer ofSession:_controller.debugSession atCharacterRange:[text rangeOfString:@"info"] ofTextView:textView];
+        XCTAssertEqual(hover.outlineView.numberOfRows, 1);
+        CGFloat height = NSHeight(hover.panel.frame);
+        [hover.outlineView expandItem:inner];
+        UDRunUntil(hover.outlineView.numberOfRows == 3, 5);
+        XCTAssertEqual(hover.outlineView.numberOfRows, 3, @"its children were asked for");
+        XCTAssertGreaterThan(NSHeight(hover.panel.frame), height, @"and have room");
+        NSScrollView *scroll = hover.outlineView.enclosingScrollView;
+        XCTAssertGreaterThanOrEqual(NSHeight(scroll.frame), NSMaxY([hover.outlineView rectOfRow:2]));
+    }
     [self moveMouseTo:NSNotFound];
 
     // What does not evaluate shows nothing.

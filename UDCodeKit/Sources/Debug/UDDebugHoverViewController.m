@@ -170,8 +170,10 @@ NSRange UDEvaluatableExpressionRange(NSString *line, NSRange word) {
     _session = nil;
 }
 
+/// Left, unless it is still inside: a panel that grew or shrank under the
+/// mouse is told of a leave that was none.
 - (void)_mouseLeftPanel {
-    [self close];
+    if (!self.containsMouse) [self close];
 }
 
 - (void)_sessionMovedOn:(NSNotification *)note {

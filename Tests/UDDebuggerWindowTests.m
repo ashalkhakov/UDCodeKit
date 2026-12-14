@@ -910,6 +910,18 @@ static NSString * const UDProgram =
         NSScrollView *scroll = hover.outlineView.enclosingScrollView;
         XCTAssertGreaterThanOrEqual(NSHeight(scroll.frame), NSMaxY([hover.outlineView rectOfRow:2]));
     }
+    // The mouse in the hover, over other text: it stays, and that text starts none.
+    NSString *shown = hover.titleField.stringValue;
+    NSPoint inPanel = NSMakePoint(NSMidX(hover.panel.frame), NSMidY(hover.panel.frame));
+    NSPoint inWindow = [_controller.window convertRectFromScreen:NSMakeRect(inPanel.x, inPanel.y, 0, 0)].origin;
+    for (NSInteger moved = 0; moved < 2; moved++) {
+        [textView mouseMoved:[NSEvent mouseEventWithType:NSEventTypeMouseMoved location:NSMakePoint(inWindow.x + moved, inWindow.y)
+                                           modifierFlags:0 timestamp:0 windowNumber:_controller.window.windowNumber
+                                                 context:nil eventNumber:0 clickCount:0 pressure:0]];
+        UDRunUntil(NO, 0.3);
+        XCTAssertTrue(hover.isShown);
+        XCTAssertEqualObjects(hover.titleField.stringValue, shown);
+    }
     [self moveMouseTo:NSNotFound];
 
     // What does not evaluate shows nothing.

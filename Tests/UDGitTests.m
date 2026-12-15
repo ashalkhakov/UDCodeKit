@@ -220,6 +220,7 @@ static NSArray<NSString *> *UDDescriptions(NSArray<UDGitResource *> *resources) 
     [self write:@"a2\n" to:@"a.txt"];
     [self git:@[ @"commit", @"-q", @"-am", @"Ahead" ] in:_folder];
     [self refresh:repository];
+    UDRunUntil(repository.ahead == 1, 10.0);
     XCTAssertEqual(repository.ahead, 1);
     XCTAssertEqual(repository.behind, 0);
     [[NSFileManager defaultManager] removeItemAtPath:remote error:NULL];

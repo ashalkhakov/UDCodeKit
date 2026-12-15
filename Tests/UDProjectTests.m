@@ -72,6 +72,45 @@ static Class UDPluginClass(NSString *name) {
 }
 @end
 
+/// A build system of a tool whose messages are its own ("<tool>! <file> at
+/// <line>: <message>"), where the folder has a Toolfile; and a debugger
+/// that runs pages.
+@interface UDToolBuildSystem : UDBuildSystem
+@end
+
+@implementation UDToolBuildSystem
+
++ (BOOL)buildsProject:(UDProject *)project {
+    return [[NSFileManager defaultManager] fileExistsAtPath:[project.folderURL.path stringByAppendingPathComponent:@"Toolfile"]];
+}
+
+- (NSDictionary *)inferredSettings {
+    return @{ @"build": @"echo 'tool! main.tool at 7: no such thing'; echo 'other.c:3:2: warning: unused'" };
+}
+
+- (BOOL)readLine:(NSString *)line inFolder:(NSString *)folder diagnostic:(UDDiagnosticItem **)diagnostic path:(NSString **)path {
+    if (![line hasPrefix:@"tool! "]) return NO;
+    NSArray<NSString *> *words = [line componentsSeparatedByString:@" "];
+    *path = [folder stringByAppendingPathComponent:words[1]];
+    *diagnostic = [[UDDiagnosticItem alloc] initWithLine:[words[3] integerValue] column:0
+                                                 message:[line substringFromIndex:[line rangeOfString:@": "].location + 2]
+                                                severity:UDDiagnosticSeverityError source:UDDiagnosticSourceBuild];
+    return YES;
+}
+
+@end
+
+@interface UDPageDebugger : UDDebugger
+@end
+
+@implementation UDPageDebugger
+
++ (NSString *)programAtPath:(NSString *)path {
+    return [[NSFileManager defaultManager] fileExistsAtPath:path] ? path : nil;
+}
+
+@end
+
 @implementation UDProjectTests
 
 - (void)setUp {
@@ -595,6 +634,30 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertTrue(built, @"the build's error in the editor's store: %@", hello.diagnosticStore.allDiagnostics);
     [controller close];
     [workspace close];
+}
+
+- (void)testABuildSystemReadsItsToolsOwnLines {
+    [UDBuildSystem registerClass:[UDToolBuildSystem class]];
+    [self write:@"" to:@"Toolfile"];
+    UDProject *project = self.project;
+    XCTAssertTrue([project.buildSystem isKindOfClass:[UDToolBuildSystem class]]);
+    UDBuildRunner *runner = [[UDBuildRunner alloc] initWithProject:project];
+    XCTAssertTrue([runner runCommand:project.buildCommand]);
+    UDRunUntil(!runner.running, 60);
+    XCTAssertEqual(runner.errorCount, 1u, @"%@", runner.output);
+    XCTAssertEqual(runner.warningCount, 1u, @"a compiler's line is read as ever: %@", runner.output);
+    UDDiagnosticItem *issue = runner.diagnostics[[_folder stringByAppendingPathComponent:@"main.tool"]].allDiagnostics.firstObject;
+    XCTAssertEqual(issue.line, 7);
+    XCTAssertEqualObjects(issue.message, @"no such thing");
+    XCTAssertNotNil(runner.diagnostics[[_folder stringByAppendingPathComponent:@"other.c"]]);
+}
+
+- (void)testADebuggerSaysWhatItRunsOfAProgram {
+    [self write:@"<html></html>" to:@"index.html"];
+    NSString *page = [_folder stringByAppendingPathComponent:@"index.html"];
+    XCTAssertNil([UDDebugger programAtPath:page], @"no executable");
+    XCTAssertEqualObjects([UDPageDebugger programAtPath:page], page);
+    XCTAssertNil([UDPageDebugger programAtPath:[_folder stringByAppendingPathComponent:@"none.html"]]);
 }
 
 - (void)testRunBuildsThenDebugsTheProgramStoppingAtABreakpoint {

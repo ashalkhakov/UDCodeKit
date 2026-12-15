@@ -42,6 +42,11 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSArray<NSString *> *)adapterCommandWithExecutable:(NSString *)executable;
 /// Whether @a command starts its adapter.
 + (BOOL)isAdapterCommand:(NSArray<NSString *> *)command;
+/// What it runs of the program at @a path, as the settings or the build
+/// name it: the executable there (on Windows hello.exe for hello); nil:
+/// nothing it runs is there. One that runs what isn't an executable (a
+/// page in a browser) says so.
++ (nullable NSString *)programAtPath:(NSString *)path;
 /// The launch request's arguments that run @a program.
 + (NSDictionary *)launchArgumentsForProgram:(NSString *)program arguments:(NSArray<NSString *> *)arguments
                                   directory:(NSString *)directory

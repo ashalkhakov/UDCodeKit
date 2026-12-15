@@ -4,6 +4,7 @@
 
 #import "UDBuildRunner.h"
 #import "UDProject.h"
+#import "UDBuildSystem.h"
 #import "UDDiagnosticItem.h"
 #import <UDCodeKit/UDShell.h>
 #include <signal.h>
@@ -142,8 +143,12 @@ UDDiagnosticSource const UDDiagnosticSourceBuild = @"build";
     }
     if ([_delegate respondsToSelector:@selector(buildRunner:didReadLine:)]) [_delegate buildRunner:self didReadLine:line];
     NSString *path = nil;
-    UDDiagnosticItem *item = [UDBuildRunner diagnosticOfLine:line inFolder:_folders.lastObject path:&path];
-    if (item) [self addDiagnostic:item atPath:path];
+    UDDiagnosticItem *item = nil;
+    // its build system's own tool's line, else a compiler's
+    if (![_project.buildSystem readLine:line inFolder:_folders.lastObject diagnostic:&item path:&path]) {
+        item = [UDBuildRunner diagnosticOfLine:line inFolder:_folders.lastObject path:&path];
+    }
+    if (item && path) [self addDiagnostic:item atPath:path];
 }
 
 - (void)addDiagnostic:(UDDiagnosticItem *)item atPath:(NSString *)path {

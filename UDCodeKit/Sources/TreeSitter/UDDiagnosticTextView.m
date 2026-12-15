@@ -938,8 +938,24 @@ static inline BOOL UDIsLineBreak(unichar c) { return c == '\n' || c == '\r'; }
     return [lm characterIndexForGlyphAtIndex:glyph];
 }
 
+/// Whether a popup at the text (a child window of its window: a hover)
+/// is where @a event is: the mouse is on it, not on the text under it.
+- (BOOL)_popupCoversEvent:(NSEvent *)event {
+    NSWindow *window = self.window;
+    NSPoint onScreen = [window convertRectToScreen:NSMakeRect(event.locationInWindow.x, event.locationInWindow.y, 0, 0)].origin;
+    for (NSWindow *child in window.childWindows) {
+        if (child.isVisible && NSPointInRect(onScreen, child.frame)) return YES;
+    }
+    return NO;
+}
+
 - (void)mouseMoved:(NSEvent *)event {
     [super mouseMoved:event];
+    // On a hover: what it shows stays, and the text under it starts none.
+    if ([self _popupCoversEvent:event]) {
+        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_hoverRested) object:nil];
+        return;
+    }
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
     NSUInteger index = [self _characterIndexUnderPoint:point];
     [_linkDetector activateLinkAtIndex:(event.modifierFlags & NSEventModifierFlagCommand) ? index : NSNotFound];

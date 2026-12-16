@@ -1854,9 +1854,10 @@ static Class UDPluginClass(NSString *name) {
                        controller.buildRunner.output, controller.debugSession.consoleText);
         XCTAssertEqualObjects(controller.debugSession.selectedFrame.path.lastPathComponent, debugged.path.lastPathComponent,
                               @"%@ in %@", controller.debugSession.selectedFrame.name, controller.debugSession.consoleText);
-        NSLog(@"DBGX stopped at %@ %@", controller.debugSession.selectedFrame.name, controller.debugSession.selectedFrame.path);
+        NSLog(@"DBGX stopped at %@ %@:%ld reason=%@ (%@) thread=%@ threads=%@", controller.debugSession.selectedFrame.name, controller.debugSession.selectedFrame.path, (long)controller.debugSession.selectedFrame.line, controller.debugSession.selectedFrame.thread.stopReason, controller.debugSession.selectedFrame.thread.stopDescription, controller.debugSession.selectedFrame.thread.name, [controller.debugSession.threads valueForKey:@"name"]);
         [controller.debugSession continueExecution];
         UDRunUntil(!controller.buildRunner.running && controller.debugSession.state != UDDebugSessionStateStopped, 60);
+        if (controller.buildRunner.running || controller.debugSession.state == UDDebugSessionStateStopped) NSLog(@"DBGX STUCK at %@ %@:%ld reason=%@ (%@) thread=%@", controller.debugSession.selectedFrame.name, controller.debugSession.selectedFrame.path, (long)controller.debugSession.selectedFrame.line, controller.debugSession.selectedFrame.thread.stopReason, controller.debugSession.selectedFrame.thread.stopDescription, controller.debugSession.selectedFrame.thread.name);
         if (controller.buildRunner.running || controller.debugSession.state == UDDebugSessionStateStopped) NSLog(@"DBGX STUCK console=%@ output=%@", controller.debugSession.consoleText, controller.buildRunner.output);
         NSLog(@"DBGX after wait; state=%ld running=%d", (long)controller.debugSession.state, controller.buildRunner.running);
         [controller.breakpoints removeAllBreakpoints];

@@ -1796,6 +1796,7 @@ static Class UDPluginClass(NSString *name) {
                        controller.debugSession.consoleText);
         [controller.debugSession continueExecution];
         UDRunUntil(controller.debugSession.state == UDDebugSessionStateEnded, 60);
+        NSLog(@"DBGX after wait; state=%ld running=%d", (long)controller.debugSession.state, controller.buildRunner.running);
         [controller.breakpoints removeAllBreakpoints];
     }
     [controller close];
@@ -1843,6 +1844,7 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertNotEqual(one.status, UDTestStatusNotRun, @"%@", controller.buildRunner.output);
     XCTAssertEqual(other.status, UDTestStatusNotRun, @"alone");
     for (UDTest *debugged in [NSOrderedSet orderedSetWithObjects:one, other, nil]) {
+        NSLog(@"DBGX tests=%@ adapter=%@ debugged=%@ path=%@", [catalog.allTests valueForKey:@"identifier"], [UDDebugger adapterCommandForDebugger:@"lldb"], debugged.identifier, debugged.path);
         if (![UDDebugger adapterCommandForDebugger:@"lldb"] || !debugged.path) continue;
         [controller.breakpoints addBreakpointAtLine:debugged.line + 1 inFile:debugged.path];
         [controller runTests:@[ debugged ] debugging:YES];
@@ -1852,8 +1854,11 @@ static Class UDPluginClass(NSString *name) {
                        controller.buildRunner.output, controller.debugSession.consoleText);
         XCTAssertEqualObjects(controller.debugSession.selectedFrame.path.lastPathComponent, debugged.path.lastPathComponent,
                               @"%@ in %@", controller.debugSession.selectedFrame.name, controller.debugSession.consoleText);
+        NSLog(@"DBGX stopped at %@ %@", controller.debugSession.selectedFrame.name, controller.debugSession.selectedFrame.path);
         [controller.debugSession continueExecution];
-        UDRunUntil(!controller.buildRunner.running && controller.debugSession.state != UDDebugSessionStateStopped, 300);
+        UDRunUntil(!controller.buildRunner.running && controller.debugSession.state != UDDebugSessionStateStopped, 60);
+        if (controller.buildRunner.running || controller.debugSession.state == UDDebugSessionStateStopped) NSLog(@"DBGX STUCK console=%@ output=%@", controller.debugSession.consoleText, controller.buildRunner.output);
+        NSLog(@"DBGX after wait; state=%ld running=%d", (long)controller.debugSession.state, controller.buildRunner.running);
         [controller.breakpoints removeAllBreakpoints];
     }
     [controller close];

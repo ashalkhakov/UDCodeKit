@@ -282,10 +282,11 @@ static NSArray<NSString *> *UDSettingWords(NSDictionary *settings, NSString *key
 }
 
 /// A search path's folder (a recursive one's, "Sources/**", is its top),
-/// from @a folder when relative.
+/// from @a folder when relative; its real path, as the editor names its
+/// files (a header reached by two paths is two headers to a compiler).
 static NSString *UDSearchFolder(NSString *word, NSString *folder) {
     if ([word hasSuffix:@"/**"]) word = [word substringToIndex:word.length - 3];
-    return word.isAbsolutePath ? word : [folder stringByAppendingPathComponent:word].stringByStandardizingPath;
+    return UDRealPath(word.isAbsolutePath ? word : [folder stringByAppendingPathComponent:word].stringByStandardizingPath);
 }
 
 /// The settings' flags for a file in C++ (@a cPlusPlus), Objective-C (@a objC) or C.
@@ -293,7 +294,7 @@ static NSString *UDSearchFolder(NSString *word, NSString *folder) {
                                 cPlusPlus:(BOOL)cPlusPlus objC:(BOOL)objC {
     NSMutableArray<NSString *> *flags = [NSMutableArray array];
     NSString *sdk = settings[@"SDKROOT"];
-    if (sdk.isAbsolutePath) [flags addObjectsFromArray:@[ @"-isysroot", sdk ]];
+    if (sdk.isAbsolutePath) [flags addObjectsFromArray:@[ @"-isysroot", UDRealPath(sdk) ]];
     NSString *platform = settings[@"PLATFORM_NAME"];
     if ([platform isEqualToString:@"macosx"] && [settings[@"MACOSX_DEPLOYMENT_TARGET"] length])
         [flags addObject:[@"-mmacosx-version-min=" stringByAppendingString:settings[@"MACOSX_DEPLOYMENT_TARGET"]]];
@@ -328,14 +329,14 @@ static NSString *UDSearchFolder(NSString *word, NSString *folder) {
     NSMutableArray<NSString *> *flags = [baseFlags mutableCopy];
     [flags addObjectsFromArray:[self _flagsOfSettings:settings folder:folder cPlusPlus:cPlusPlus objC:objC]];
     if (![settings[@"USE_HEADERMAP"] isEqualToString:@"NO"]) {
-        for (NSString *headers in headerFolders) [flags addObjectsFromArray:@[ @"-iquote", headers ]];
+        for (NSString *headers in headerFolders) [flags addObjectsFromArray:@[ @"-iquote", UDRealPath(headers) ]];
     }
     return flags;
 }
 
 + (NSArray<NSString *> *)flagsOfTarget:(NSDictionary *)settings headerFolders:(NSArray<NSString *> *)headerFolders
                              baseFlags:(NSArray<NSString *> *)baseFlags folder:(NSString *)folder {
-    NSString *directory = [settings[@"SRCROOT"] length] ? settings[@"SRCROOT"] : folder;
+    NSString *directory = UDRealPath([settings[@"SRCROOT"] length] ? settings[@"SRCROOT"] : folder);
     return [self _flagsOfTarget:settings headerFolders:headerFolders baseFlags:baseFlags folder:directory cPlusPlus:NO objC:YES];
 }
 
@@ -348,8 +349,9 @@ static NSString *UDSearchFolder(NSString *word, NSString *folder) {
     for (NSDictionary *settings in targets) {
         NSDictionary<NSString *, NSString *> *files = sources[settings[@"TARGET_NAME"] ?: @""];
         if (!files.count) continue;
-        NSString *directory = [settings[@"SRCROOT"] length] ? settings[@"SRCROOT"] : folder;
-        for (NSString *path in [files.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+        NSString *directory = UDRealPath([settings[@"SRCROOT"] length] ? settings[@"SRCROOT"] : folder);
+        for (NSString *source in [files.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+            NSString *path = UDRealPath(source);
             if (commands[path]) continue;
             NSString *extension = path.pathExtension;
             BOOL cPlusPlus = [@[ @"mm", @"cc", @"cpp", @"cxx", @"C", @"M" ] containsObject:extension];
@@ -357,7 +359,7 @@ static NSString *UDSearchFolder(NSString *word, NSString *folder) {
             NSMutableArray<NSString *> *command = [NSMutableArray arrayWithObject:cPlusPlus ? @"clang++" : @"clang"];
             [command addObjectsFromArray:[self _flagsOfTarget:settings headerFolders:headerFolders baseFlags:baseFlags
                                                        folder:directory cPlusPlus:cPlusPlus objC:objC]];
-            [command addObjectsFromArray:[UDProject argumentsOfCommandLine:files[path]]];
+            [command addObjectsFromArray:[UDProject argumentsOfCommandLine:files[source]]];
             [command addObjectsFromArray:@[ @"-c", path ]];
             commands[path] = @{ @"workingDirectory": directory, @"compilationCommand": command };
         }

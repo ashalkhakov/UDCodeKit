@@ -59,7 +59,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// settings' (the SDK, the language standards, ARC, modules, definitions,
 /// header and framework search paths, the prefix header, other flags), each
 /// of @a headerFolders searched as Xcode's header map finds headers by name,
-/// and the file's own flags.
+/// and the file's own flags. Every path is its real path, as the editor
+/// names its files: a header reached by two paths is two headers to a
+/// compiler (an @interface defined twice).
 /// An Objective-C file's flags in the target of @a settings, as
 /// compileCommandsOfSources:… gives them, without the compiler, the file's
 /// own flags and the file.

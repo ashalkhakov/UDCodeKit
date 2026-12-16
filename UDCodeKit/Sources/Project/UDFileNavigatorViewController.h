@@ -39,9 +39,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// The folder shown; nil shows nothing.
 @property (nonatomic, copy, nullable) NSURL *folderURL;
 
-/// Files and folders by name, left out: ".git", ".udcode", ".DS_Store" and
-/// any name starting with a dot, unless set otherwise.
+/// Files and folders by name, left out: the default ones and any name
+/// starting with a dot, unless set otherwise.
 @property (nonatomic, copy) NSSet<NSString *> *hiddenNames;
+/// ".git", ".udcode", ".DS_Store", ".svn", ".hg".
+@property (class, nonatomic, readonly) NSSet<NSString *> *defaultHiddenNames;
 
 @property (nonatomic, weak, readonly) IBOutlet NSOutlineView *outlineView;
 

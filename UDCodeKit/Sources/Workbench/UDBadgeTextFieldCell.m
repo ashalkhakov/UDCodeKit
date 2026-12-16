@@ -11,14 +11,19 @@
 #define UDCompositeSourceOver NSCompositeSourceOver
 #endif
 
-// The badge, its colour and the image are the cell's represented object:
-// NSCell copies its own (a table copies its cells), and not a subclass's
-// instance variables.
+// The badge, its colour and the image are the cell's represented object,
+// which a copy (a table's of its prepared cell, to animate a row) is given.
 static NSString * const UDBadgeKey = @"badge";
 static NSString * const UDBadgeColorKey = @"color";
 static NSString * const UDBadgeImageKey = @"image";
 
 @implementation UDBadgeTextFieldCell
+
+- (id)copyWithZone:(NSZone *)zone {
+    UDBadgeTextFieldCell *copy = [super copyWithZone:zone];
+    copy.representedObject = self.representedObject;
+    return copy;
+}
 
 - (nullable id)_value:(NSString *)key {
     NSDictionary *values = [self.representedObject isKindOfClass:[NSDictionary class]] ? self.representedObject : nil;

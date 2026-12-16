@@ -8,6 +8,23 @@ static NSString *UDIssueMark(UDDiagnosticSeverity severity);
 static NSColor *UDIssueColor(UDDiagnosticSeverity severity);
 static NSString *UDIssueCounts(NSArray<UDDiagnosticItem *> *diagnostics);
 
+/// @a text's height wrapped to @a width (a string in @a font; an attributed
+/// one in its own), as a layout manager lays it out (GNUstep's
+/// -cellSizeForBounds: measures one line, wrapping or not).
+static CGFloat UDWrappedHeight(id text, NSFont *font, CGFloat width) {
+    NSAttributedString *string = [text isKindOfClass:[NSAttributedString class]] ? text :
+        [[NSAttributedString alloc] initWithString:[text description] ?: @""
+                                        attributes:font ? @{ NSFontAttributeName: font } : @{}];
+    NSTextStorage *storage = [[NSTextStorage alloc] initWithAttributedString:string];
+    NSLayoutManager *layout = [[NSLayoutManager alloc] init];
+    NSTextContainer *container = [[NSTextContainer alloc] initWithContainerSize:NSMakeSize(MAX(width, 20.0), 1.0e7)];
+    container.lineFragmentPadding = 2.0;
+    [layout addTextContainer:container];
+    [storage addLayoutManager:layout];
+    (void)[layout glyphRangeForTextContainer:container];
+    return ceil(NSHeight([layout usedRectForTextContainer:container]));
+}
+
 /// The separator colour; GNUstep's NSColor has no -separatorColor.
 static NSColor *UDSeparatorColor(void) {
 #ifdef __APPLE__
@@ -74,6 +91,8 @@ static NSColor *UDSeparatorColor(void) {
 @interface UDErrorsViewController ()
 /// Ordered list of file-group entries, one per unique open document.
 @property (nonatomic, strong) NSMutableArray<UDErrorsEntry *> *entries;
+/// Those with issues: the ones listed.
+@property (nonatomic, copy) NSArray<UDErrorsEntry *> *shownEntries;
 @property (nonatomic, weak) IBOutlet NSOutlineView            *outlineView;
 @end
 
@@ -87,8 +106,21 @@ static NSColor *UDSeparatorColor(void) {
     self = [super initWithNibName:@"UDErrorsView" bundle:[NSBundle bundleForClass:[UDErrorsViewController class]]];
     if (self) {
         _entries = [NSMutableArray array];
+        _shownEntries = @[];
     }
     return self;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    // the rows' heights again for the column's new width
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_columnDidResize:)
+                                                 name:NSOutlineViewColumnDidResizeNotification object:_outlineView];
+}
+
+- (void)_columnDidResize:(NSNotification *)note {
+    NSInteger rows = _outlineView.numberOfRows;
+    if (rows > 0) [_outlineView noteHeightOfRowsWithIndexesChanged:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, (NSUInteger)rows)]];
 }
 
 - (void)dealloc {
@@ -154,8 +186,13 @@ static NSColor *UDSeparatorColor(void) {
 // ---------------------------------------------------------------------------
 
 - (void)_reloadAndExpand {
-    [_outlineView reloadData];
+    NSMutableArray<UDErrorsEntry *> *shown = [NSMutableArray array];
     for (UDErrorsEntry *entry in _entries) {
+        if (entry.diagnostics.count) [shown addObject:entry];
+    }
+    _shownEntries = shown;
+    [_outlineView reloadData];
+    for (UDErrorsEntry *entry in _shownEntries) {
         [_outlineView expandItem:entry];
     }
 }
@@ -167,7 +204,7 @@ static NSColor *UDSeparatorColor(void) {
 - (NSInteger)outlineView:(NSOutlineView *)outlineView
   numberOfChildrenOfItem:(nullable id)item {
     if (item == nil)
-        return (NSInteger)_entries.count;
+        return (NSInteger)_shownEntries.count;
     if ([item isKindOfClass:[UDErrorsEntry class]])
         return (NSInteger)((UDErrorsEntry *)item).diagnostics.count;
     return 0;
@@ -177,7 +214,7 @@ static NSColor *UDSeparatorColor(void) {
             child:(NSInteger)index
            ofItem:(nullable id)item {
     if (item == nil)
-        return _entries[(NSUInteger)index];
+        return _shownEntries[(NSUInteger)index];
     return ((UDErrorsEntry *)item).diagnostics[(NSUInteger)index];
 }
 
@@ -270,10 +307,26 @@ static NSString *UDIssueCounts(NSArray<UDDiagnosticItem *> *diagnostics) {
     } else {
         text.font      = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
     }
+    text.wraps = YES;
+    text.lineBreakMode = NSLineBreakByWordWrapping;
 }
 
+/// A row as tall as its text wrapped to the column's width less its indent.
 - (CGFloat)outlineView:(NSOutlineView *)outlineView heightOfRowByItem:(id)item {
-    return 18.0;
+    NSTableColumn *column = outlineView.outlineTableColumn ?: outlineView.tableColumns.firstObject;
+    NSTextFieldCell *cell = [column.dataCell copy];
+    if (!column || ![cell isKindOfClass:[NSTextFieldCell class]]) return 18.0;
+    cell.objectValue = [self outlineView:outlineView objectValueForTableColumn:column byItem:item];
+    [self outlineView:outlineView willDisplayCell:cell forTableColumn:column item:item];
+    NSInteger level = [item isKindOfClass:[UDErrorsEntry class]] ? 0 : 1;
+    CGFloat width = column.width - outlineView.indentationPerLevel * (level + 1) - 20.0;
+    return MAX(18.0, UDWrappedHeight(cell.objectValue, cell.font, MAX(width, 40.0)) + 4.0);
+}
+
+/// An issue's whole message.
+- (NSString *)outlineView:(NSOutlineView *)outlineView toolTipForCell:(NSCell *)cell rect:(NSRectPointer)rect
+              tableColumn:(nullable NSTableColumn *)tableColumn item:(id)item mouseLocation:(NSPoint)mouseLocation {
+    return [item isKindOfClass:[UDDiagnosticItem class]] ? ((UDDiagnosticItem *)item).message ?: @"" : @"";
 }
 
 - (BOOL)outlineView:(NSOutlineView *)outlineView shouldSelectItem:(id)item {

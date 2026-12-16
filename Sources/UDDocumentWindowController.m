@@ -105,6 +105,8 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 @property (nonatomic, strong, nullable) NSMapTable<id, NSNumber *> *chosenInspectors;
 @property (nonatomic, strong, nullable) NSPopover *libraryPopover;
 @property (nonatomic, strong, readwrite, nullable) UDFileNavigatorViewController *fileNavigator;
+/// An extension's project navigator, in the first tab in place of the files.
+@property (nonatomic, strong, nullable) id<UDProjectNavigator> projectNavigator;
 /// The project's language servers, one per command, which its documents share
 /// (one clangd for the project, as VS Code has it).
 @property (nonatomic, strong) NSMutableDictionary<NSArray<NSString *> *, LSPClient *> *projectServers;
@@ -266,10 +268,15 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_providerDidChangeFiles:)
                                                  name:UDFileSystemProviderDidChangeFilesNotification object:nil];
     if (_project) {
-        _fileNavigator = [[UDFileNavigatorViewController alloc] init];
-        _fileNavigator.delegate = self;
-        _fileNavigator.folderURL = _project.folderURL;
-        [self _putView:_fileNavigator.view inHost:_projectHost];
+        _projectNavigator = [self _extensionProjectNavigator];
+        if (_projectNavigator) {
+            [self _putView:_projectNavigator.viewController.view inHost:_projectHost];
+        } else {
+            _fileNavigator = [[UDFileNavigatorViewController alloc] init];
+            _fileNavigator.delegate = self;
+            _fileNavigator.folderURL = _project.folderURL;
+            [self _putView:_fileNavigator.view inHost:_projectHost];
+        }
         _projectHost.hidden = NO;
         _filesTable.enclosingScrollView.hidden = YES;
         _breakpoints.autosaveName = [@"UDCode Debugger " stringByAppendingString:_project.folderURL.path];
@@ -410,7 +417,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         item.toolTip = url.path;
         item.dirty = document.isModified;
     }
-    [_fileNavigator reload];
+    [self _projectFilesDidChange];
     [self _documentsChanged];
 }
 
@@ -777,13 +784,13 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         [self _showBuildIssues];
         [_testNavigator reload];
         [self _updateActivity];
-        [_fileNavigator reload];
+        [self _projectFilesDidChange];
         if (!_testCatalogStore.failedCount && !_testCatalogStore.passedCount && runner.errorCount) [self showIssuesNavigator:nil];
         return;
     }
     [self _showBuildIssues];
     [self _updateActivity];
-    [_fileNavigator reload];
+    [self _projectFilesDidChange];
     if (runner.errorCount > 0 || !runner.succeeded) {
         _afterBuild = UDAfterBuildNothing;
         if (runner.errorCount > 0) [self showIssuesNavigator:nil];
@@ -856,7 +863,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 /// lists them again; an open file with no edits of its own is read again (as
 /// VS Code does; with edits, its edits stay); the language servers are told.
 - (void)fileWatcher:(UDFileWatcher *)watcher didSeeChangesAtPaths:(NSSet<NSString *> *)paths {
-    [_fileNavigator reload];
+    [self _projectFilesDidChange];
     [_sourceControl filesDidChangeAtPaths:paths];
     [self _updateSchemePopUp];      // launch.json may have changed
     // the tests again when their sources changed (not what a build made)
@@ -1824,7 +1831,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     // Xcode's jump bar: the project's folders, the file, its symbols
     UDJumpBarController *jumpBar = [[UDJumpBarController alloc] initWithEditor:editor session:session rootURL:_project.folderURL];
     jumpBar.delegate = self;
-    jumpBar.hiddenNames = _fileNavigator.hiddenNames;
+    jumpBar.hiddenNames = _fileNavigator ? _fileNavigator.hiddenNames : UDFileNavigatorViewController.defaultHiddenNames;
     editor.jumpBarController = jumpBar;
     editor.showsJumpBar = YES;
 
@@ -2473,15 +2480,11 @@ static void UDSetSegmentCount(NSSegmentedControl *control, NSInteger count) {
     UDDiagnosticStore *store = note.object;
     UDCodeDocument *doc = [_workspaceModel documentForDiagnosticStore:store];
     if (!doc) return;
-    NSInteger totalLines = [doc.textModel getLineCount];
-    NSMutableArray<NSNumber *> *fractions = [NSMutableArray array];
-    for (UDDiagnosticItem *item in store.allDiagnostics) {
-        CGFloat frac = totalLines > 0 ? (CGFloat)(item.line - 1) / (CGFloat)totalLines : 0;
-        [fractions addObject:@(MAX(0.0, MIN(1.0, frac)))];
-    }
+    NSMutableArray<NSNumber *> *lines = [NSMutableArray array];
+    for (UDDiagnosticItem *item in store.allDiagnostics) [lines addObject:@(item.line)];
     for (UDTabBarItem *item in [self _itemsForDocument:doc]) {
         if (item.representedObject != doc) continue;          // (a diff's original side)
-        [self _editorOfItem:item].gutterView.errorFractions = fractions;
+        [self _editorOfItem:item].errorLines = lines;
     }
 }
 
@@ -2585,14 +2588,14 @@ static void UDSetSegmentCount(NSSegmentedControl *control, NSInteger count) {
     sourceControl.host = self;
     _sourceControlNavigator.sourceControl = sourceControl;
     [self _rebuildIntegrateMenu];
-    [_fileNavigator badgesDidChange];
+    [self _projectNavigatorBadgesDidChange];
     if (!sourceControl) return;
     [center addObserver:self selector:@selector(_sourceControlDidChange:) name:UDSourceControlDidChangeNotification object:sourceControl];
     [sourceControl refresh];
 }
 
 - (void)_sourceControlDidChange:(NSNotification *)note {
-    [_fileNavigator badgesDidChange];
+    [self _projectNavigatorBadgesDidChange];
     for (UDCodeDocument *document in _workspaceModel.documents) [self _updateQuickDiffOfDocument:document];
     for (UDTabBarItem *item in _editorTabs.items) {
         // Authors, after a commit
@@ -2660,6 +2663,16 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
 // ---------------------------------------------------------------------------
 // MARK: - The workbench (UDWorkbench): what extensions contribute to the window
 // ---------------------------------------------------------------------------
+
+/// The first active extension's project navigator, if one gives one.
+- (nullable id<UDProjectNavigator>)_extensionProjectNavigator {
+    for (id<UDExtension> extension in _activeExtensions) {
+        if (![extension respondsToSelector:@selector(projectNavigatorForWorkbench:)]) continue;
+        id<UDProjectNavigator> navigator = [extension projectNavigatorForWorkbench:self];
+        if (navigator) return navigator;
+    }
+    return nil;
+}
 
 /// Each extension's navigator: a segment after the window's own, its view in
 /// a tab of the navigator's.
@@ -2869,6 +2882,11 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
         NSURL *url = [_fileNavigator URLOfRow:_fileNavigator.outlineView.selectedRow];
         return url ? @[ url.path ] : @[];
     }
+    NSResponder *responder = self.window.firstResponder;
+    if ([responder isKindOfClass:[NSView class]] && [_projectNavigator respondsToSelector:@selector(selectedURLs)]
+        && [(NSView *)responder isDescendantOf:_projectNavigator.viewController.view]) {
+        return [_projectNavigator.selectedURLs valueForKey:@"path"];
+    }
     UDCodeDocument *document = _editorTabs.selectedItem.representedObject;
     return [document isKindOfClass:[UDCodeDocument class]] && document.fileURL ? @[ document.fileURL.path ] : @[];
 }
@@ -2884,7 +2902,22 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
 // MARK: The project navigator's badges
 
 - (NSString *)fileNavigator:(UDFileNavigatorViewController *)navigator badgeForURL:(NSURL *)url {
+    return [self sourceControlLetterOfURL:url];
+}
+
+- (nullable NSString *)sourceControlLetterOfURL:(NSURL *)url {
     return [_sourceControl resourceAtPath:url.path].letter;
+}
+
+- (void)_projectNavigatorBadgesDidChange {
+    [_fileNavigator badgesDidChange];
+    if ([_projectNavigator respondsToSelector:@selector(sourceControlDidChange)]) [_projectNavigator sourceControlDidChange];
+}
+
+/// The project navigator's listing of the disk, again.
+- (void)_projectFilesDidChange {
+    [_fileNavigator reload];
+    if ([_projectNavigator respondsToSelector:@selector(filesDidChange)]) [_projectNavigator filesDidChange];
 }
 
 - (BOOL)fileNavigator:(UDFileNavigatorViewController *)navigator folderContainsChangesAtURL:(NSURL *)url {
@@ -2907,6 +2940,7 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
 - (void)sourceControlNavigator:(UDSourceControlNavigatorViewController *)navigator revealInProjectNavigator:(NSString *)path {
     [self showFilesNavigator:nil];
     [_fileNavigator revealURL:[NSURL fileURLWithPath:path]];
+    if ([_projectNavigator respondsToSelector:@selector(revealURL:)]) [_projectNavigator revealURL:[NSURL fileURLWithPath:path]];
 }
 
 // MARK: Change bars (VS Code's quick diff)

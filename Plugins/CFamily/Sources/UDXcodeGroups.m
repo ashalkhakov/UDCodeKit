@@ -10,6 +10,7 @@
 #import <XCode/PBXVariantGroup.h>
 #import <XCode/XCVersionGroup.h>
 #import <XCode/PBXFileSystemSynchronizedRootGroup.h>
+#import <XCode/PBXFileReference.h>
 
 @implementation UDXcodeGroups {
     PBXContainer *_container;
@@ -65,7 +66,16 @@
         return directory.boolValue && ![self _isFileWrapper:((NSURL *)element).pathExtension];
     }
     if ([element isKindOfClass:[XCVersionGroup class]]) return NO;
+    if ([self _isFolderReference:element]) return YES;
     return [element isKindOfClass:[PBXGroup class]] || [element isKindOfClass:[PBXVariantGroup class]];
+}
+
+/// A folder the project names as a whole (Xcode's blue folder): its files
+/// are the disk's.
+- (BOOL)_isFolderReference:(id)element {
+    if (![element isKindOfClass:[PBXFileReference class]]) return NO;
+    NSString *type = [element explicitFileType] ?: [element lastKnownFileType];
+    return [type isEqualToString:@"folder"];
 }
 
 /// A folder Xcode shows as one file: a data model, an asset catalog, a
@@ -80,7 +90,8 @@
 - (NSArray *)childrenOfElement:(id)element {
     if (![self isGroup:element]) return @[];
     NSArray *children;
-    if ([self _isFolderEntry:element] || [element isKindOfClass:[PBXFileSystemSynchronizedRootGroup class]]) {
+    if ([self _isFolderEntry:element] || [self _isFolderReference:element]
+        || [element isKindOfClass:[PBXFileSystemSynchronizedRootGroup class]]) {
         children = [self _filesInFolder:[self pathOfElement:element]];
     } else {
         children = [element children] ?: @[];
@@ -117,6 +128,26 @@
 - (nullable NSString *)pathOfElement:(id)element {
     if ([self _isFolderEntry:element]) return ((NSURL *)element).path;
     return [self _resolvedPathOfElement:element];
+}
+
+- (nullable id)elementOfPath:(NSString *)path {
+    return [self _elementOfPath:path.stringByResolvingSymlinksInPath in:self.mainGroup];
+}
+
+/// Under @a element, depth first; a folder of the disk's only gone into
+/// when @a path is in it.
+- (nullable id)_elementOfPath:(NSString *)path in:(id)element {
+    NSString *own = [self pathOfElement:element].stringByResolvingSymlinksInPath;
+    if ([own isEqualToString:path]) return element;
+    if (![self isGroup:element]) return nil;
+    BOOL disk = [self _isFolderEntry:element] || [self _isFolderReference:element]
+                || [element isKindOfClass:[PBXFileSystemSynchronizedRootGroup class]];
+    if (disk && ![path hasPrefix:[own stringByAppendingString:@"/"]]) return nil;
+    for (id child in [self childrenOfElement:element]) {
+        id found = [self _elementOfPath:path in:child];
+        if (found) return found;
+    }
+    return nil;
 }
 
 /// Its path from the folder its source tree names: its group's (<group>),

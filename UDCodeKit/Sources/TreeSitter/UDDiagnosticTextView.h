@@ -129,6 +129,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// manager's delegate (this view), so other views of the same text have none.
 @property (nonatomic, copy) NSDictionary<NSNumber *, NSNumber *> *viewZones;
 
+/// An issue's whole message shown under its line, wrapped to the view's
+/// width, in a box of its label's colour (Xcode's expanded annotation), or
+/// no longer: what a click on its label, or on the box, does.
+- (void)toggleOpenedDiagnostic:(UDIntervalNode *)node;
+- (BOOL)isDiagnosticOpened:(UDIntervalNode *)node;
+
 /// The model's decorations of @a owner, drawn by this view only (VS Code's
 /// decorations of an editor, not of every one of its model): their
 /// background in @a color, across the view's width when @a wholeLine (their

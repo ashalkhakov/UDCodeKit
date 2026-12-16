@@ -328,13 +328,15 @@ system shows the same project another way: a game's decls by type and name
 (UDQuakeTools' Quarry), or a solution's projects and their items, as VS Code's
 C# Dev Kit shows a `.sln` in its Solution Explorer. VS Code has no single
 project system API, and neither has UDCode. An extension builds one from the
-parts VS Code's extensions use, and the window keeps the file navigator
-beside it:
+parts VS Code's extensions use. Its tree is a navigator of its own beside
+the file navigator, or, as Xcode shows an `.xcodeproj`'s groups, the project
+navigator in place of the files:
 
 | VS Code | UDCode |
 |---|---|
 | `activationEvents: ["workspaceContains:**/*.sln"]` | `activationEvents` in the bundle's LanguageInfo.plist |
 | a view container and `createTreeView` | `-navigatorViewControllerForWorkbench:` returning a `UDTreeViewController` |
+| (Xcode's project navigator) | `-projectNavigatorForWorkbench:` returning a `UDProjectNavigator`: its view controller in the first tab, and what the window asks of the files (reveal a file, the selected files, files changed, source control changed) |
 | `TreeDataProvider`, `TreeItem` | `UDTreeDataProvider`, `UDTreeItem` (`UDTreeView.h`) |
 | `TreeItem.command`, `vscode.open` | `UDTreeItem`'s `target` and `action`, `-openResource:` |
 | `registerFileSystemProvider("quarry", …)` | `-workbench:fileSystemProviderForScheme:` returning a `UDFileSystemProvider` |

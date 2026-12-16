@@ -7,12 +7,14 @@
  *    ▼ schema.json  (2 errors)
  *        Line 4: Unexpected token
  *        Line 7: Missing "}"
- *    ▼ config.json
- *    ▼ Untitled
+ *    ▼ Untitled  (1 warning)
+ *        Line 1: Expected a value, its message wrapped over as many lines
+ *        as it takes
  *
- *  Level 0 — one expandable row per open document (display name + store provided
- *             by the caller).
- *  Level 1 — individual diagnostics for that document.
+ *  Level 0 — one expandable row per document with issues (display name +
+ *             store provided by the caller); one with none is not listed.
+ *  Level 1 — individual diagnostics for that document, whole: wrapped to the
+ *             navigator's width, the message its tool tip too.
  *
  *  Laid out in UDErrorsView.xib. An app's navigator shows it (UDCode's
  *  Issues, Decl Browser's) and says which documents' stores it lists.

@@ -29,8 +29,12 @@
 
 - (instancetype)init {
     self = [super initWithNibName:@"UDFileNavigator" bundle:[NSBundle bundleForClass:[UDFileNavigatorViewController class]]];
-    if (self) _hiddenNames = [NSSet setWithObjects:@".git", @".udcode", @".DS_Store", @".svn", @".hg", nil];
+    if (self) _hiddenNames = [[self class] defaultHiddenNames];
     return self;
+}
+
++ (NSSet<NSString *> *)defaultHiddenNames {
+    return [NSSet setWithObjects:@".git", @".udcode", @".DS_Store", @".svn", @".hg", nil];
 }
 
 - (void)viewDidLoad {

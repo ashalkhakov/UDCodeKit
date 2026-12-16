@@ -382,6 +382,73 @@
     XCTAssertFalse(NSIntersectsRect(first, second), @"%@ and %@", NSStringFromRect(first), NSStringFromRect(second));
 }
 
+/// A click on a diagnostic's label opens it: its whole message under its
+/// line, the lines after moved down, the line's text where it was; a click
+/// on it closes it.
+- (void)testADiagnosticsLabelOpensItsWholeMessage {
+    UDDiagnosticTextView *textView = _editor.textView;
+    UDTextModel *model = _storage.textModel;
+    NSString *message = @"Call to undeclared function 'RELEASE'; ISO C99 and later do not support implicit function "
+                        @"declarations, which the label cuts short";
+    [model deltaDecorations:@[] newDecorations:@[
+        [[UDModelDeltaDecoration alloc] initWithRange:PTRangeMake(1, 2, 1, 3)
+            options:[[UDDecorationOptions alloc] initWithClassName:@"lsp.error" userInfo:message]] ]
+                      owner:UDLSPDiagnosticDecorationOwner];
+    NSLayoutManager *layout = textView.layoutManager;
+    [layout ensureLayoutForTextContainer:textView.textContainer];
+    UDIntervalNode *issue = nil;
+    for (UDIntervalNode *node in [model decorationNodesInOffsetRange:0 end:5]) {
+        if ([node.owner isEqualToString:UDLSPDiagnosticDecorationOwner]) issue = node;
+    }
+    XCTAssertNotNil(issue);
+    NSUInteger second = [_storage.string rangeOfString:@"two"].location;
+    CGFloat lineHeight = NSHeight([textView textRectOfLineFragmentForGlyphAtIndex:0]);
+    CGFloat secondTop = NSMinY([layout lineFragmentRectForGlyphAtIndex:second effectiveRange:NULL]);
+
+    NSRect label = [textView _labelRectForNode:issue message:@"Call"];
+    XCTAssertFalse(NSIsEmptyRect(label));
+    NSPoint at = [textView convertPoint:NSMakePoint(NSMinX(label) + 4, NSMidY(label)) toView:nil];
+    NSEvent *click = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:at modifierFlags:0 timestamp:0
+                                    windowNumber:_window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+    [textView mouseDown:click];
+    XCTAssertTrue([textView isDiagnosticOpened:issue], @"opened by a click on its label");
+    [layout ensureLayoutForTextContainer:textView.textContainer];
+    XCTAssertEqualWithAccuracy(NSHeight([textView textRectOfLineFragmentForGlyphAtIndex:0]), lineHeight, 0.5, @"its line's text as it was");
+    CGFloat opened = NSMinY([layout lineFragmentRectForGlyphAtIndex:second effectiveRange:NULL]) - secondTop;
+    XCTAssertGreaterThan(opened, 2 * lineHeight, @"the next line below the whole message, wrapped");
+
+    [textView toggleOpenedDiagnostic:issue];
+    [layout ensureLayoutForTextContainer:textView.textContainer];
+    XCTAssertFalse([textView isDiagnosticOpened:issue]);
+    XCTAssertEqualWithAccuracy(NSMinY([layout lineFragmentRectForGlyphAtIndex:second effectiveRange:NULL]), secondTop, 0.5, @"closed");
+}
+
+/// An error's mark is where its line is in the text's laid-out height, as
+/// the scroller goes: lines that wrap take their rows' share.
+- (void)testAnErrorsMarkIsWhereItsLineIsLaidOut {
+    NSMutableString *text = [NSMutableString string];
+    for (int i = 0; i < 5; i++) {
+        for (int w = 0; w < 300; w++) [text appendString:@"word "];
+        [text appendString:@"\n"];
+    }
+    for (int i = 0; i < 45; i++) [text appendString:@"short\n"];
+    UDTextModelTextStorage *storage = [[UDTextModelTextStorage alloc] initWithText:text];
+    UDCodeEditorViewController *editor = [[UDCodeEditorViewController alloc] initWithTextStorage:storage];
+    _window.contentView = editor.view;
+    editor.errorLines = @[ @6 ];
+    [editor placeMarks];
+
+    NSTextView *textView = editor.textView;
+    NSLayoutManager *layout = textView.layoutManager;
+    NSUInteger sixth = [storage.string rangeOfString:@"short"].location;
+    NSUInteger glyph = [layout glyphRangeForCharacterRange:NSMakeRange(sixth, 0) actualCharacterRange:NULL].location;
+    CGFloat y = NSMinY([layout lineFragmentRectForGlyphAtIndex:glyph effectiveRange:NULL]) + textView.textContainerOrigin.y;
+    NSArray<NSNumber *> *marks = editor.gutterView.errorFractions;
+    XCTAssertEqual(marks.count, 1u);
+    XCTAssertEqualWithAccuracy(marks.firstObject.doubleValue, y / NSHeight(textView.frame), 0.01);
+    XCTAssertGreaterThan(marks.firstObject.doubleValue, 0.3, @"below the wrapped lines, not at line 6 of 50");
+}
+
 #pragma mark - Find and Jump to Line
 
 /// A menu item as a XIB makes it: its selector by name (on GNUstep not

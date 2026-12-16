@@ -6,8 +6,8 @@
  *  process: its main group, what each group holds, and the file each
  *  element stands for. Elements are the framework's objects (PBXGroup,
  *  PBXVariantGroup, XCVersionGroup, PBXFileReference) and, under a folder
- *  Xcode keeps in step with the disk (PBXFileSystemSynchronizedRootGroup),
- *  that folder's files as file URLs.
+ *  Xcode keeps in step with the disk (PBXFileSystemSynchronizedRootGroup)
+ *  or a folder reference (a blue folder), that folder's files as file URLs.
  *--------------------------------------------------------------------------------------------*/
 
 #import <Foundation/Foundation.h>
@@ -41,6 +41,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// nil when that is outside the project (a product, an SDK's framework) or
 /// it names none.
 - (nullable NSString *)pathOfElement:(id)element;
+/// The element that stands for the file or folder at @a path, the first in
+/// the project's order; nil when the project shows none.
+- (nullable id)elementOfPath:(NSString *)path;
 
 @end
 

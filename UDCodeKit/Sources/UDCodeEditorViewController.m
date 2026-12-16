@@ -55,6 +55,7 @@
 // Text-model state.
 @property (nonatomic, strong) UDTextModelTextStorage   *textStorage;
 @property (nonatomic, strong, nullable) UDFindModel    *findModel;
+@property (nonatomic) BOOL marksPending;
 
 // Breakpoints.
 @property (nonatomic, strong, nullable) UDBreakpointStore *breakpointStore;
@@ -182,6 +183,11 @@ NSNotificationName const UDCodeEditorPreviewDidChangeNotification = @"UDCodeEdit
            selector:@selector(_textStorageDidEdit:)
                name:NSTextStorageDidProcessEditingNotification
              object:_textStorage];
+    [[NSNotificationCenter defaultCenter]
+        addObserver:self
+           selector:@selector(_textFrameDidChange:)
+               name:NSViewFrameDidChangeNotification
+             object:_textView];
 }
 
 - (void)configureForLanguageMode:(UDLanguageMode *)mode {
@@ -1054,15 +1060,56 @@ static NSArray<NSString *> *UDLinesOfText(NSString *text) {
 /// The matches changed: their highlights, and their marks in the gutter.
 - (void)_findMatchesChanged:(NSNotification *)note {
     [_textStorage applyDecorationHighlights];
+    [self _setNeedsMarks];
+}
+
+- (void)setErrorLines:(NSArray<NSNumber *> *)errorLines {
+    _errorLines = [errorLines copy];
+    [self _setNeedsMarks];
+}
+
+- (void)_textFrameDidChange:(NSNotification *)note {
+    [self _setNeedsMarks];
+}
+
+- (void)_setNeedsMarks {
+    if (_marksPending) return;
+    _marksPending = YES;
+    __weak UDCodeEditorViewController *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf placeMarks]; });
+}
+
+- (void)placeMarks {
+    _marksPending = NO;
+    if (!_textView) return;
     UDTextModel *model = _textStorage.textModel;
-    NSInteger lines = [model getLineCount];
-    NSArray<UDIntervalNode *> *matches = [_findModel matchNodes];
-    NSMutableArray<NSNumber *> *fractions = [NSMutableArray arrayWithCapacity:matches.count];
-    for (UDIntervalNode *node in matches) {
-        CGFloat line = (CGFloat)([model getPositionAt:node.start].line - 1);
-        [fractions addObject:@(MAX(0.0, MIN(1.0, line / (CGFloat)MAX(lines, 1))))];
+    NSArray<UDIntervalNode *> *matches = [_findModel matchNodes] ?: @[];
+    NSMutableArray<NSNumber *> *offsets = [NSMutableArray arrayWithCapacity:_errorLines.count + matches.count];
+    NSInteger lineCount = [model getLineCount];
+    for (NSNumber *line in _errorLines)
+        [offsets addObject:@([model getOffsetAt:MAX(1, MIN(line.integerValue, lineCount)) column:1])];
+    for (UDIntervalNode *node in matches) [offsets addObject:@(node.start)];
+    NSUInteger last = 0;
+    for (NSNumber *offset in offsets) last = MAX(last, offset.unsignedIntegerValue);
+    NSLayoutManager *lm = _textView.layoutManager;
+    if (offsets.count > 0)
+        [lm ensureLayoutForCharacterRange:NSMakeRange(0, MIN(last + 1, _textStorage.length))];
+    CGFloat height = MAX(NSHeight(_textView.frame), 1.0);
+    NSUInteger glyphCount = [lm numberOfGlyphs];
+    NSMutableArray<NSNumber *> *fractions = [NSMutableArray arrayWithCapacity:offsets.count];
+    for (NSNumber *offset in offsets) {
+        CGFloat y = 0.0;
+        if (glyphCount > 0) {
+            NSUInteger glyph = [lm glyphRangeForCharacterRange:NSMakeRange(MIN(offset.unsignedIntegerValue, _textStorage.length), 0)
+                                     actualCharacterRange:NULL].location;
+            NSRect rect = [lm lineFragmentRectForGlyphAtIndex:MIN(glyph, glyphCount - 1) effectiveRange:NULL];
+            y = NSMinY(rect) + _textView.textContainerOrigin.y;
+        }
+        [fractions addObject:@(MAX(0.0, MIN(1.0, y / height)))];
     }
-    _gutterView.matchFractions = fractions;
+    NSUInteger errors = _errorLines.count;
+    _gutterView.errorFractions = [fractions subarrayWithRange:NSMakeRange(0, errors)];
+    _gutterView.matchFractions = [fractions subarrayWithRange:NSMakeRange(errors, fractions.count - errors)];
 }
 
 // The text view forwards the Find menu (NSTextFinderAction tags).

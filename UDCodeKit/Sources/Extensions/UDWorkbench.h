@@ -56,6 +56,9 @@ UDCODEKIT_EXPORT NSNotificationName const UDWorkbenchSelectionDidChangeNotificat
 - (void)showDocumentAsText:(UDCodeDocument *)document;
 /// The navigator @a extension contributed, shown.
 - (void)showNavigatorOfExtension:(id<UDExtension>)extension;
+/// The letter the project navigator shows of the file at @a url, its source
+/// control state ("M", "A", "?"); nil: none.
+- (nullable NSString *)sourceControlLetterOfURL:(NSURL *)url;
 /// @a viewController in the bottom area (beside the debugger and the
 /// terminal: a query's results), under @a extension's segment of its
 /// switch (added the first time: its bottomAreaImage, @a title its tip),

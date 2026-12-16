@@ -115,6 +115,8 @@ static UDGitRepository *UDRepositoryOf(UDDocumentWindowController *controller) {
     XCTAssertEqualObjects([files fileNavigator:controller.fileNavigator badgeForURL:[NSURL fileURLWithPath:a]], @"M");
     XCTAssertEqualObjects([files fileNavigator:controller.fileNavigator badgeForURL:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"c.txt"]]], @"?");
     XCTAssertNil([files fileNavigator:controller.fileNavigator badgeForURL:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"b.txt"]]]);
+    XCTAssertEqualObjects([(id<UDWorkbench>)controller sourceControlLetterOfURL:[NSURL fileURLWithPath:a]], @"M",
+                          @"what an extension's project navigator shows");
     XCTAssertTrue([files fileNavigator:controller.fileNavigator folderContainsChangesAtURL:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"Sources"]]]);
 
     // the navigator's Changes: Staged (none), Unstaged
@@ -165,6 +167,22 @@ static UDGitRepository *UDRepositoryOf(UDDocumentWindowController *controller) {
     NSApp.mainMenu = before;
     [controller close];
     [workspace close];
+}
+
+/// A row's badge, its colour and its image are in the cell's copies: a
+/// table animates a row (an outline's opening group) with a copy of its cell.
+- (void)testABadgeCellsCopyKeepsItsBadgeAndImage {
+    UDBadgeTextFieldCell *cell = [[UDBadgeTextFieldCell alloc] initTextCell:@"Calc.m"];
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(16, 16)];
+    cell.badge = @"M";
+    cell.badgeColor = [NSColor redColor];
+    cell.leadingImage = image;
+    UDBadgeTextFieldCell *copy = [cell copy];
+    XCTAssertEqualObjects(copy.badge, @"M");
+    XCTAssertEqualObjects(copy.badgeColor, [NSColor redColor]);
+    XCTAssertEqual(copy.leadingImage, image);
+    copy.badge = @"A";
+    XCTAssertEqualObjects(cell.badge, @"M", @"the copy's own");
 }
 
 - (void)testTheViewsAndMenusLoadFromTheirXIBs {

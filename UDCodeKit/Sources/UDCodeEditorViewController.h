@@ -61,8 +61,15 @@ FOUNDATION_EXPORT NSNotificationName const UDCodeEditorPreviewDidChangeNotificat
 @property (nonatomic, weak, readonly) UDDiagnosticTextView    *textView;
 
 /// The find-results / error-marks gutter on the right edge.
-/// Set errorFractions on this whenever the diagnostic list changes.
 @property (nonatomic, weak, readonly) UDFindResultsGutterView *gutterView;
+
+/// The lines (1-based) with errors. Their marks, and the find matches', are
+/// at the lines' laid-out places in the text's height, where the scroller's
+/// knob is when they are in view.
+@property (nonatomic, copy) NSArray<NSNumber *> *errorLines;
+
+/// Places the marks now rather than at the next turn of the run loop.
+- (void)placeMarks;
 
 /// Auto-indenter.  Call -configureWithLanguageFunc:indentsQuery: on it once
 /// the language and indents query are known (e.g. in -windowDidLoad of the

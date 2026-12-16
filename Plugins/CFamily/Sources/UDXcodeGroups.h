@@ -51,8 +51,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// phase's files, and the sources under the folders it keeps in step with
 /// the disk.
 - (NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *)sourcesOfTargets;
-/// The folders the project's headers are in, by path: Xcode's header map
-/// finds a header of the project by its name alone.
+/// The project's headers, by path: its files', and those under the folders
+/// its targets keep in step with the disk.
+- (NSArray<NSString *> *)headers;
+/// The folders they are in, by path: Xcode's header map finds a header of
+/// the project by its name alone.
 - (NSArray<NSString *> *)headerFolders;
 
 @end

@@ -2044,7 +2044,8 @@ static Class UDPluginClass(NSString *name) {
 /// What an Xcode project's targets compile, and how, for clangd: each
 /// source file's command from its target's settings, the project's header
 /// folders searched as Xcode's header map finds headers, the file's own
-/// flags; for the rest (headers), the first target's flags.
+/// flags; the project's headers as Objective-C headers, and the rest, with
+/// the first target's flags.
 - (void)testAnXcodeTargetsSourcesCompileAsItsSettingsSay {
     [self writeXcodeProjectOfGroups:@[]];
     [self write:@"#define CALC_CONFIG 1\n" to:@"Include/CalcConfig.h"];
@@ -2057,6 +2058,7 @@ static Class UDPluginClass(NSString *name) {
     NSString *view = [folder stringByAppendingPathComponent:@"App/Views/View.m"];
     XCTAssertEqualObjects(groups.sourcesOfTargets, (@{ @"Calc": @{ calc: @"-DONLY_CALC", main: @"", view: @"" } }),
                           @"its Sources phase's, and the folder it keeps in step with the disk");
+    XCTAssertEqualObjects(groups.headers, @[ [folder stringByAppendingPathComponent:@"Sources/Calc.h"] ]);
     XCTAssertEqualObjects(groups.headerFolders, @[ [folder stringByAppendingPathComponent:@"Sources"] ]);
 
     NSDictionary *settings = @{ @"TARGET_NAME": @"Calc", @"SRCROOT": folder, @"SDKROOT": @"/SDKs/MacOSX.sdk",
@@ -2104,6 +2106,13 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertTrue([command containsObject:@"-DCALC_DEBUG=1"], @"the target's Debug settings, as the tool reads them: %@", options);
     XCTAssertTrue([command containsObject:@"-fobjc-arc"]);
     XCTAssertTrue([command containsObject:@"-DONLY_CALC"]);
+    NSArray *header = options[@"compilationDatabaseChanges"][UDRealPath([project.folderURL.path stringByAppendingPathComponent:@"Sources/Calc.h"])][@"compilationCommand"];
+    XCTAssertTrue([header containsObject:@"-DCALC_DEBUG=1"], @"a header: as its target compiles its files %@", header);
+    NSUInteger language = [header indexOfObject:@"-x"];
+    XCTAssertTrue(language != NSNotFound && [header[language + 1] isEqualToString:@"objective-c-header"],
+                  @"Objective-C, not clangd's Objective-C++ for a header it has no command for: %@", header);
+    XCTAssertNotNil(options[@"compilationDatabaseChanges"][UDRealPath([project.folderURL.path stringByAppendingPathComponent:@"Include/CalcConfig.h"])],
+                    @"a header in the folder the project does not name");
     NSArray *fallback = options[@"fallbackFlags"];
     XCTAssertTrue([fallback containsObject:@"-DCALC_DEBUG=1"], @"a header's, and a file's no target compiles: the target's %@", fallback);
     NSUInteger quote = [fallback indexOfObject:@"-iquote"];

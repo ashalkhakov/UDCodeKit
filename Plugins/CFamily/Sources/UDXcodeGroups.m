@@ -250,18 +250,22 @@ static BOOL UDIsHeader(NSString *path) {
     return targets;
 }
 
-- (NSArray<NSString *> *)headerFolders {
-    NSMutableSet<NSString *> *folders = [NSMutableSet set];
+- (NSArray<NSString *> *)headers {
+    NSMutableSet<NSString *> *headers = [NSMutableSet set];
     for (NSString *path in [[self _pathsOfFileReferences] objectEnumerator]) {
-        if (UDIsHeader(path)) [folders addObject:path.stringByDeletingLastPathComponent];
+        if (UDIsHeader(path)) [headers addObject:path];
     }
     for (PBXTarget *target in _project.targets) {
         for (id group in target.fileSystemSynchronizedGroups) {
-            for (NSString *path in [self _filesUnder:[self pathOfElement:group] wanted:UDIsHeader]) {
-                [folders addObject:path.stringByDeletingLastPathComponent];
-            }
+            [headers addObjectsFromArray:[self _filesUnder:[self pathOfElement:group] wanted:UDIsHeader]];
         }
     }
+    return [headers.allObjects sortedArrayUsingSelector:@selector(compare:)];
+}
+
+- (NSArray<NSString *> *)headerFolders {
+    NSMutableSet<NSString *> *folders = [NSMutableSet set];
+    for (NSString *header in self.headers) [folders addObject:header.stringByDeletingLastPathComponent];
     return [folders.allObjects sortedArrayUsingSelector:@selector(compare:)];
 }
 

@@ -42,14 +42,15 @@ NS_ASSUME_NONNULL_BEGIN
 /// Each target's settings in -showBuildSettings' output (TARGET_NAME its name).
 + (NSArray<NSDictionary *> *)targetsOfBuildSettings:(NSString *)output;
 
-/// How each source file of the project compiles, as its target's Debug
-/// settings say: its path to its workingDirectory and compilationCommand,
+/// How each source file and header of the project compiles, as its
+/// target's Debug settings say (a header, the project's or one in its
+/// folder: as the first target that compiles any compiles its files): its path to its workingDirectory and compilationCommand,
 /// as clangd's compilationDatabaseChanges take them. Read in the background
 /// from when the build system is made; waited for a while; empty when the
 /// tool says nothing.
 @property (readonly, copy) NSDictionary<NSString *, NSDictionary *> *compileCommands;
-/// The flags of a file no target compiles (a header, a folder reference's
-/// source): those of an Objective-C file of the first target that compiles
+/// The flags of a file no target compiles and the project does not name (a
+/// folder reference's source): those of an Objective-C file of the first target that compiles
 /// any, without the compiler; read and waited for with compileCommands.
 @property (readonly, copy) NSArray<NSString *> *fallbackFlags;
 
@@ -67,6 +68,18 @@ NS_ASSUME_NONNULL_BEGIN
 /// own flags and the file.
 + (NSArray<NSString *> *)flagsOfTarget:(NSDictionary *)settings headerFolders:(NSArray<NSString *> *)headerFolders
                              baseFlags:(NSArray<NSString *> *)baseFlags folder:(NSString *)folder;
+
+/// The headers in @a folder and the folders under it, but hidden ones,
+/// build output (build, DerivedData) and bundles.
++ (NSArray<NSString *> *)headersInFolder:(NSString *)folder;
+
+/// The compile commands of @a headers: each with @a flags (flagsOfTarget:…),
+/// as an Objective-C header, or Objective-C++ when the project compiles C++
+/// (@a cPlusPlus), as Xcode compiles it in the files that import it, not as
+/// clangd takes a header it has no command for (Objective-C++, where a
+/// project's "Version" file is <version> to libc++ on a disk that ignores case).
++ (NSDictionary<NSString *, NSDictionary *> *)compileCommandsOfHeaders:(NSArray<NSString *> *)headers flags:(NSArray<NSString *> *)flags
+                                                                folder:(NSString *)folder cPlusPlus:(BOOL)cPlusPlus;
 
 + (NSDictionary<NSString *, NSDictionary *> *)compileCommandsOfSources:(NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *)sources
                                                               targets:(NSArray<NSDictionary *> *)targets

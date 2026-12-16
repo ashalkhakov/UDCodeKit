@@ -230,13 +230,20 @@
             NSDictionary *sources = groups.sourcesOfTargets;
             NSArray *headerFolders = groups.headerFolders;
             NSString *folder = projectURL.path.stringByDeletingLastPathComponent;
-            commands = [UDXcodeBuildSystem compileCommandsOfSources:sources targets:targets headerFolders:headerFolders
-                                                          baseFlags:base folder:folder];
+            NSMutableDictionary *all = [[UDXcodeBuildSystem compileCommandsOfSources:sources targets:targets headerFolders:headerFolders
+                                                                           baseFlags:base folder:folder] mutableCopy];
             for (NSDictionary *settings in targets) {
                 if (![sources[settings[@"TARGET_NAME"] ?: @""] count]) continue;
                 fallback = [UDXcodeBuildSystem flagsOfTarget:settings headerFolders:headerFolders baseFlags:base folder:folder];
+                NSMutableOrderedSet *named = [NSMutableOrderedSet orderedSetWithArray:groups.headers];
+                [named addObjectsFromArray:[UDXcodeBuildSystem headersInFolder:folder]];
+                NSDictionary *headers = [UDXcodeBuildSystem compileCommandsOfHeaders:named.array flags:fallback
+                                                                              folder:UDRealPath([settings[@"SRCROOT"] length] ? settings[@"SRCROOT"] : folder)
+                                                                           cPlusPlus:[UDXcodeBuildSystem _compilesCPlusPlus:sources]];
+                for (NSString *header in headers) if (!all[header]) all[header] = headers[header];
                 break;
             }
+            commands = all;
         }
         [_reading lock];
         _compileCommands = commands;
@@ -338,6 +345,50 @@ static NSString *UDSearchFolder(NSString *word, NSString *folder) {
                              baseFlags:(NSArray<NSString *> *)baseFlags folder:(NSString *)folder {
     NSString *directory = UDRealPath([settings[@"SRCROOT"] length] ? settings[@"SRCROOT"] : folder);
     return [self _flagsOfTarget:settings headerFolders:headerFolders baseFlags:baseFlags folder:directory cPlusPlus:NO objC:YES];
+}
+
++ (NSArray<NSString *> *)headersInFolder:(NSString *)folder {
+    NSMutableArray<NSString *> *headers = [NSMutableArray array];
+    NSSet *skipped = [NSSet setWithObjects:@"build", @"DerivedData", @"node_modules", nil];
+    NSDirectoryEnumerator *walk = [[NSFileManager defaultManager] enumeratorAtURL:[NSURL fileURLWithPath:folder]
+                                                       includingPropertiesForKeys:@[ NSURLIsDirectoryKey ]
+                                                                          options:NSDirectoryEnumerationSkipsHiddenFiles
+                                                                     errorHandler:nil];
+    for (NSURL *url in walk) {
+        NSString *name = url.lastPathComponent;
+        NSNumber *directory = nil;
+        [url getResourceValue:&directory forKey:NSURLIsDirectoryKey error:NULL];
+        if (directory.boolValue) {
+            if ([skipped containsObject:name] || [@[ @"xcodeproj", @"xcworkspace", @"app", @"framework", @"bundle" ] containsObject:name.pathExtension])
+                [walk skipDescendants];
+            continue;
+        }
+        if ([@[ @"h", @"hh", @"hpp", @"hxx" ] containsObject:name.pathExtension]) [headers addObject:url.path];
+    }
+    return headers;
+}
+
+/// Whether any of @a sources is C++ (or Objective-C++).
++ (BOOL)_compilesCPlusPlus:(NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *)sources {
+    for (NSDictionary *files in sources.allValues) {
+        for (NSString *path in files) {
+            if ([@[ @"mm", @"cc", @"cpp", @"cxx", @"C", @"M" ] containsObject:path.pathExtension]) return YES;
+        }
+    }
+    return NO;
+}
+
++ (NSDictionary<NSString *, NSDictionary *> *)compileCommandsOfHeaders:(NSArray<NSString *> *)headers flags:(NSArray<NSString *> *)flags
+                                                                folder:(NSString *)folder cPlusPlus:(BOOL)cPlusPlus {
+    NSMutableDictionary<NSString *, NSDictionary *> *commands = [NSMutableDictionary dictionary];
+    for (NSString *header in headers) {
+        NSString *path = UDRealPath(header);
+        NSMutableArray<NSString *> *command = [NSMutableArray arrayWithObject:cPlusPlus ? @"clang++" : @"clang"];
+        [command addObjectsFromArray:flags];
+        [command addObjectsFromArray:@[ @"-x", cPlusPlus ? @"objective-c++-header" : @"objective-c-header", @"-c", path ]];
+        commands[path] = @{ @"workingDirectory": folder, @"compilationCommand": command };
+    }
+    return commands;
 }
 
 + (NSDictionary<NSString *, NSDictionary *> *)compileCommandsOfSources:(NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *)sources

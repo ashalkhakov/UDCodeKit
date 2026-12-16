@@ -100,11 +100,7 @@
     NSMutableArray<NSString *> *flags = [NSMutableArray array];
     NSArray<NSString *> *target = [project.buildSystem isKindOfClass:[UDXcodeBuildSystem class]]
                                 ? ((UDXcodeBuildSystem *)project.buildSystem).fallbackFlags : nil;
-    if (target.count) {
-        [flags addObjectsFromArray:target];
-        [flags addObject:[@"-I" stringByAppendingString:project.folderURL.path]];
-        return flags;
-    }
+    if (target.count) return target;
 #ifdef GNUSTEP
     [flags addObjectsFromArray:[UDGNUstepMakeBuildSystem compileFlagsForShell:project.shell]];
 #else

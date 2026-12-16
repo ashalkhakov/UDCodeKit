@@ -249,8 +249,10 @@ compiles:
   the language standards, ARC, modules, definitions, header and framework
   search paths, the prefix header, other flags, the file's own flags, and the
   folders of the project's headers, as Xcode's header map finds a header by
-  its name. A header, or a file no target compiles, gets the flags of the
-  first target that compiles any.
+  its name. The headers (the project's, and those in its folder), and a file
+  no target compiles, get the flags of the first target that compiles any; a
+  header as an Objective-C header (Objective-C++ when the project compiles
+  C++), as the files that import it compile it.
 - Anything else: GNUstep's flags (`gnustep-config --objc-flags`) on GNUstep,
   the SDK on macOS, and the folder's headers.
 

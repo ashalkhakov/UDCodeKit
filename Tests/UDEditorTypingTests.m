@@ -424,7 +424,8 @@
 }
 
 /// An error's mark is where its line is in the text's laid-out height, as
-/// the scroller goes: lines that wrap take their rows' share.
+/// the scroller goes: lines that wrap take their rows' share. A warning's
+/// is a mark of its own.
 - (void)testAnErrorsMarkIsWhereItsLineIsLaidOut {
     NSMutableString *text = [NSMutableString string];
     for (int i = 0; i < 5; i++) {
@@ -447,6 +448,12 @@
     XCTAssertEqual(marks.count, 1u);
     XCTAssertEqualWithAccuracy(marks.firstObject.doubleValue, y / NSHeight(textView.frame), 0.01);
     XCTAssertGreaterThan(marks.firstObject.doubleValue, 0.3, @"below the wrapped lines, not at line 6 of 50");
+
+    editor.warningLines = @[ @1 ];
+    [editor placeMarks];
+    XCTAssertEqual(editor.gutterView.errorFractions.count, 1u, @"a warning not an error's mark");
+    XCTAssertEqual(editor.gutterView.warningFractions.count, 1u);
+    XCTAssertLessThan(editor.gutterView.warningFractions.firstObject.doubleValue, 0.05, @"line 1's");
 }
 
 #pragma mark - Find and Jump to Line

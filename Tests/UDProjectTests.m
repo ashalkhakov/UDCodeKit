@@ -637,6 +637,27 @@ static Class UDPluginClass(NSString *name) {
                                          item:issue mouseLocation:NSZeroPoint], message);
 }
 
+/// A document's issues marked by the scroller as what they are: an error
+/// red, a warning orange, a note not at all.
+- (void)testAnIssuesMarkIsOfItsKind {
+    [self write:@"int a;\nint b;\nint c;\nint d;\n" to:@"main.c"];
+    UDWorkspace *workspace = nil;
+    UDDocumentWindowController *controller = [self openProject:&workspace];
+    [controller openURLInNewTab:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"main.c"]]];
+    UDCodeDocument *document = controller.editorTabs.selectedItem.representedObject;
+    [document.diagnosticStore setDiagnostics:@[ [[UDDiagnosticItem alloc] initWithLine:1 column:1 message:@"unused variable 'a'"
+                                                                             severity:UDDiagnosticSeverityWarning source:UDDiagnosticSourceBuild],
+                                                [[UDDiagnosticItem alloc] initWithLine:2 column:1 message:@"note: declared here"
+                                                                             severity:UDDiagnosticSeverityInfo source:UDDiagnosticSourceBuild] ]
+                                   forSource:UDDiagnosticSourceBuild];
+    UDCodeEditorViewController *editor = [(id<UDWorkbench>)controller selectedEditor];
+    [editor placeMarks];
+    XCTAssertEqual(editor.gutterView.errorFractions.count, 0u, @"no error's red mark for a warning");
+    XCTAssertEqual(editor.gutterView.warningFractions.count, 1u);
+    [controller close];
+    [workspace close];
+}
+
 - (void)testABuildsErrorsAreIssuesOfTheirFiles {
     NSString *path = nil;
     UDDiagnosticItem *item = [UDBuildRunner diagnosticOfLine:@"src/a.c:12:5: error: use of undeclared identifier 'x'"

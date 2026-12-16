@@ -30,6 +30,7 @@ static NSColor *UDSeparatorColor(void) {
 - (void)_setUp {
     _matchFractions    = @[];
     _errorFractions    = @[];
+    _warningFractions  = @[];
     _currentMatchIndex = -1;
 }
 
@@ -50,7 +51,12 @@ static NSColor *UDSeparatorColor(void) {
     CGFloat tickW  = NSWidth(self.bounds) - 4.0;
     CGFloat tickH  = 3.0;
 
-    // Draw error ticks first (red), so find-match ticks appear on top.
+    // Warnings, then errors over them, then the find matches on top.
+    [[NSColor systemOrangeColor] setFill];
+    for (NSNumber *frac in _warningFractions) {
+        CGFloat y = (1.0 - frac.doubleValue) * (totalH - tickH);
+        NSRectFill(NSMakeRect(2.0, y, tickW, tickH));
+    }
     if (_errorFractions.count > 0) {
         [[NSColor systemRedColor] setFill];
         for (NSNumber *frac in _errorFractions) {
@@ -84,6 +90,11 @@ static NSColor *UDSeparatorColor(void) {
 
 - (void)setCurrentMatchIndex:(NSInteger)currentMatchIndex {
     _currentMatchIndex = currentMatchIndex;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setWarningFractions:(NSArray<NSNumber *> *)warningFractions {
+    _warningFractions = [warningFractions copy];
     [self setNeedsDisplay:YES];
 }
 

@@ -1838,17 +1838,18 @@ static Class UDPluginClass(NSString *name) {
     UDRunUntil(!controller.buildRunner.running, 600);
     XCTAssertNotEqual(one.status, UDTestStatusNotRun, @"%@", controller.buildRunner.output);
     XCTAssertEqual(other.status, UDTestStatusNotRun, @"alone");
-    if ([UDDebugger adapterCommandForDebugger:@"lldb"] && one.path) {
-        [controller.breakpoints addBreakpointAtLine:one.line + 1 inFile:one.path];
-        [controller runTests:@[ one ] debugging:YES];
+    for (UDTest *debugged in [NSOrderedSet orderedSetWithObjects:one, other, nil]) {
+        if (![UDDebugger adapterCommandForDebugger:@"lldb"] || !debugged.path) continue;
+        [controller.breakpoints addBreakpointAtLine:debugged.line + 1 inFile:debugged.path];
+        [controller runTests:@[ debugged ] debugging:YES];
         // the breakpoint's stop (not the attach's, in dyld)
         UDRunUntil(controller.debugSession.state == UDDebugSessionStateStopped && controller.debugSession.selectedFrame.path, 300);
-        XCTAssertEqual(controller.debugSession.state, UDDebugSessionStateStopped, @"%@ %@", controller.buildRunner.output,
-                       controller.debugSession.consoleText);
-        XCTAssertEqualObjects(controller.debugSession.selectedFrame.path.lastPathComponent, one.path.lastPathComponent,
+        XCTAssertEqual(controller.debugSession.state, UDDebugSessionStateStopped, @"%@: %@ %@", debugged.name,
+                       controller.buildRunner.output, controller.debugSession.consoleText);
+        XCTAssertEqualObjects(controller.debugSession.selectedFrame.path.lastPathComponent, debugged.path.lastPathComponent,
                               @"%@ in %@", controller.debugSession.selectedFrame.name, controller.debugSession.consoleText);
         [controller.debugSession continueExecution];
-        UDRunUntil(!controller.buildRunner.running, 300);
+        UDRunUntil(!controller.buildRunner.running && controller.debugSession.state != UDDebugSessionStateStopped, 300);
         [controller.breakpoints removeAllBreakpoints];
     }
     [controller close];
@@ -1857,13 +1858,8 @@ static Class UDPluginClass(NSString *name) {
 
 /// An Xcode project as libs-xcode's buildtool builds it on GNUstep: an
 /// application, tests compiled with a source of it, tests run inside it
-/// (TEST_HOST) where xctest can (-host: not on Windows); no scheme.
+/// (TEST_HOST); no scheme.
 - (void)writeXcodeProjectOfAppAndTests {
-#ifdef _WIN32
-    BOOL hosted = NO;
-#else
-    BOOL hosted = YES;
-#endif
     [self write:@"#import <Foundation/Foundation.h>\nint CalcAdd(int a, int b);\n" to:@"Sources/Calc.h"];
     [self write:@"#import \"Calc.h\"\nint CalcAdd(int a, int b) { return a + b; }\n" to:@"Sources/Calc.m"];
     [self write:@"#import <XCTest/XCTest.h>\n#import \"Calc.h\"\n"
@@ -1876,7 +1872,7 @@ static Class UDPluginClass(NSString *name) {
                 @"int main(int argc, const char *argv[]) {\n"
                 @"    NSApplication *app = [NSApplication sharedApplication];\n"
                 @"    [app setDelegate:[[AppDelegate alloc] init]];\n    [app run];\n    return 0;\n}\n" to:@"App/main.m"];
-    if (hosted) [self write:@"#import <AppKit/AppKit.h>\n#import <XCTest/XCTest.h>\n"
+    [self write:@"#import <AppKit/AppKit.h>\n#import <XCTest/XCTest.h>\n"
                 @"@interface AppTests : XCTestCase\n@end\n@implementation AppTests\n"
                 @"- (void)testRunsInsideTheApp {\n"
                 @"    XCTAssertEqualObjects([(NSObject *)NSApp.delegate valueForKey:@\"launched\"], @YES);\n}\n@end\n"
@@ -1924,14 +1920,11 @@ static Class UDPluginClass(NSString *name) {
     NSString *app = product(@"CalcApp.app", @"wrapper.application"), *tests = product(@"CalcTests.xctest", @"wrapper.cfbundle");
     NSString *appTests = product(@"AppTests.xctest", @"wrapper.cfbundle");
     NSString *unitTest = @"com.apple.product-type.bundle.unit-test";
-    NSMutableArray *targets = [@[ target(@"CalcApp", @"com.apple.product-type.application", app, @{}, @[ calcM, mainM ]),
-                                  target(@"CalcTests", unitTest, tests, @{ @"HEADER_SEARCH_PATHS": @"Sources" }, @[ calcM, testsM ]) ]
-                               mutableCopy];
-    if (hosted) {
-        [targets addObject:target(@"AppTests", unitTest, appTests,
-                                  @{ @"TEST_HOST": @"$(BUILT_PRODUCTS_DIR)/CalcApp.app/Contents/MacOS/CalcApp",
-                                     @"BUNDLE_LOADER": @"$(TEST_HOST)" }, @[ appTestsM ])];
-    }
+    NSArray *targets = @[ target(@"CalcApp", @"com.apple.product-type.application", app, @{}, @[ calcM, mainM ]),
+                          target(@"CalcTests", unitTest, tests, @{ @"HEADER_SEARCH_PATHS": @"Sources" }, @[ calcM, testsM ]),
+                          target(@"AppTests", unitTest, appTests,
+                                 @{ @"TEST_HOST": @"$(BUILT_PRODUCTS_DIR)/CalcApp.app/Contents/MacOS/CalcApp",
+                                    @"BUNDLE_LOADER": @"$(TEST_HOST)" }, @[ appTestsM ]) ];
     NSString *products = add(@{ @"isa": @"PBXGroup", @"name": @"Products", @"children": @[ app, tests, appTests ],
                                 @"sourceTree": @"<group>" });
     NSString *main = add(@{ @"isa": @"PBXGroup", @"children": @[ calcH, calcM, testsM, mainM, appTestsM, products ],
@@ -2150,9 +2143,13 @@ static Class UDPluginClass(NSString *name) {
 
 /// On GNUstep, an Xcode project with buildtool: no scheme, its test targets
 /// (one run inside the application, TEST_HOST), xctest asked for Apple's
-/// output; its tests run from the window.
+/// output; its tests run from the window. Not on Windows, where buildtool
+/// can't build.
 - (void)testAnXcodeProjectBuildsWithBuildtool {
-#ifdef GNUSTEP
+#if defined(GNUSTEP) && defined(_WIN32)
+    [self writeXcodeProjectOfAppAndTests];
+    XCTAssertNotEqualObjects(self.project.buildSystem.name, @"Xcode");
+#elif defined(GNUSTEP)
     UDProject *project = self.project;
     if (![project pathOfToolOnBuildPath:@"buildtool"]) {
         XCTFail(@"no buildtool on the build's PATH: the stack has libs-xcode's");
@@ -2165,12 +2162,8 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects(xcode.tool, @"buildtool");
     XCTAssertNil(xcode.scheme, @"no scheme files");
     XCTAssertEqualObjects(project.testCommand, @"buildtool -configuration Debug test", @"every unit-test target");
-#ifdef _WIN32
-    XCTAssertEqualObjects([xcode.testTargets valueForKey:@"name"], (@[ @"CalcTests" ]));
-#else
     XCTAssertEqualObjects([xcode.testTargets valueForKey:@"name"], (@[ @"CalcTests", @"AppTests" ]));
     XCTAssertTrue([xcode.testTargets.lastObject[@"testHost"] hasSuffix:@"/CalcApp.app/CalcApp"], @"%@", xcode.testTargets);
-#endif
     XCTAssertEqualObjects(project.buildEnvironment[@"XCTEST_FLAGS"], @"-output-format apple", @"the output the catalog reads");
     [self checkTestsOfXcodeProjectInFolder:_folder];
 #endif

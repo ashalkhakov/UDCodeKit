@@ -60,7 +60,10 @@
 }
 
 - (NSArray<Class> *)buildSystemClasses {
-#ifdef GNUSTEP
+#if defined(GNUSTEP) && defined(_WIN32)
+    // buildtool runs its commands through cmd.exe, which its quoting isn't for
+    return @[ [UDGNUstepMakeBuildSystem class], [UDMakeBuildSystem class], [UDCMakeBuildSystem class] ];
+#elif defined(GNUSTEP)
     return @[ [UDGNUstepMakeBuildSystem class], [UDXcodeBuildSystem class], [UDMakeBuildSystem class], [UDCMakeBuildSystem class] ];
 #else
     return @[ [UDAppleMakeBuildSystem class], [UDXcodeBuildSystem class], [UDMakeBuildSystem class], [UDCMakeBuildSystem class] ];

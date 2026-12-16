@@ -5,8 +5,9 @@
  *  with the project's scheme (buildtool test, with it or without one),
  *  -only-testing:Target/Suite/test for some of them; debugged as Xcode does:
  *  built for testing, the debugger waiting for what runs them (the test
- *  target's host, else xctest), then test-without-building (buildtool's
- *  build, then its test, which has neither).
+ *  target's host, else xctest), then test-without-building. buildtool's:
+ *  built, then xctest run as buildtool test runs it, under the debugger; or,
+ *  for a test host, the debugger waiting for it (xctest -host-debuggable).
  *--------------------------------------------------------------------------------------------*/
 
 #import "UDCFamilyTestOutput.h"

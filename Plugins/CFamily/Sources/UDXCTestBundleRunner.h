@@ -20,6 +20,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithProject:(UDProject *)project bundle:(NSString *)bundle only:(BOOL)only;
 @property (nonatomic, readonly, copy) NSString *bundle;
 
+/// Whether @a xctest has @a option (its usage text names it).
++ (BOOL)xctest:(nullable NSString *)xctest hasOption:(NSString *)option;
 /// The arguments that ask @a xctest for Apple's output (-output-format
 /// apple), when it has that option; none when it hasn't.
 + (NSArray<NSString *> *)appleOutputArgumentsOfXCTest:(nullable NSString *)xctest;

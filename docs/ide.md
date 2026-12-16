@@ -79,7 +79,7 @@ system it runs on:
 | `GNUmakefile` (or one in a folder of its own, as ProjectCenter's beside an Xcode project) | GNUstep | `make debug=yes` (unoptimized, as Xcode's Run builds Debug), in GNUstep's environment | its applications and tools, its `SUBPROJECTS`' too: each a scheme in the toolbar, the first application unless another is chosen |
 | `Makefile.apple` | macOS | `make -f Makefile.apple` | asked |
 | an `.xcodeproj` | macOS | `xcodebuild -configuration Debug build` (Debug, as Xcode's Run) | its first application or tool, where the Debug build puts it (`xcodebuild -showBuildSettings`) |
-| an `.xcodeproj`, and no `GNUmakefile` | GNUstep | `buildtool -configuration Debug build` (libs-xcode's, in the stack) | as on macOS, from `buildtool -showBuildSettings` |
+| an `.xcodeproj`, and no `GNUmakefile` | GNUstep, not Windows (buildtool runs its commands through cmd.exe, which its quoting isn't for) | `buildtool -configuration Debug build` (libs-xcode's, in the stack) | as on macOS, from `buildtool -showBuildSettings` |
 | `Makefile` | both | `make` | asked |
 | `CMakeLists.txt` | both | `cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build` (`-G Ninja` where there is no make) | asked |
 
@@ -123,7 +123,7 @@ each kind by the tool that runs it:
 | Tests | Found | Run | One alone | Debugged |
 |---|---|---|---|---|
 | a GNUstep project's XCTest bundles (a GNUmakefile's `BUNDLE_NAME` that links XCTest, in its folder or one of its own, as UDCalc's `CalculatorTests/`) | the sources' `XCTestCase`s | `make debug=yes`, then `xctest` | `xctest -XCTest Suite.test` | `xctest` under the debugger |
-| an Xcode project's (its first scheme's test targets; with `buildtool`, which lists only the schemes a project has files for, every unit-test target when there is none) | the sources' `XCTestCase`s | `xcodebuild test` (`buildtool test`) | `-only-testing:Target/Suite/test`, the target the one a folder of the test's path is named after (Xcode's layout), else the first | built for testing, the debugger waiting for the test host (or `xctest`), then `test-without-building`; with `buildtool`, `build`, then `test` |
+| an Xcode project's (its first scheme's test targets; with `buildtool`, which lists only the schemes a project has files for, every unit-test target when there is none) | the sources' `XCTestCase`s | `xcodebuild test` (`buildtool test`) | `-only-testing:Target/Suite/test`, the target the one a folder of the test's path is named after (Xcode's layout), else the first | built for testing, the debugger waiting for the test host (or `xctest`), then `test-without-building`; with `buildtool`, `build`, then `xctest` under the debugger; for a test host, the debugger waiting for it and `xctest -host-debuggable -host` (the stack's), which lets it attach where Linux lets a debugger trace only what it started |
 | CMake's (`add_test`, GoogleTest's discovered ones among them) | `ctest --show-only=json-v1`, in the build folder (CMake Tools' `cmake.buildDirectory`, else `build/`) | `ctest` | `ctest -R '^(a\|b)$'` | one test's command, in its folder |
 | GoogleTest executables, found as C++ TestMate finds them (its `testMate.cpp.test.executables` glob, else its default, `{build,out}/**/*test*`) | each asked (`--help`, `--gtest_list_tests`) | each, in its folder | `--gtest_filter=Suite.Test` | the executable, as TestMate's `testMate.cpp.debug.configTemplate` says if there is one |
 

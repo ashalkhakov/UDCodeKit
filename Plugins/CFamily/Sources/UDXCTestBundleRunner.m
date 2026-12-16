@@ -33,21 +33,24 @@
     return [suite.path hasPrefix:[folder stringByAppendingString:@"/"]];
 }
 
-+ (NSArray<NSString *> *)appleOutputArgumentsOfXCTest:(NSString *)xctest {
++ (BOOL)xctest:(NSString *)xctest hasOption:(NSString *)option {
     static NSMutableDictionary<NSString *, NSNumber *> *has;
-    if (!xctest.length) return @[];
-    BOOL found;
+    if (!xctest.length) return NO;
+    NSString *key = [NSString stringWithFormat:@"%@ %@", xctest, option];
     @synchronized (self) {
         if (!has) has = [NSMutableDictionary dictionary];
-        if (!has[xctest]) {
+        if (!has[key]) {
             // its usage text is in it; running it would need its libraries' environment
             NSData *executable = [NSData dataWithContentsOfFile:xctest options:NSDataReadingMappedIfSafe error:NULL];
-            NSData *option = [@"-output-format" dataUsingEncoding:NSUTF8StringEncoding];
-            has[xctest] = @(executable && [executable rangeOfData:option options:0 range:NSMakeRange(0, executable.length)].location != NSNotFound);
+            NSData *name = [[option stringByAppendingString:@" "] dataUsingEncoding:NSUTF8StringEncoding];
+            has[key] = @(executable && [executable rangeOfData:name options:0 range:NSMakeRange(0, executable.length)].location != NSNotFound);
         }
-        found = has[xctest].boolValue;
+        return has[key].boolValue;
     }
-    return found ? @[ @"-output-format", @"apple" ] : @[];
+}
+
++ (NSArray<NSString *> *)appleOutputArgumentsOfXCTest:(NSString *)xctest {
+    return [self xctest:xctest hasOption:@"-output-format"] ? @[ @"-output-format", @"apple" ] : @[];
 }
 
 /// make in its folder, debug=yes (for the debugger too).

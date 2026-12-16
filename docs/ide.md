@@ -22,8 +22,8 @@ Xcode's, so that whoever knows Xcode knows where everything is:
   - the scheme: launch.json's configurations, or the project;
   - the activity view, saying what goes on: "hello | Building hello…", "hello | Build Succeeded | 2 warnings", "hello | Running hello";
   - the Inspector's button.
-- **The navigator**: on the left, its bar of icons (Files, Find, Issues, Debug, Breakpoints, Build log, ⌘1–⌘9).
-- **The editors**: in the middle, in tabs.
+- **The navigator**: on the left, its bar of icons (Files, Find, Issues, Debug, Breakpoints, Build log, ⌘1–⌘9). Issues lists the files that have issues, each message whole, wrapped to the navigator's width.
+- **The editors**: in the middle, in tabs. An issue's label, right of its line, may cut its message short: a click on it opens the whole message under the line, and another click closes it.
 - **The debug area**: below the editors (⇧⌘Y).
 - **The inspector**: on the right.
 

@@ -1100,7 +1100,8 @@ static NSArray<NSString *> *UDLinesOfText(NSString *text) {
     for (NSNumber *offset in offsets) {
         CGFloat y = 0.0;
         if (glyphCount > 0) {
-            NSUInteger glyph = [lm glyphIndexForCharacterAtIndex:MIN(offset.unsignedIntegerValue, _textStorage.length)];
+            NSUInteger glyph = [lm glyphRangeForCharacterRange:NSMakeRange(MIN(offset.unsignedIntegerValue, _textStorage.length), 0)
+                                     actualCharacterRange:NULL].location;
             NSRect rect = [lm lineFragmentRectForGlyphAtIndex:MIN(glyph, glyphCount - 1) effectiveRange:NULL];
             y = NSMinY(rect) + _textView.textContainerOrigin.y;
         }

@@ -441,8 +441,8 @@
     NSTextView *textView = editor.textView;
     NSLayoutManager *layout = textView.layoutManager;
     NSUInteger sixth = [storage.string rangeOfString:@"short"].location;
-    CGFloat y = NSMinY([layout lineFragmentRectForGlyphAtIndex:[layout glyphIndexForCharacterAtIndex:sixth]
-                                                effectiveRange:NULL]) + textView.textContainerOrigin.y;
+    NSUInteger glyph = [layout glyphRangeForCharacterRange:NSMakeRange(sixth, 0) actualCharacterRange:NULL].location;
+    CGFloat y = NSMinY([layout lineFragmentRectForGlyphAtIndex:glyph effectiveRange:NULL]) + textView.textContainerOrigin.y;
     NSArray<NSNumber *> *marks = editor.gutterView.errorFractions;
     XCTAssertEqual(marks.count, 1u);
     XCTAssertEqualWithAccuracy(marks.firstObject.doubleValue, y / NSHeight(textView.frame), 0.01);

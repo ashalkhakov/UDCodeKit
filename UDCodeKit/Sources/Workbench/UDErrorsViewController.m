@@ -8,6 +8,23 @@ static NSString *UDIssueMark(UDDiagnosticSeverity severity);
 static NSColor *UDIssueColor(UDDiagnosticSeverity severity);
 static NSString *UDIssueCounts(NSArray<UDDiagnosticItem *> *diagnostics);
 
+/// @a text's height wrapped to @a width (a string in @a font; an attributed
+/// one in its own), as a layout manager lays it out (GNUstep's
+/// -cellSizeForBounds: measures one line, wrapping or not).
+static CGFloat UDWrappedHeight(id text, NSFont *font, CGFloat width) {
+    NSAttributedString *string = [text isKindOfClass:[NSAttributedString class]] ? text :
+        [[NSAttributedString alloc] initWithString:[text description] ?: @""
+                                        attributes:font ? @{ NSFontAttributeName: font } : @{}];
+    NSTextStorage *storage = [[NSTextStorage alloc] initWithAttributedString:string];
+    NSLayoutManager *layout = [[NSLayoutManager alloc] init];
+    NSTextContainer *container = [[NSTextContainer alloc] initWithContainerSize:NSMakeSize(MAX(width, 20.0), 1.0e7)];
+    container.lineFragmentPadding = 2.0;
+    [layout addTextContainer:container];
+    [storage addLayoutManager:layout];
+    (void)[layout glyphRangeForTextContainer:container];
+    return ceil(NSHeight([layout usedRectForTextContainer:container]));
+}
+
 /// The separator colour; GNUstep's NSColor has no -separatorColor.
 static NSColor *UDSeparatorColor(void) {
 #ifdef __APPLE__
@@ -303,8 +320,7 @@ static NSString *UDIssueCounts(NSArray<UDDiagnosticItem *> *diagnostics) {
     [self outlineView:outlineView willDisplayCell:cell forTableColumn:column item:item];
     NSInteger level = [item isKindOfClass:[UDErrorsEntry class]] ? 0 : 1;
     CGFloat width = column.width - outlineView.indentationPerLevel * (level + 1) - 20.0;
-    CGFloat height = [cell cellSizeForBounds:NSMakeRect(0, 0, MAX(width, 40.0), 10000.0)].height;
-    return MAX(18.0, ceil(height) + 2.0);
+    return MAX(18.0, UDWrappedHeight(cell.objectValue, cell.font, MAX(width, 40.0)) + 4.0);
 }
 
 /// An issue's whole message.

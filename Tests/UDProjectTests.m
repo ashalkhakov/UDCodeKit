@@ -2082,11 +2082,13 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects(groups.headers, @[ [folder stringByAppendingPathComponent:@"Sources/Calc.h"] ]);
     XCTAssertEqualObjects(groups.headerFolders, @[ [folder stringByAppendingPathComponent:@"Sources"] ]);
 
-    NSDictionary *settings = @{ @"TARGET_NAME": @"Calc", @"SRCROOT": folder, @"SDKROOT": @"/SDKs/MacOSX.sdk",
+    NSString *sdk = [folder stringByAppendingPathComponent:@"SDKs/MacOSX.sdk"];
+    NSString *vendor = [folder stringByAppendingPathComponent:@"Vendor/include"];
+    NSDictionary *settings = @{ @"TARGET_NAME": @"Calc", @"SRCROOT": folder, @"SDKROOT": sdk,
                                 @"PLATFORM_NAME": @"macosx", @"MACOSX_DEPLOYMENT_TARGET": @"13.0",
                                 @"GCC_C_LANGUAGE_STANDARD": @"gnu11", @"CLANG_ENABLE_OBJC_ARC": @"YES",
                                 @"GCC_PREPROCESSOR_DEFINITIONS": @"DEBUG=1 \"NAME=a b\" $(inherited)",
-                                @"HEADER_SEARCH_PATHS": @"Include /nowhere/include/**",
+                                @"HEADER_SEARCH_PATHS": [@"Include " stringByAppendingString:[vendor stringByAppendingString:@"/**"]],
                                 @"GCC_PREFIX_HEADER": @"Calc-Prefix.pch", @"OTHER_CFLAGS": @"-Wall" };
     NSDictionary *commands = [UDPlugin(UDXcodeBuildSystem) compileCommandsOfSources:groups.sourcesOfTargets
                                                                             targets:@[ settings, @{ @"TARGET_NAME": @"Other" } ]
@@ -2109,9 +2111,9 @@ static Class UDPluginClass(NSString *name) {
     }
     XCTAssertEqual(commands.count, 3u);
     XCTAssertEqualObjects(commands[calc][@"workingDirectory"], folder);
-    NSArray *expected = @[ @"clang", @"-base", @"-isysroot", @"/SDKs/MacOSX.sdk", @"-mmacosx-version-min=13.0", @"-std=gnu11",
+    NSArray *expected = @[ @"clang", @"-base", @"-isysroot", sdk, @"-mmacosx-version-min=13.0", @"-std=gnu11",
                            @"-fobjc-arc", @"-DDEBUG=1", @"-DNAME=a b",
-                           [@"-I" stringByAppendingString:[folder stringByAppendingPathComponent:@"Include"]], @"-I/nowhere/include",
+                           [@"-I" stringByAppendingString:[folder stringByAppendingPathComponent:@"Include"]], [@"-I" stringByAppendingString:vendor],
                            @"-include", [folder stringByAppendingPathComponent:@"Calc-Prefix.pch"], @"-Wall",
                            @"-iquote", [folder stringByAppendingPathComponent:@"Sources"], @"-DONLY_CALC", @"-c", calc ];
     XCTAssertEqualObjects(commands[calc][@"compilationCommand"], expected);

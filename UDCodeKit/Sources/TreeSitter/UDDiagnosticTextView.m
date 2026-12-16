@@ -35,6 +35,34 @@ static NSFont *UDDiagnosticLabelFont(void) {
     return [NSFont userFixedPitchFontOfSize:kLabelFontSize];
 }
 
+// Inside an opened issue's box, around its message.
+static const CGFloat kAnnotationPadding = 4.0;
+
+/// An opened issue's message, as its box shows it: wrapped, in the label's
+/// font, white.
+static NSAttributedString *UDAnnotationText(NSString *message) {
+    NSMutableParagraphStyle *wrapping = [[NSMutableParagraphStyle alloc] init];
+    wrapping.lineBreakMode = NSLineBreakByWordWrapping;
+    return [[NSAttributedString alloc] initWithString:message attributes:@{
+        NSFontAttributeName: UDDiagnosticLabelFont(),
+        NSForegroundColorAttributeName: [NSColor whiteColor],
+        NSParagraphStyleAttributeName: wrapping,
+    }];
+}
+
+/// Its height wrapped to @a width, as a layout manager lays it out (on
+/// both systems alike).
+static CGFloat UDWrappedHeight(NSAttributedString *text, CGFloat width) {
+    NSTextStorage *storage = [[NSTextStorage alloc] initWithAttributedString:text];
+    NSLayoutManager *layout = [[NSLayoutManager alloc] init];
+    NSTextContainer *container = [[NSTextContainer alloc] initWithContainerSize:NSMakeSize(MAX(width, 20.0), 1.0e7)];
+    container.lineFragmentPadding = 0;
+    [layout addTextContainer:container];
+    [storage addLayoutManager:layout];
+    (void)[layout glyphRangeForTextContainer:container];
+    return ceil(NSHeight([layout usedRectForTextContainer:container]));
+}
+
 /// A label's width: its message's, in its font, and its padding.
 static CGFloat UDDiagnosticLabelWidth(NSString *message) {
     return ceil([message sizeWithAttributes:@{ NSFontAttributeName: UDDiagnosticLabelFont() }].width) + 10.0;
@@ -112,6 +140,8 @@ static NSUInteger UDGlyphIndex(NSLayoutManager *lm, NSUInteger charIndex) {
 
 @implementation UDDiagnosticTextView {
     NSDictionary<NSNumber *, NSNumber *> *_viewZones;
+    NSMutableSet<NSString *> *_openedDiagnostics;   // the issues shown whole under their lines, by node identifier
+    CGFloat _annotationWidth;                       // the width their boxes were laid out for
     NSMutableDictionary<NSString *, NSArray *> *_viewDecorationStyles;   // owner: @[ color, @(wholeLine) ]
 #ifndef __APPLE__
     NSTrackingRectTag _hoverTrackingTag;
@@ -356,7 +386,9 @@ static NSUInteger UDGlyphIndex(NSLayoutManager *lm, NSUInteger charIndex) {
         *baselineOffset += above;
     }
     if (after > 0) lineFragmentRect->size.height += after;
-    BOOL zoned = above > 0 || after > 0;
+    CGFloat annotations = [self _annotationHeightOfFragmentCharacters:charRange];
+    if (annotations > 0) lineFragmentRect->size.height += annotations;
+    BOOL zoned = above > 0 || after > 0 || annotations > 0;
 
     NSArray<UDIntervalNode *> *nodes =
         [model decorationNodesInOffsetRange:(NSInteger)charRange.location
@@ -410,11 +442,159 @@ static inline BOOL UDIsLineBreak(unichar c) { return c == '\n' || c == '\r'; }
     NSLayoutManager *lm = self.layoutManager;
     NSRange glyphs;
     NSRect rect = [lm lineFragmentRectForGlyphAtIndex:glyphIndex effectiveRange:&glyphs];
+    NSRange chars = [lm characterRangeForGlyphRange:glyphs actualGlyphRange:NULL];
     CGFloat above = 0, after = 0;
-    [self _viewZonesOfFragmentCharacters:[lm characterRangeForGlyphRange:glyphs actualGlyphRange:NULL] above:&above after:&after];
+    [self _viewZonesOfFragmentCharacters:chars above:&above after:&after];
+    CGFloat annotations = [self _annotationHeightOfFragmentCharacters:chars];
     rect.origin.y += above;
-    rect.size.height = MAX(0.0, NSHeight(rect) - above - after);
+    rect.size.height = MAX(0.0, NSHeight(rect) - above - after - annotations);
     return rect;
+}
+
+// ---------------------------------------------------------------------------
+// MARK: - Opened issues (Xcode's expanded annotations)
+// ---------------------------------------------------------------------------
+
+/// The issues of the line @a charRange ends, when it ends one, that are
+/// shown whole under it.
+- (NSArray<UDIntervalNode *> *)_openedDiagnosticsOfFragmentCharacters:(NSRange)charRange {
+    if (_openedDiagnostics.count == 0 || !_textModel || charRange.length == 0) return @[];
+    NSString *string = self.textStorage.string;
+    NSUInteger end = NSMaxRange(charRange);
+    if (end < string.length && !UDIsLineBreak([string characterAtIndex:end - 1])) return @[];
+    NSRange line = [string lineRangeForRange:NSMakeRange(charRange.location, 0)];
+    NSMutableArray<UDIntervalNode *> *opened = [NSMutableArray array];
+    for (UDIntervalNode *node in [_textModel decorationNodesInOffsetRange:(NSInteger)line.location end:(NSInteger)NSMaxRange(line)]) {
+        if (IsDiagnosticNode(node) && node.identifier && [_openedDiagnostics containsObject:node.identifier]
+            && node.start >= (NSInteger)line.location) {
+            [opened addObject:node];
+        }
+    }
+    return opened;
+}
+
+/// Where opened issues' boxes start, from the text's left.
+- (CGFloat)_annotationLeft {
+    return self.textContainerOrigin.x + self.textContainer.lineFragmentPadding;
+}
+
+/// Their width: the visible text's, less a margin at the right.
+- (CGFloat)_annotationBoxWidth {
+    NSRect visible = self.visibleRect;
+    CGFloat right = NSIsEmptyRect(visible) ? NSWidth(self.bounds) : NSMaxX(visible);
+    return MAX(120.0, right - [self _annotationLeft] - 8.0);
+}
+
+- (NSString *)_messageOfNode:(UDIntervalNode *)node {
+    return [node.options.userInfo isKindOfClass:[NSString class]] ? node.options.userInfo : @"";
+}
+
+- (CGFloat)_annotationHeightOfNode:(UDIntervalNode *)node {
+    CGFloat text = UDWrappedHeight(UDAnnotationText([self _messageOfNode:node]),
+                                   [self _annotationBoxWidth] - 2 * kAnnotationPadding);
+    return text + 2 * kAnnotationPadding + 2.0;
+}
+
+/// The space the opened issues take under the line the fragment ends.
+- (CGFloat)_annotationHeightOfFragmentCharacters:(NSRange)charRange {
+    CGFloat height = 0;
+    for (UDIntervalNode *node in [self _openedDiagnosticsOfFragmentCharacters:charRange]) {
+        height += [self _annotationHeightOfNode:node];
+    }
+    return height;
+}
+
+- (BOOL)isDiagnosticOpened:(UDIntervalNode *)node {
+    return node.identifier && [_openedDiagnostics containsObject:node.identifier];
+}
+
+/// @a node's whole message shown under its line, or no longer: its line laid
+/// out again.
+- (void)toggleOpenedDiagnostic:(UDIntervalNode *)node {
+    if (!node.identifier) return;
+    if (!_openedDiagnostics) {
+        _openedDiagnostics = [NSMutableSet set];
+        NSClipView *clip = self.enclosingScrollView.contentView;
+        if (clip) {
+            [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_clipViewFrameDidChange:)
+                                                         name:NSViewFrameDidChangeNotification object:clip];
+        }
+    }
+    if ([_openedDiagnostics containsObject:node.identifier]) [_openedDiagnostics removeObject:node.identifier];
+    else [_openedDiagnostics addObject:node.identifier];
+    _annotationWidth = [self _annotationBoxWidth];
+    NSString *string = self.textStorage.string;
+    NSUInteger start = (NSUInteger)MAX(0LL, node.start);
+    if (start > string.length) return;
+    NSRange line = [string lineRangeForRange:NSMakeRange(MIN(start, string.length), 0)];
+    [self.layoutManager invalidateLayoutForCharacterRange:line actualCharacterRange:NULL];
+    [self setNeedsDisplay:YES];
+}
+
+/// Opened issues' boxes laid out again for a new width.
+- (void)_annotationWidthMayHaveChanged {
+    if (_openedDiagnostics.count == 0) return;
+    CGFloat width = [self _annotationBoxWidth];
+    if (fabs(width - _annotationWidth) < 1.0) return;
+    _annotationWidth = width;
+    NSUInteger length = self.textStorage.length;
+    if (length > 0) [self.layoutManager invalidateLayoutForCharacterRange:NSMakeRange(0, length) actualCharacterRange:NULL];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)_clipViewFrameDidChange:(NSNotification *)note {
+    if (!self.inLiveResize) [self _annotationWidthMayHaveChanged];
+}
+
+- (void)viewDidEndLiveResize {
+    [super viewDidEndLiveResize];
+    [self _annotationWidthMayHaveChanged];
+}
+
+/// The opened issue whose box is at @a point (in the view), or nil.
+- (nullable UDIntervalNode *)_openedDiagnosticAtPoint:(NSPoint)point {
+    for (NSArray *box in [self _annotationBoxesInRect:NSMakeRect(0, point.y - 1, NSWidth(self.bounds), 2)]) {
+        if (NSPointInRect(point, [box[1] rectValue])) return box[0];
+    }
+    return nil;
+}
+
+/// The opened issues' boxes the rect's rows show: @[ node, rect ].
+- (NSArray<NSArray *> *)_annotationBoxesInRect:(NSRect)rect {
+    if (_openedDiagnostics.count == 0) return @[];
+    NSLayoutManager *lm = self.layoutManager;
+    NSRange glyphs = [self _glyphsOfRowsInRect:rect];
+    NSPoint origin = self.textContainerOrigin;
+    NSMutableArray<NSArray *> *boxes = [NSMutableArray array];
+    for (NSUInteger glyph = glyphs.location; glyph < NSMaxRange(glyphs);) {
+        NSRange fragment;
+        (void)[lm lineFragmentRectForGlyphAtIndex:glyph effectiveRange:&fragment];
+        if (fragment.length == 0) break;
+        NSArray<UDIntervalNode *> *opened =
+            [self _openedDiagnosticsOfFragmentCharacters:[lm characterRangeForGlyphRange:fragment actualGlyphRange:NULL]];
+        if (opened.count) {
+            CGFloat y = NSMaxY([self textRectOfLineFragmentForGlyphAtIndex:glyph]) + origin.y;
+            for (UDIntervalNode *node in opened) {
+                CGFloat height = [self _annotationHeightOfNode:node];
+                NSRect box = NSMakeRect([self _annotationLeft], y + 1.0, [self _annotationBoxWidth], height - 2.0);
+                [boxes addObject:@[ node, [NSValue valueWithRect:box] ]];
+                y += height;
+            }
+        }
+        glyph = NSMaxRange(fragment);
+    }
+    return boxes;
+}
+
+- (void)_drawOpenedDiagnosticsInRect:(NSRect)rect {
+    for (NSArray *box in [self _annotationBoxesInRect:rect]) {
+        UDIntervalNode *node = box[0];
+        NSRect frame = [box[1] rectValue];
+        if (!NSIntersectsRect(frame, rect)) continue;
+        [PillColorForNode(node) setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:frame xRadius:kLabelCornerRadius yRadius:kLabelCornerRadius] fill];
+        [UDAnnotationText([self _messageOfNode:node]) drawInRect:NSInsetRect(frame, kAnnotationPadding, kAnnotationPadding - 1.0)];
+    }
 }
 
 - (CGFloat)lineHeight {
@@ -474,9 +654,10 @@ static inline BOOL UDIsLineBreak(unichar c) { return c == '\n' || c == '\r'; }
         NSRect line = [lm lineFragmentRectForGlyphAtIndex:glyph effectiveRange:&fragment];
         if (fragment.length == 0) break;
         NSRect text = [self textRectOfLineFragmentForGlyphAtIndex:glyph];
+        CGFloat annotations = [self _annotationHeightOfFragmentCharacters:[lm characterRangeForGlyphRange:fragment actualGlyphRange:NULL]];
         NSRect zones[2] = {
             NSMakeRect(0, NSMinY(line) + origin.y, NSWidth(self.bounds), NSMinY(text) - NSMinY(line)),
-            NSMakeRect(0, NSMaxY(text) + origin.y, NSWidth(self.bounds), NSMaxY(line) - NSMaxY(text)),
+            NSMakeRect(0, NSMaxY(text) + annotations + origin.y, NSWidth(self.bounds), NSMaxY(line) - NSMaxY(text) - annotations),
         };
         for (int i = 0; i < 2; i++) {
             NSRect zone = NSIntersectionRect(zones[i], rect);
@@ -655,6 +836,7 @@ static inline BOOL UDIsLineBreak(unichar c) { return c == '\n' || c == '\r'; }
         };
         [msg drawInRect:NSInsetRect(labelRect, 4.0, 1.0) withAttributes:attrs];
     }
+    [self _drawOpenedDiagnosticsInRect:rect];
 }
 
 // ---------------------------------------------------------------------------
@@ -1083,6 +1265,17 @@ static inline BOOL UDIsLineBreak(unichar c) { return c == '\n' || c == '\r'; }
     if ((event.modifierFlags & NSEventModifierFlagCommand) && !addCursor && event.clickCount == 1 &&
         [self _followLinkClickedBy:event]) {
         return;
+    }
+
+    // A click on an issue's label or its opened box: its whole message, or
+    // no longer (Xcode's annotations).
+    if (!addCursor && !(event.modifierFlags & NSEventModifierFlagCommand) && event.clickCount == 1) {
+        NSPoint at = [self convertPoint:event.locationInWindow fromView:nil];
+        UDIntervalNode *issue = [self _openedDiagnosticAtPoint:at] ?: [self _diagnosticLabelNodeAtPoint:at];
+        if (issue) {
+            [self toggleOpenedDiagnostic:issue];
+            return;
+        }
     }
 
     if (!addCursor || !_cursorsController) {

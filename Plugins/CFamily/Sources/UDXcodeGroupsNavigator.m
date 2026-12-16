@@ -8,6 +8,9 @@
 
 @implementation UDXcodeGroupsNavigator {
     NSDate *_readDate;
+    /// The files' icons by path: made once, as NSWorkspace draws a new one
+    /// blank until it has it.
+    NSMutableDictionary<NSString *, NSImage *> *_icons;
 }
 
 + (nullable instancetype)navigatorOfWorkbench:(id<UDWorkbench>)workbench {
@@ -110,8 +113,12 @@
 }
 
 - (NSImage *)_iconOfFile:(NSString *)path {
-    NSImage *icon = [[[NSWorkspace sharedWorkspace] iconForFile:path] copy];
+    NSImage *icon = _icons[path];
+    if (icon) return icon;
+    icon = [[[NSWorkspace sharedWorkspace] iconForFile:path] copy];
     icon.size = NSMakeSize(16, 16);
+    if (!_icons) _icons = [NSMutableDictionary dictionary];
+    if (icon) _icons[path] = icon;
     return icon;
 }
 

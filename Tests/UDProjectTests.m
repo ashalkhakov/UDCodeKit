@@ -583,7 +583,9 @@ static Class UDPluginClass(NSString *name) {
 }
 
 /// The Issues navigator, as Xcode's: an error's red mark, a warning's
-/// yellow one, a file's issues counted by kind; not edited by a double-click.
+/// yellow one, a file's issues counted by kind; not edited by a double-click;
+/// a file with none not listed; a long message wrapped, whole, its tool tip
+/// too.
 - (void)testIssuesAreErrorsOrWarningsAsTheyAre {
     UDDiagnosticStore *store = [[UDDiagnosticStore alloc] init];
     [store setDiagnostics:@[ [[UDDiagnosticItem alloc] initWithLine:3 column:1 message:@"unused variable 'x'"
@@ -595,7 +597,7 @@ static Class UDPluginClass(NSString *name) {
                 forSource:UDDiagnosticSourceBuild];
     UDErrorsViewController *issues = [[UDErrorsViewController alloc] init];
     (void)issues.view;
-    [issues setStores:@[ store ] displayNames:@[ @"UDVM.m" ]];
+    [issues setStores:@[ [[UDDiagnosticStore alloc] init], store ] displayNames:@[ @"Clean.m", @"UDVM.m" ]];
     NSOutlineView *outline = [issues valueForKey:@"outlineView"];
     NSTableColumn *column = outline.tableColumns.firstObject;
     id file = [outline itemAtRow:0];
@@ -612,6 +614,20 @@ static Class UDPluginClass(NSString *name) {
     }
     XCTAssertFalse([issues outlineView:outline shouldEditTableColumn:column item:[outline itemAtRow:1]], @"a double-click goes to it");
     XCTAssertFalse(column.isEditable);
+    XCTAssertEqual(outline.numberOfRows, 4, @"no row for a file with no issues");
+
+    NSString *message = @"Call to undeclared function 'RELEASE'; ISO C99 and later do not support implicit function declarations";
+    UDDiagnosticItem *longOne = [[UDDiagnosticItem alloc] initWithLine:2 column:1 message:message
+                                                              severity:UDDiagnosticSeverityError source:UDDiagnosticSourceBuild];
+    [store setDiagnostics:@[ longOne ] forSource:UDDiagnosticSourceBuild];
+    column.width = 200;
+    id issue = [outline itemAtRow:1];
+    XCTAssertEqualObjects(issue, longOne);
+    XCTAssertGreaterThan([issues outlineView:outline heightOfRowByItem:issue], 2 * [issues outlineView:outline heightOfRowByItem:[outline itemAtRow:0]],
+                         @"wrapped over lines, not cut");
+    NSRect rect = NSZeroRect;
+    XCTAssertEqualObjects([issues outlineView:outline toolTipForCell:[column dataCellForRow:1] rect:&rect tableColumn:column
+                                         item:issue mouseLocation:NSZeroPoint], message);
 }
 
 - (void)testABuildsErrorsAreIssuesOfTheirFiles {
@@ -2170,6 +2186,10 @@ static Class UDPluginClass(NSString *name) {
 
     UDXcodeGroupsNavigator *navigator = (UDXcodeGroupsNavigator *)tree.dataProvider;
     XCTAssertFalse([navigator reloadIfChanged], @"unchanged");
+    NSImage *icon = [navigator treeView:tree itemForElement:navigator.groups.mainGroup].image;
+    XCTAssertNotNil(icon);
+    XCTAssertEqual([navigator treeView:tree itemForElement:navigator.groups.mainGroup].image, icon,
+                   @"its icon kept, not made (and drawn blank) again at each refresh");
     [self write:@"\n" to:@"Docs/More.md"];
     [navigator filesDidChange];
     XCTAssertNotEqual([self rowLabeled:@"More.md" in:tree], -1, @"a folder of the disk listed again as files change");

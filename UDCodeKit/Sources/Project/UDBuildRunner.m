@@ -141,7 +141,7 @@ UDDiagnosticSource const UDDiagnosticSourceBuild = @"build";
         if (_folders.count > 1) [_folders removeLastObject];
         return;
     }
-    if ([_delegate respondsToSelector:@selector(buildRunner:didReadLine:)]) [_delegate buildRunner:self didReadLine:line];
+    if ([_delegate respondsToSelector:@selector(buildRunner:didReadLine:)] && [_delegate buildRunner:self didReadLine:line]) return;
     NSString *path = nil;
     UDDiagnosticItem *item = nil;
     // its build system's own tool's line, else a compiler's

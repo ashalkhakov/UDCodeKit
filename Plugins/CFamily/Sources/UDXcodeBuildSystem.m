@@ -14,10 +14,19 @@
 }
 
 + (BOOL)buildsProject:(UDProject *)project {
-    for (NSString *entry in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:project.folderURL.path error:NULL]) {
-        if ([entry.pathExtension isEqualToString:@"xcodeproj"]) return YES;
-    }
-    return NO;
+    return [self projectURLOfProject:project] != nil;
+}
+
+/// The folder's .xcodeproj files, by name.
++ (NSArray<NSString *> *)_projectNamesInFolder:(NSURL *)folder {
+    return [[[[NSFileManager defaultManager] contentsOfDirectoryAtPath:folder.path error:NULL]
+             filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"pathExtension == 'xcodeproj'"]]
+            sortedArrayUsingSelector:@selector(compare:)];
+}
+
++ (nullable NSURL *)projectURLOfProject:(UDProject *)project {
+    NSString *name = [self _projectNamesInFolder:project.folderURL].firstObject;
+    return name ? [project.folderURL URLByAppendingPathComponent:name] : nil;
 }
 
 + (NSString *)name {
@@ -26,9 +35,7 @@
 
 /// The project to build, when the folder has more than one: its first.
 - (nullable NSString *)_projectName {
-    NSArray<NSString *> *projects = [[[[NSFileManager defaultManager] contentsOfDirectoryAtPath:self.project.folderURL.path error:NULL]
-                                      filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"pathExtension == 'xcodeproj'"]]
-                                     sortedArrayUsingSelector:@selector(compare:)];
+    NSArray<NSString *> *projects = [[self class] _projectNamesInFolder:self.project.folderURL];
     return projects.count < 2 ? nil : projects.firstObject;
 }
 
@@ -43,20 +50,40 @@
     return name ? [@" -project " stringByAppendingString:[UDProject quotedArgument:name]] : @"";
 }
 
-- (NSDictionary *)inferredSettings {
-    NSString *xcodebuild = [@"xcodebuild -configuration Debug" stringByAppendingString:[self _projectArgument]];
-    return @{ @"build": [xcodebuild stringByAppendingString:@" build"],
-              @"clean": [xcodebuild stringByAppendingString:@" clean"] };
+- (NSString *)tool {
+#ifdef GNUSTEP
+    return @"buildtool";
+#else
+    return @"xcodebuild";
+#endif
 }
 
-- (NSString *)xcodebuildCommand {
-    NSString *command = [@"xcodebuild -configuration Debug" stringByAppendingString:[self _projectArgument]];
+- (BOOL)testsNeedScheme {
+    return [self.tool isEqualToString:@"xcodebuild"];
+}
+
+- (nullable NSString *)_toolPath {
+    return [self.project pathOfToolOnBuildPath:self.tool];
+}
+
+- (NSString *)_debugCommand {
+    return [[self.tool stringByAppendingString:@" -configuration Debug"] stringByAppendingString:[self _projectArgument]];
+}
+
+- (NSDictionary *)inferredSettings {
+    NSString *command = [self _debugCommand];
+    return @{ @"build": [command stringByAppendingString:@" build"],
+              @"clean": [command stringByAppendingString:@" clean"] };
+}
+
+- (NSString *)toolCommand {
+    NSString *command = [self _debugCommand];
     NSString *scheme = self.scheme;
     return scheme ? [command stringByAppendingFormat:@" -scheme %@", [UDProject quotedArgument:scheme]] : command;
 }
 
 - (NSString *)testCommand {
-    return [self.xcodebuildCommand stringByAppendingString:@" test"];
+    return [self.toolCommand stringByAppendingString:@" test"];
 }
 
 - (NSArray<UDTestRunner *> *)testRunners {
@@ -64,16 +91,16 @@
 }
 
 // ---------------------------------------------------------------------------
-// MARK: - What xcodebuild says
+// MARK: - What the tool says
 // ---------------------------------------------------------------------------
 
 /// What the Debug build makes to run (its first application or tool).
 - (NSString *)product {
     if (_productAsked) return _product;
     _productAsked = YES;
-    NSString *xcodebuild = [UDToolLocator pathOfTool:@"xcodebuild"];
+    NSString *tool = [self _toolPath];
     NSArray *arguments = [[self _projectArguments] arrayByAddingObjectsFromArray:@[ @"-configuration", @"Debug", @"-showBuildSettings" ]];
-    NSString *output = xcodebuild ? [self.project outputOf:xcodebuild arguments:arguments timeout:120] : nil;
+    NSString *output = tool ? [self.project outputOf:tool arguments:arguments timeout:120] : nil;
     _product = output ? [UDXcodeBuildSystem productOfBuildSettings:output] : nil;
     return _product;
 }
@@ -111,26 +138,27 @@
     return targets;
 }
 
-/// The scheme (xcodebuild -list's first) and its test targets, asked once.
+/// The scheme (-list's first) and its test targets, asked once.
 - (void)_askForTests {
     if (_testsAsked) return;
     _testsAsked = YES;
-    NSString *xcodebuild = [UDToolLocator pathOfTool:@"xcodebuild"];
-    if (!xcodebuild) return;
+    NSString *tool = [self _toolPath];
+    if (!tool) return;
     NSArray<NSString *> *project = [self _projectArguments];
-    NSString *list = [self.project outputOf:xcodebuild arguments:[project arrayByAddingObjectsFromArray:@[ @"-list", @"-json" ]] timeout:60];
+    NSString *list = [self.project outputOf:tool arguments:[project arrayByAddingObjectsFromArray:@[ @"-list", @"-json" ]] timeout:60];
     NSRange brace = [list rangeOfString:@"{"];
     id json = brace.location == NSNotFound ? nil
             : [NSJSONSerialization JSONObjectWithData:[[list substringFromIndex:brace.location] dataUsingEncoding:NSUTF8StringEncoding]
                                               options:0 error:NULL];
     NSArray *schemes = [json isKindOfClass:[NSDictionary class]] ? (json[@"project"] ?: json[@"workspace"])[@"schemes"] : nil;
     _scheme = [schemes isKindOfClass:[NSArray class]] ? schemes.firstObject : nil;
-    if (!_scheme) return;
+    if (!_scheme && self.testsNeedScheme) return;
     // the test action's settings: its test targets (the build action's leave them out)
-    NSArray *arguments = [project arrayByAddingObjectsFromArray:@[ @"-scheme", _scheme, @"-configuration", @"Debug",
-                                                                    @"-showBuildSettings", @"test" ]];
+    NSArray *scheme = _scheme ? @[ @"-scheme", _scheme ] : @[];
+    NSArray *arguments = [[project arrayByAddingObjectsFromArray:scheme]
+                          arrayByAddingObjectsFromArray:@[ @"-configuration", @"Debug", @"-showBuildSettings", @"test" ]];
     NSMutableArray<NSDictionary *> *targets = [NSMutableArray array];
-    NSString *settings = [self.project outputOf:xcodebuild arguments:arguments timeout:120] ?: @"";
+    NSString *settings = [self.project outputOf:tool arguments:arguments timeout:120] ?: @"";
     for (NSDictionary *target in [UDXcodeBuildSystem targetsOfBuildSettings:settings]) {
         if (![target[@"PRODUCT_TYPE"] hasPrefix:@"com.apple.product-type.bundle.unit-test"] &&
             ![target[@"PRODUCT_TYPE"] hasPrefix:@"com.apple.product-type.bundle.ui-testing"]) continue;
@@ -152,6 +180,16 @@
 - (NSArray<NSDictionary *> *)testTargets {
     [self _askForTests];
     return _testTargets ?: @[];
+}
+
+- (NSDictionary *)testTargetOfSource:(NSString *)path {
+    NSString *folder = self.project.folderURL.path;
+    NSArray<NSString *> *folders = [path hasPrefix:[folder stringByAppendingString:@"/"]]
+                                 ? [[path substringFromIndex:folder.length + 1] stringByDeletingLastPathComponent].pathComponents : @[];
+    for (NSDictionary *target in self.testTargets) {
+        if ([folders containsObject:target[@"name"]]) return target;
+    }
+    return self.testTargets.firstObject;
 }
 
 @end

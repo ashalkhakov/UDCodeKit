@@ -23,6 +23,8 @@
 #import "UDXCTestSources.h"
 #import "UDGNUstepMakeBuildSystem.h"
 #import "UDXcodeBuildSystem.h"
+#import "UDXcodeGroups.h"
+#import "UDXcodeGroupsNavigator.h"
 #import "UDCMakeBuildSystem.h"
 #import "UDGoogleTestRunner.h"
 #import "UDCTestRunner.h"
@@ -203,16 +205,28 @@ static Class UDPluginClass(NSString *name) {
                                                    @"    PRODUCT_TYPE = com.apple.product-type.framework\n"
                                                    @"    TARGET_BUILD_DIR = /tmp\n"], @"nothing to run");
     XCTAssertEqualObjects([UDProject quotedArgument:@"My App.xcodeproj"], @"'My App.xcodeproj'");
-#ifndef GNUSTEP
     [[NSFileManager defaultManager] createDirectoryAtPath:[_folder stringByAppendingPathComponent:@"Calculator.xcodeproj"]
                               withIntermediateDirectories:YES attributes:nil error:NULL];
+#if defined(GNUSTEP) && defined(_WIN32)
+    XCTAssertNotEqualObjects(self.project.buildSystem.name, @"Xcode", @"buildtool cannot build on Windows");
+#else
+#ifdef GNUSTEP
+    NSString *tool = @"buildtool";
+#else
+    NSString *tool = @"xcodebuild";
+#endif
     XCTAssertEqualObjects(self.project.buildSystem.name, @"Xcode");
-    XCTAssertEqualObjects(self.project.buildCommand, @"xcodebuild -configuration Debug build", @"Debug, as Xcode's Run");
-    XCTAssertEqualObjects(self.project.cleanCommand, @"xcodebuild -configuration Debug clean");
+    XCTAssertEqualObjects(self.project.buildCommand, ([tool stringByAppendingString:@" -configuration Debug build"]), @"Debug, as Xcode's Run");
+    XCTAssertEqualObjects(self.project.cleanCommand, ([tool stringByAppendingString:@" -configuration Debug clean"]));
     [[NSFileManager defaultManager] createDirectoryAtPath:[_folder stringByAppendingPathComponent:@"Other Thing.xcodeproj"]
                               withIntermediateDirectories:YES attributes:nil error:NULL];
-    XCTAssertEqualObjects(self.project.buildCommand, @"xcodebuild -configuration Debug -project Calculator.xcodeproj build",
+    XCTAssertEqualObjects(self.project.buildCommand,
+                          ([tool stringByAppendingString:@" -configuration Debug -project Calculator.xcodeproj build"]),
                           @"which, when there are two");
+#endif
+    [self write:@"include $(GNUSTEP_MAKEFILES)/common.make\n" to:@"GNUmakefile"];
+#ifdef GNUSTEP
+    XCTAssertEqualObjects(self.project.buildSystem.name, [UDPluginClass(@"UDGNUstepMakeBuildSystem") name], @"its GNUmakefile first");
 #endif
 }
 
@@ -1803,8 +1817,15 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertNotNil(xcode.scheme);
     XCTAssertTrue(xcode.testTargets.count > 0, @"%@", xcode.testTargets);
     XCTAssertTrue([project.testCommand containsString:@" -scheme "], @"%@", project.testCommand);
+    [self checkTestsOfXcodeProjectInFolder:folder];
+#else
+    (void)folder;
+#endif
+}
 
-    // from the window: all of them, one alone, one debugged
+/// An Xcode project's tests from the window: all of them, one alone, one
+/// debugged.
+- (void)checkTestsOfXcodeProjectInFolder:(NSString *)folder {
     AppDelegate *delegate = [[AppDelegate alloc] init];
     UDWorkspace *workspace = [delegate openFolderAtURL:[NSURL fileURLWithPath:folder]];
     UDDocumentWindowController *controller = workspace.windowControllers.firstObject;
@@ -1821,23 +1842,339 @@ static Class UDPluginClass(NSString *name) {
     UDRunUntil(!controller.buildRunner.running, 600);
     XCTAssertNotEqual(one.status, UDTestStatusNotRun, @"%@", controller.buildRunner.output);
     XCTAssertEqual(other.status, UDTestStatusNotRun, @"alone");
-    if ([UDDebugger adapterCommandForDebugger:@"lldb"] && one.path) {
-        [controller.breakpoints addBreakpointAtLine:one.line + 1 inFile:one.path];
-        [controller runTests:@[ one ] debugging:YES];
+    for (UDTest *debugged in [NSOrderedSet orderedSetWithObjects:one, other, nil]) {
+        if (![UDDebugger adapterCommandForDebugger:@"lldb"] || !debugged.path) continue;
+        [controller.breakpoints addBreakpointAtLine:debugged.line + 1 inFile:debugged.path];
+        [controller runTests:@[ debugged ] debugging:YES];
         // the breakpoint's stop (not the attach's, in dyld)
         UDRunUntil(controller.debugSession.state == UDDebugSessionStateStopped && controller.debugSession.selectedFrame.path, 300);
-        XCTAssertEqual(controller.debugSession.state, UDDebugSessionStateStopped, @"%@ %@", controller.buildRunner.output,
-                       controller.debugSession.consoleText);
-        XCTAssertEqualObjects(controller.debugSession.selectedFrame.path.lastPathComponent, one.path.lastPathComponent,
+        XCTAssertEqual(controller.debugSession.state, UDDebugSessionStateStopped, @"%@: %@ %@", debugged.name,
+                       controller.buildRunner.output, controller.debugSession.consoleText);
+        XCTAssertEqualObjects(controller.debugSession.selectedFrame.path.lastPathComponent, debugged.path.lastPathComponent,
                               @"%@ in %@", controller.debugSession.selectedFrame.name, controller.debugSession.consoleText);
-        [controller.debugSession continueExecution];
-        UDRunUntil(!controller.buildRunner.running, 300);
+        // a line may have more than one location (a macro's), each a stop
+        for (NSUInteger stops = 0; controller.debugSession.state == UDDebugSessionStateStopped && stops < 10; stops++) {
+            [controller.debugSession continueExecution];
+            UDRunUntil(controller.debugSession.state == UDDebugSessionStateStopped
+                       || (!controller.buildRunner.running && controller.debugSession.state != UDDebugSessionStateStopped), 300);
+        }
+        XCTAssertFalse(controller.buildRunner.running, @"%@: %@", debugged.name, controller.buildRunner.output);
         [controller.breakpoints removeAllBreakpoints];
     }
     [controller close];
     [workspace close];
+}
+
+/// An Xcode project as libs-xcode's buildtool builds it on GNUstep: an
+/// application, tests compiled with a source of it, tests run inside it
+/// (TEST_HOST); no scheme.
+- (void)writeXcodeProjectOfAppAndTests {
+    [self write:@"#import <Foundation/Foundation.h>\nint CalcAdd(int a, int b);\n" to:@"Sources/Calc.h"];
+    [self write:@"#import \"Calc.h\"\nint CalcAdd(int a, int b) { return a + b; }\n" to:@"Sources/Calc.m"];
+    [self write:@"#import <XCTest/XCTest.h>\n#import \"Calc.h\"\n"
+                @"@interface CalcTests : XCTestCase\n@end\n@implementation CalcTests\n"
+                @"- (void)testAdds {\n    XCTAssertEqual(CalcAdd(1, 1), 2);\n}\n"
+                @"- (void)testSubtracts {\n    XCTAssertEqual(CalcAdd(1, -1), 1, @\"not yet\");\n}\n@end\n" to:@"CalcTests/CalcTests.m"];
+    [self write:@"#import <AppKit/AppKit.h>\n@interface AppDelegate : NSObject\n@property BOOL launched;\n@end\n"
+                @"@implementation AppDelegate\n"
+                @"- (void)applicationDidFinishLaunching:(NSNotification *)notification {\n    self.launched = YES;\n}\n@end\n"
+                @"int main(int argc, const char *argv[]) {\n"
+                @"    NSApplication *app = [NSApplication sharedApplication];\n"
+                @"    [app setDelegate:[[AppDelegate alloc] init]];\n    [app run];\n    return 0;\n}\n" to:@"App/main.m"];
+    [self write:@"#import <AppKit/AppKit.h>\n#import <XCTest/XCTest.h>\n"
+                @"@interface AppTests : XCTestCase\n@end\n@implementation AppTests\n"
+                @"- (void)testRunsInsideTheApp {\n"
+                @"    XCTAssertEqualObjects([(NSObject *)NSApp.delegate valueForKey:@\"launched\"], @YES);\n}\n@end\n"
+                to:@"AppTests/AppTests.m"];
+
+    NSMutableDictionary *objects = [NSMutableDictionary dictionary];
+    __block NSUInteger count = 0;
+    NSString *(^add)(NSDictionary *) = ^(NSDictionary *object) {
+        NSString *identifier = [NSString stringWithFormat:@"%024lX", (unsigned long)++count];
+        objects[identifier] = object;
+        return identifier;
+    };
+    NSString *(^configurations)(NSDictionary *) = ^(NSDictionary *settings) {
+        NSMutableArray *each = [NSMutableArray array];
+        for (NSString *name in @[ @"Debug", @"Release" ]) {
+            [each addObject:add(@{ @"isa": @"XCBuildConfiguration", @"name": name, @"buildSettings": settings })];
+        }
+        return add(@{ @"isa": @"XCConfigurationList", @"buildConfigurations": each, @"defaultConfigurationName": @"Debug" });
+    };
+    NSString *(^file)(NSString *, NSString *) = ^(NSString *path, NSString *type) {
+        return add(@{ @"isa": @"PBXFileReference", @"lastKnownFileType": type, @"path": path, @"sourceTree": @"<group>" });
+    };
+    NSString *(^product)(NSString *, NSString *) = ^(NSString *path, NSString *type) {
+        return add(@{ @"isa": @"PBXFileReference", @"explicitFileType": type, @"includeInIndex": @"0", @"path": path,
+                      @"sourceTree": @"BUILT_PRODUCTS_DIR" });
+    };
+    NSString *(^phase)(NSString *, NSArray *) = ^(NSString *kind, NSArray *files) {
+        NSMutableArray *built = [NSMutableArray array];
+        for (NSString *reference in files) [built addObject:add(@{ @"isa": @"PBXBuildFile", @"fileRef": reference })];
+        return add(@{ @"isa": kind, @"files": built });
+    };
+    NSString *(^target)(NSString *, NSString *, NSString *, NSDictionary *, NSArray *) =
+        ^(NSString *name, NSString *type, NSString *made, NSDictionary *settings, NSArray *sources) {
+            NSMutableDictionary *all = [settings mutableCopy];
+            all[@"PRODUCT_NAME"] = name;
+            all[@"SDKROOT"] = @"macosx";
+            return add(@{ @"isa": @"PBXNativeTarget", @"name": name, @"productName": name, @"productReference": made,
+                          @"productType": type, @"buildConfigurationList": configurations(all),
+                          @"buildPhases": @[ phase(@"PBXSourcesBuildPhase", sources), phase(@"PBXFrameworksBuildPhase", @[]),
+                                             phase(@"PBXResourcesBuildPhase", @[]) ] });
+        };
+    NSString *calcH = file(@"Sources/Calc.h", @"sourcecode.c.h"), *calcM = file(@"Sources/Calc.m", @"sourcecode.c.objc");
+    NSString *testsM = file(@"CalcTests/CalcTests.m", @"sourcecode.c.objc"), *mainM = file(@"App/main.m", @"sourcecode.c.objc");
+    NSString *appTestsM = file(@"AppTests/AppTests.m", @"sourcecode.c.objc");
+    NSString *app = product(@"CalcApp.app", @"wrapper.application"), *tests = product(@"CalcTests.xctest", @"wrapper.cfbundle");
+    NSString *appTests = product(@"AppTests.xctest", @"wrapper.cfbundle");
+    NSString *unitTest = @"com.apple.product-type.bundle.unit-test";
+    NSArray *targets = @[ target(@"CalcApp", @"com.apple.product-type.application", app, @{}, @[ calcM, mainM ]),
+                          target(@"CalcTests", unitTest, tests, @{ @"HEADER_SEARCH_PATHS": @"Sources" }, @[ calcM, testsM ]),
+                          target(@"AppTests", unitTest, appTests,
+                                 @{ @"TEST_HOST": @"$(BUILT_PRODUCTS_DIR)/CalcApp.app/Contents/MacOS/CalcApp",
+                                    @"BUNDLE_LOADER": @"$(TEST_HOST)" }, @[ appTestsM ]) ];
+    NSString *products = add(@{ @"isa": @"PBXGroup", @"name": @"Products", @"children": @[ app, tests, appTests ],
+                                @"sourceTree": @"<group>" });
+    NSString *main = add(@{ @"isa": @"PBXGroup", @"children": @[ calcH, calcM, testsM, mainM, appTestsM, products ],
+                            @"sourceTree": @"<group>" });
+    NSString *root = add(@{ @"isa": @"PBXProject", @"buildConfigurationList": configurations(@{ @"SDKROOT": @"macosx" }),
+                            @"compatibilityVersion": @"Xcode 15.0", @"developmentRegion": @"en", @"hasScannedForEncodings": @"0",
+                            @"mainGroup": main, @"productRefGroup": products, @"projectDirPath": @"", @"projectRoot": @"",
+                            @"targets": targets });
+    NSDictionary *project = @{ @"archiveVersion": @"1", @"classes": @{}, @"objectVersion": @"56", @"objects": objects,
+                               @"rootObject": root };
+    NSData *data = [NSPropertyListSerialization dataWithPropertyList:project format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+    [self write:[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] to:@"Calc.xcodeproj/project.pbxproj"];
+}
+
+/// An Xcode project whose groups are each kind Xcode writes: groups with
+/// and without a folder, localized files (a variant group), a file from the
+/// project's folder (SOURCE_ROOT), a folder kept in step with the disk
+/// (Xcode 16's), a product; @a extra files more in the main group.
+- (void)writeXcodeProjectOfGroups:(NSArray<NSString *> *)extra {
+    [self write:@"int CalcAdd(int a, int b);\n" to:@"Sources/Calc.h"];
+    [self write:@"int CalcAdd(int a, int b) { return a + b; }\n" to:@"Sources/Calc.m"];
+    [self write:@"\"Hello\" = \"Hello\";\n" to:@"Res/en.lproj/Localizable.strings"];
+    [self write:@"\"Hello\" = \"Hallo\";\n" to:@"Res/de.lproj/Localizable.strings"];
+    [self write:@"# Calc\n" to:@"README.md"];
+    [self write:@"int main(void) { return 0; }\n" to:@"App/main.m"];
+    [self write:@"\n" to:@"App/Views/View.m"];
+    [self write:@"\n" to:@"App/.hidden"];
+
+    NSMutableDictionary *objects = [NSMutableDictionary dictionary];
+    __block NSUInteger count = 0;
+    NSString *(^add)(NSDictionary *) = ^(NSDictionary *object) {
+        NSString *identifier = [NSString stringWithFormat:@"%024lX", (unsigned long)++count];
+        objects[identifier] = object;
+        return identifier;
+    };
+    NSString *(^file)(NSDictionary *) = ^(NSDictionary *fields) {
+        NSMutableDictionary *object = [@{ @"isa": @"PBXFileReference", @"sourceTree": @"<group>" } mutableCopy];
+        [object addEntriesFromDictionary:fields];
+        return add(object);
+    };
+    NSString *sources = add(@{ @"isa": @"PBXGroup", @"path": @"Sources", @"sourceTree": @"<group>",
+                               @"children": @[ file(@{ @"path": @"Calc.h" }), file(@{ @"path": @"Calc.m" }) ] });
+    NSString *strings = add(@{ @"isa": @"PBXVariantGroup", @"name": @"Localizable.strings", @"sourceTree": @"<group>",
+                               @"children": @[ file(@{ @"name": @"en", @"path": @"en.lproj/Localizable.strings" }),
+                                               file(@{ @"name": @"de", @"path": @"de.lproj/Localizable.strings" }) ] });
+    NSString *resources = add(@{ @"isa": @"PBXGroup", @"name": @"Resources", @"path": @"Res", @"sourceTree": @"<group>",
+                                 @"children": @[ strings ] });
+    NSString *readme = file(@{ @"path": @"README.md", @"sourceTree": @"SOURCE_ROOT" });
+    NSString *app = add(@{ @"isa": @"PBXFileSystemSynchronizedRootGroup", @"path": @"App", @"sourceTree": @"<group>" });
+    NSString *product = file(@{ @"path": @"Calc.app", @"sourceTree": @"BUILT_PRODUCTS_DIR" });
+    NSString *products = add(@{ @"isa": @"PBXGroup", @"name": @"Products", @"sourceTree": @"<group>", @"children": @[ product ] });
+    NSMutableArray *children = [@[ sources, resources, readme, app, products ] mutableCopy];
+    for (NSString *path in extra) {
+        [self write:@"\n" to:path];
+        [children addObject:file(@{ @"path": path })];
+    }
+    NSString *main = add(@{ @"isa": @"PBXGroup", @"sourceTree": @"<group>", @"children": children });
+    NSString *configuration = add(@{ @"isa": @"XCBuildConfiguration", @"name": @"Debug", @"buildSettings": @{} });
+    NSString *list = add(@{ @"isa": @"XCConfigurationList", @"buildConfigurations": @[ configuration ],
+                            @"defaultConfigurationName": @"Debug" });
+    NSString *root = add(@{ @"isa": @"PBXProject", @"buildConfigurationList": list, @"compatibilityVersion": @"Xcode 15.0",
+                            @"mainGroup": main, @"productRefGroup": products, @"projectDirPath": @"", @"projectRoot": @"",
+                            @"targets": @[] });
+    NSDictionary *project = @{ @"archiveVersion": @"1", @"classes": @{}, @"objectVersion": @"77", @"objects": objects,
+                               @"rootObject": root };
+    NSData *data = [NSPropertyListSerialization dataWithPropertyList:project format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+    [self write:[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] to:@"Calc.xcodeproj/project.pbxproj"];
+}
+
+/// The names of @a element's children, as the groups give them.
+- (NSArray<NSString *> *)namesIn:(UDXcodeGroups *)groups of:(id)element {
+    NSMutableArray *names = [NSMutableArray array];
+    for (id child in [groups childrenOfElement:element]) [names addObject:[groups nameOfElement:child]];
+    return names;
+}
+
+- (nullable id)childNamed:(NSString *)name in:(UDXcodeGroups *)groups of:(id)element {
+    for (id child in [groups childrenOfElement:element]) {
+        if ([[groups nameOfElement:child] isEqualToString:name]) return child;
+    }
+    return nil;
+}
+
+/// An .xcodeproj's groups, read with XCode.framework: each kind's children,
+/// and the file each stands for; reading it changes nothing of the process.
+- (void)testAnXcodeProjectsGroupsAreRead {
+    [self writeXcodeProjectOfGroups:@[]];
+#ifdef _WIN32
+    _putenv_s("SRCROOT", "unchanged");
 #else
-    (void)folder;
+    setenv("SRCROOT", "unchanged", 1);
+#endif
+    NSURL *projectURL = [UDPlugin(UDXcodeBuildSystem) projectURLOfProject:self.project];
+    XCTAssertEqualObjects(projectURL.lastPathComponent, @"Calc.xcodeproj");
+    UDXcodeGroups *groups = [UDPlugin(UDXcodeGroups) groupsOfProjectAtURL:projectURL];
+    XCTAssertNotNil(groups);
+    XCTAssertEqualObjects(groups.name, @"Calc");
+    XCTAssertEqualObjects(@(getenv("SRCROOT")), @"unchanged", @"read without a build's environment");
+    id main = groups.mainGroup;
+    XCTAssertEqualObjects([groups nameOfElement:main], @"Calc");
+    XCTAssertEqualObjects([groups pathOfElement:main], _folder);
+    XCTAssertEqualObjects([self namesIn:groups of:main], (@[ @"Sources", @"Resources", @"README.md", @"App", @"Products" ]));
+
+    id sources = [self childNamed:@"Sources" in:groups of:main];
+    XCTAssertTrue([groups isGroup:sources]);
+    XCTAssertEqualObjects([self namesIn:groups of:sources], (@[ @"Calc.h", @"Calc.m" ]));
+    id calc = [self childNamed:@"Calc.m" in:groups of:sources];
+    XCTAssertFalse([groups isGroup:calc]);
+    XCTAssertEqualObjects([groups pathOfElement:calc], [_folder stringByAppendingPathComponent:@"Sources/Calc.m"]);
+    XCTAssertEqual([groups parentOfElement:calc], sources);
+    XCTAssertNil([groups parentOfElement:main]);
+
+    id strings = [self childNamed:@"Localizable.strings" in:groups of:[self childNamed:@"Resources" in:groups of:main]];
+    XCTAssertTrue([groups isGroup:strings], @"its languages under it");
+    XCTAssertEqualObjects([self namesIn:groups of:strings], (@[ @"en", @"de" ]));
+    XCTAssertEqualObjects([groups pathOfElement:[self childNamed:@"de" in:groups of:strings]],
+                          [_folder stringByAppendingPathComponent:@"Res/de.lproj/Localizable.strings"], @"in its group's folder");
+
+    XCTAssertEqualObjects([groups pathOfElement:[self childNamed:@"README.md" in:groups of:main]],
+                          [_folder stringByAppendingPathComponent:@"README.md"]);
+
+    id app = [self childNamed:@"App" in:groups of:main];
+    XCTAssertTrue([groups isGroup:app]);
+    XCTAssertEqualObjects([self namesIn:groups of:app], (@[ @"main.m", @"Views" ]), @"the folder's files, hidden ones not");
+    id views = [self childNamed:@"Views" in:groups of:app];
+    XCTAssertTrue([groups isGroup:views]);
+    id view = [self childNamed:@"View.m" in:groups of:views];
+    XCTAssertEqualObjects([groups pathOfElement:view], [_folder stringByAppendingPathComponent:@"App/Views/View.m"]);
+    XCTAssertEqual([groups parentOfElement:view], views);
+
+    id product = [self childNamed:@"Calc.app" in:groups of:[self childNamed:@"Products" in:groups of:main]];
+    XCTAssertNotNil(product);
+    XCTAssertNil([groups pathOfElement:product], @"the build's, not the folder's");
+}
+
+/// The tree view of @a title in @a controller's window (its navigator's
+/// tab need not be in front).
+- (nullable UDTreeViewController *)treeTitled:(NSString *)title inWindowOf:(UDDocumentWindowController *)controller {
+    NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObject:controller.window.contentView];
+    while (views.count) {
+        NSView *view = views.lastObject;
+        [views removeLastObject];
+        if ([view isKindOfClass:[NSOutlineView class]]) {
+            id source = [(NSOutlineView *)view dataSource];
+            if ([source isKindOfClass:[UDTreeViewController class]] && [[source title] isEqualToString:title]) return source;
+        }
+        [views addObjectsFromArray:view.subviews];
+        if ([view isKindOfClass:[NSTabView class]]) {
+            for (NSTabViewItem *item in [(NSTabView *)view tabViewItems]) {
+                if (item.view) [views addObject:item.view];
+            }
+        }
+    }
+    return nil;
+}
+
+- (NSInteger)rowLabeled:(NSString *)label in:(UDTreeViewController *)tree {
+    NSOutlineView *outline = tree.outlineView;
+    for (NSInteger row = 0; row < outline.numberOfRows; row++) {
+        id value = [tree outlineView:outline objectValueForTableColumn:outline.tableColumns[0] byItem:[outline itemAtRow:row]];
+        if ([[value description] isEqualToString:label]) return row;
+    }
+    return -1;
+}
+
+/// A window on a folder with an .xcodeproj has its groups as a navigator of
+/// CFamily's: the project at the top, its groups under it, a file chosen
+/// opened in a tab; read again when the project file changes. Without one,
+/// no such navigator.
+- (void)testAnXcodeProjectsGroupsAreANavigator {
+    AppDelegate *delegate = [[AppDelegate alloc] init];
+    UDWorkspace *workspace = [delegate openFolderAtURL:[NSURL fileURLWithPath:_folder]];
+    UDDocumentWindowController *controller = workspace.windowControllers.firstObject;
+    XCTAssertNil([self treeTitled:@"Xcode Groups" inWindowOf:controller], @"no .xcodeproj");
+    [controller close];
+    [workspace close];
+
+    [self writeXcodeProjectOfGroups:@[]];
+    workspace = [delegate openFolderAtURL:[NSURL fileURLWithPath:_folder]];
+    controller = workspace.windowControllers.firstObject;
+    UDTreeViewController *tree = [self treeTitled:@"Xcode Groups" inWindowOf:controller];
+    XCTAssertNotNil(tree);
+    XCTAssertTrue([tree.dataProvider isKindOfClass:UDPluginClass(@"UDXcodeGroupsNavigator")]);
+    id cfamily = nil;
+    for (id extension in [[UDLanguageModeRegistry sharedRegistry] extensionsActiveInFolder:[NSURL fileURLWithPath:_folder]]) {
+        if ([extension isKindOfClass:UDPluginClass(@"UDCFamilyPlugin")]) cfamily = extension;
+    }
+    XCTAssertNotNil([cfamily navigatorImage]);
+    [(id<UDWorkbench>)controller showNavigatorOfExtension:cfamily];
+    XCTAssertNotNil(tree.view.window, @"shown in the navigator");
+
+    XCTAssertEqual([self rowLabeled:@"Calc" in:tree], 0, @"the project at the top");
+    XCTAssertEqual([self rowLabeled:@"Sources" in:tree], 1, @"its groups shown under it");
+    XCTAssertEqual([self rowLabeled:@"Products" in:tree], 5);
+    XCTAssertEqual([self rowLabeled:@"Calc.m" in:tree], -1, @"a group's files once it is opened");
+    [tree.outlineView expandItem:[tree.outlineView itemAtRow:1]];
+    NSInteger row = [self rowLabeled:@"Calc.m" in:tree];
+    XCTAssertEqual(row, 3);
+    [tree.outlineView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+    [tree chooseSelectedElement:nil];
+    XCTAssertEqualObjects(((id<UDWorkbench>)controller).selectedDocument.fileURL.path, [_folder stringByAppendingPathComponent:@"Sources/Calc.m"]);
+
+    UDXcodeGroupsNavigator *navigator = (UDXcodeGroupsNavigator *)tree.dataProvider;
+    XCTAssertFalse([navigator reloadIfChanged], @"unchanged");
+    [self writeXcodeProjectOfGroups:@[ @"Notes.txt" ]];
+    NSString *file = [_folder stringByAppendingPathComponent:@"Calc.xcodeproj/project.pbxproj"];
+    [[NSFileManager defaultManager] setAttributes:@{ NSFileModificationDate: [NSDate dateWithTimeIntervalSinceNow:60] }
+                                     ofItemAtPath:file error:NULL];
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidBecomeKeyNotification object:controller.window];
+    XCTAssertNotEqual([self rowLabeled:@"Notes.txt" in:tree], -1, @"read again as the window becomes key");
+    XCTAssertFalse([navigator reloadIfChanged], @"already read");
+    XCTAssertNotEqual([self rowLabeled:@"Calc.m" in:tree], -1, @"what was open kept open");
+    [controller close];
+    [workspace close];
+}
+
+/// On GNUstep, an Xcode project with buildtool: no scheme, its test targets
+/// (one run inside the application, TEST_HOST), xctest asked for Apple's
+/// output; its tests run from the window. Not on Windows, where buildtool
+/// can't build.
+- (void)testAnXcodeProjectBuildsWithBuildtool {
+#if defined(GNUSTEP) && defined(_WIN32)
+    [self writeXcodeProjectOfAppAndTests];
+    XCTAssertNotEqualObjects(self.project.buildSystem.name, @"Xcode");
+#elif defined(GNUSTEP)
+    UDProject *project = self.project;
+    if (![project pathOfToolOnBuildPath:@"buildtool"]) {
+        XCTFail(@"no buildtool on the build's PATH: the stack has libs-xcode's");
+        return;
+    }
+    [self writeXcodeProjectOfAppAndTests];
+    project = self.project;
+    UDXcodeBuildSystem *xcode = (UDXcodeBuildSystem *)project.buildSystem;
+    XCTAssertEqualObjects(xcode.name, @"Xcode");
+    XCTAssertEqualObjects(xcode.tool, @"buildtool");
+    XCTAssertNil(xcode.scheme, @"no scheme files");
+    XCTAssertEqualObjects(project.testCommand, @"buildtool -configuration Debug test", @"every unit-test target");
+    XCTAssertEqualObjects([xcode.testTargets valueForKey:@"name"], (@[ @"CalcTests", @"AppTests" ]));
+    XCTAssertTrue([xcode.testTargets.lastObject[@"testHost"] hasSuffix:@"/CalcApp.app/CalcApp"], @"%@", xcode.testTargets);
+    XCTAssertEqualObjects(project.buildEnvironment[@"XCTEST_FLAGS"], @"-output-format apple", @"the output the catalog reads");
+    [self checkTestsOfXcodeProjectInFolder:_folder];
 #endif
 }
 

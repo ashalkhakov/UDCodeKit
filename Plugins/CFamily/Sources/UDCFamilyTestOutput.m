@@ -209,7 +209,9 @@ static UDTestFailure *UDFailed(UDTest *test, NSString *file, NSInteger line, NSS
         *failure = UDFailed([self _testOfMethodName:method], [place substringToIndex:colon.location],
                             [[place substringFromIndex:NSMaxRange(colon)] integerValue],
                             [message hasPrefix:@" : "] ? [message substringFromIndex:3] : message);
-        (*failure).compilerStyle = YES;
+        // xcodebuild's file is absolute; xctest's as the bundle compiled it
+        NSString *file = [place substringToIndex:colon.location];
+        (*failure).compilerStyle = file.isAbsolutePath || [file hasPrefix:@"/"];
         return YES;
     }
     return NO;

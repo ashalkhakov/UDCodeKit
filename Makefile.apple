@@ -2,7 +2,8 @@
 # macos.yml runs the same):
 #
 #   make -f Makefile.apple            UDCode, universal (Release), with its
-#                                     frameworks, grammar bundles, Sparkle and DiagramKit;
+#                                     frameworks, grammar bundles, Sparkle, DiagramKit
+#                                     and libs-xcode's XCode.framework;
 #                                     and the frameworks as XCFrameworks
 #   make -f Makefile.apple check      the tests: the text model's and the
 #                                     editor's (which drive UDCode's windows)
@@ -19,10 +20,11 @@
 #                                     nothing outside it and the system, and
 #                                     it starts and stays up, in a fresh home
 #
-# The tree-sitter runtime and the grammars are fetched at their pinned
-# commits (scripts/grammars.lock) when missing; Sparkle's and DiagramKit's
-# XCFrameworks are in .deps/, by the versions .github/pins.env names
-# (gnustep-release-actions' scripts/deps.sh apple).
+# The tree-sitter runtime, the grammars and libs-xcode (built into
+# .deps/XCode.xcframework, scripts/fetch-xcode-framework.sh) are fetched at
+# their pinned commits (scripts/grammars.lock) when missing; Sparkle's and
+# DiagramKit's XCFrameworks are in .deps/, by the versions .github/pins.env
+# names (gnustep-release-actions' scripts/deps.sh apple).
 
 BUILD = build/apple
 DERIVED = $(BUILD)/DerivedData
@@ -50,9 +52,10 @@ all: fetched clients
 clients:
 	@if [ -n "$$CI" ]; then brew install libpq mariadb-connector-c; fi
 
-# The runtime and the grammars' C sources, the first time.
+# The runtime and the grammars' C sources, and XCode.framework, the first time.
 fetched:
 	@ls tree-sitter/src/lib.c libvterm/src/vterm.c tree-sitter-*/src/parser.c > /dev/null 2>&1 || bash scripts/update-grammars.sh
+	@test -d .deps/XCode.xcframework || bash scripts/fetch-xcode-framework.sh
 
 # The test bundles are not signed: nothing ships from them.
 check: fetched clients

@@ -3,6 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 #import "UDXcodeTestRunner.h"
+#import "UDXCTestBundleRunner.h"
 #import "UDXCTestSources.h"
 #import "UDXcodeBuildSystem.h"
 
@@ -27,13 +28,13 @@
     return [suite.kind isEqualToString:UDTestKindXCTest];
 }
 
-/// xcodebuild's @a action, -only-testing each of @a tests.
-- (nullable NSString *)_xcodebuild:(NSString *)action tests:(NSArray<UDTest *> *)tests {
-    if (!_buildSystem.scheme) return nil;
-    NSString *command = [NSString stringWithFormat:@"%@ %@", _buildSystem.xcodebuildCommand, action];
-    NSString *target = _buildSystem.testTargets.firstObject[@"name"];
-    if (!tests.count || !target.length) return command;
+/// The tool's @a action, -only-testing each of @a tests.
+- (nullable NSString *)_tool:(NSString *)action tests:(NSArray<UDTest *> *)tests {
+    if (!_buildSystem.scheme && _buildSystem.testsNeedScheme) return nil;
+    NSString *command = [NSString stringWithFormat:@"%@ %@", _buildSystem.toolCommand, action];
     for (UDTest *test in tests) {
+        NSString *target = [_buildSystem testTargetOfSource:test.path ?: test.suite.path][@"name"];
+        if (!target.length) return command;
         command = [command stringByAppendingFormat:@" -only-testing:%@", [UDProject quotedArgument:
                    [NSString stringWithFormat:@"%@/%@/%@", target, test.suite.name, test.name]]];
     }
@@ -41,19 +42,53 @@
 }
 
 - (NSString *)commandRunningTests:(NSArray<UDTest *> *)tests {
-    return [self _xcodebuild:@"test" tests:tests];
+    return [self _tool:@"test" tests:tests];
 }
 
 - (UDTestDebugPlan *)debugPlanForTests:(NSArray<UDTest *> *)tests reason:(NSString **)reason {
-    NSDictionary *target = _buildSystem.testTargets.firstObject;
-    NSString *host = target[@"testHost"] ?: [UDToolLocator pathOfTool:@"xctest"];
-    if (!_buildSystem.scheme || !target || !host) {
-        if (reason) *reason = @"xcodebuild names no test target for the scheme.";
+    UDTest *first = tests.firstObject;
+    NSDictionary *target = [_buildSystem testTargetOfSource:first.path ?: first.suite.path];
+    NSString *host = target[@"testHost"] ?: [self.project pathOfToolOnBuildPath:@"xctest"];
+    if ((!_buildSystem.scheme && _buildSystem.testsNeedScheme) || !target || !host) {
+        if (reason) *reason = [NSString stringWithFormat:@"%@ names no test target%@.", _buildSystem.tool,
+                               _buildSystem.testsNeedScheme ? @" for the scheme" : @""];
         return nil;
     }
-    UDTestDebugPlan *plan = [UDTestDebugPlan planBuilding:[self _xcodebuild:@"build-for-testing" tests:nil]
+    if (![_buildSystem.tool isEqualToString:@"xcodebuild"]) return [self _buildtoolPlanForTests:tests target:target];
+    UDTestDebugPlan *plan = [UDTestDebugPlan planBuilding:[self _tool:@"build-for-testing" tests:nil]
                                                 debugging:[UDLaunchConfiguration configurationAttachingTo:host]];
-    plan.testCommand = [self _xcodebuild:@"test-without-building" tests:tests];
+    plan.testCommand = [self _tool:@"test-without-building" tests:tests];
+    return plan;
+}
+
+/// buildtool's: built, then the target's tests run by xctest as buildtool
+/// test runs them: launched under the debugger; or, run inside the test
+/// host (-host), the debugger waiting for the host, which xctest lets it
+/// attach to (-host-debuggable: Linux lets a debugger trace only what it
+/// started).
+- (nullable UDTestDebugPlan *)_buildtoolPlanForTests:(NSArray<UDTest *> *)tests target:(NSDictionary *)target {
+    NSString *xctest = [self.project pathOfToolOnBuildPath:@"xctest"];
+    if (!xctest || !target[@"bundle"]) return nil;
+    NSMutableArray<NSString *> *arguments = [[UDXCTestBundleRunner appleOutputArgumentsOfXCTest:xctest] mutableCopy];
+    NSString *host = target[@"testHost"];
+    if (host) {
+        if ([UDXCTestBundleRunner xctest:xctest hasOption:@"-host-debuggable"]) [arguments addObject:@"-host-debuggable"];
+        [arguments addObjectsFromArray:@[ @"-host", host ]];
+    }
+    NSMutableArray<NSString *> *filters = [NSMutableArray array];
+    for (UDTest *test in tests) [filters addObject:test.identifier];
+    if (filters.count) [arguments addObjectsFromArray:@[ @"-XCTest", [filters componentsJoinedByString:@","] ]];
+    [arguments addObject:target[@"bundle"]];
+    NSString *build = [self _tool:@"build" tests:nil];
+    if (!host) {
+        return [UDTestDebugPlan planBuilding:build debugging:[UDLaunchConfiguration configurationNamed:@"Tests" program:xctest
+                                                                                         arguments:arguments
+                                                                                         directory:self.project.folderURL.path]];
+    }
+    UDTestDebugPlan *plan = [UDTestDebugPlan planBuilding:build debugging:[UDLaunchConfiguration configurationAttachingTo:host]];
+    NSMutableArray<NSString *> *words = [NSMutableArray arrayWithObject:[UDProject quotedArgument:xctest]];
+    for (NSString *argument in arguments) [words addObject:[UDProject quotedArgument:argument]];
+    plan.testCommand = [words componentsJoinedByString:@" "];
     return plan;
 }
 

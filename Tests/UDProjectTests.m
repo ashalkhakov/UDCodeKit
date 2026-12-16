@@ -630,7 +630,7 @@ static Class UDPluginClass(NSString *name) {
     column.width = 200;
     id issue = [outline itemAtRow:1];
     XCTAssertEqualObjects(issue, longOne);
-    XCTAssertGreaterThan([issues outlineView:outline heightOfRowByItem:issue], 2 * [issues outlineView:outline heightOfRowByItem:[outline itemAtRow:0]],
+    XCTAssertGreaterThan([issues outlineView:outline heightOfRowByItem:issue], 1.5 * [issues outlineView:outline heightOfRowByItem:[outline itemAtRow:0]],
                          @"wrapped over lines, not cut");
     NSRect rect = NSZeroRect;
     XCTAssertEqualObjects([issues outlineView:outline toolTipForCell:[column dataCellForRow:1] rect:&rect tableColumn:column

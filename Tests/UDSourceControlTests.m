@@ -169,6 +169,22 @@ static UDGitRepository *UDRepositoryOf(UDDocumentWindowController *controller) {
     [workspace close];
 }
 
+/// A row's badge, its colour and its image are in the cell's copies: a
+/// table animates a row (an outline's opening group) with a copy of its cell.
+- (void)testABadgeCellsCopyKeepsItsBadgeAndImage {
+    UDBadgeTextFieldCell *cell = [[UDBadgeTextFieldCell alloc] initTextCell:@"Calc.m"];
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(16, 16)];
+    cell.badge = @"M";
+    cell.badgeColor = [NSColor redColor];
+    cell.leadingImage = image;
+    UDBadgeTextFieldCell *copy = [cell copy];
+    XCTAssertEqualObjects(copy.badge, @"M");
+    XCTAssertEqualObjects(copy.badgeColor, [NSColor redColor]);
+    XCTAssertEqual(copy.leadingImage, image);
+    copy.badge = @"A";
+    XCTAssertEqualObjects(cell.badge, @"M", @"the copy's own");
+}
+
 - (void)testTheViewsAndMenusLoadFromTheirXIBs {
     [self makeRepository];
     UDWorkspace *workspace = nil;

@@ -114,38 +114,11 @@
 - (NSImage *)_iconOfFile:(NSString *)path {
     NSImage *icon = _icons[path];
     if (icon) return icon;
-    icon = [self _bitmapIconOf:[[NSWorkspace sharedWorkspace] iconForFile:path]];
+    icon = [[[NSWorkspace sharedWorkspace] iconForFile:path] copy];
+    icon.size = NSMakeSize(16, 16);
     if (!_icons) _icons = [NSMutableDictionary dictionary];
     if (icon) _icons[path] = icon;
     return icon;
-}
-
-/// @a source drawn once into bitmaps, for 1x and 2x screens, rather than by
-/// IconServices (NSWorkspace's icons) at each redraw.
-- (nullable NSImage *)_bitmapIconOf:(nullable NSImage *)source {
-    NSSize size = NSMakeSize(16, 16);
-#ifdef __APPLE__
-    if (!source) return nil;
-    NSImage *icon = [[NSImage alloc] initWithSize:size];
-    for (NSInteger scale = 1; scale <= 2; scale++) {
-        NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
-            pixelsWide:(NSInteger)size.width * scale pixelsHigh:(NSInteger)size.height * scale
-            bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace
-            bytesPerRow:0 bitsPerPixel:0];
-        rep.size = size;
-        [NSGraphicsContext saveGraphicsState];
-        [NSGraphicsContext setCurrentContext:[NSGraphicsContext graphicsContextWithBitmapImageRep:rep]];
-        [source drawInRect:NSMakeRect(0, 0, size.width, size.height) fromRect:NSZeroRect
-                 operation:NSCompositingOperationCopy fraction:1.0];
-        [NSGraphicsContext restoreGraphicsState];
-        [icon addRepresentation:rep];
-    }
-    return icon;
-#else
-    NSImage *icon = [source copy];
-    icon.size = size;
-    return icon;
-#endif
 }
 
 @end

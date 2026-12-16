@@ -423,6 +423,32 @@
     XCTAssertEqualWithAccuracy(NSMinY([layout lineFragmentRectForGlyphAtIndex:second effectiveRange:NULL]), secondTop, 0.5, @"closed");
 }
 
+/// An error's mark is where its line is in the text's laid-out height, as
+/// the scroller goes: lines that wrap take their rows' share.
+- (void)testAnErrorsMarkIsWhereItsLineIsLaidOut {
+    NSMutableString *text = [NSMutableString string];
+    for (int i = 0; i < 5; i++) {
+        for (int w = 0; w < 300; w++) [text appendString:@"word "];
+        [text appendString:@"\n"];
+    }
+    for (int i = 0; i < 45; i++) [text appendString:@"short\n"];
+    UDTextModelTextStorage *storage = [[UDTextModelTextStorage alloc] initWithText:text];
+    UDCodeEditorViewController *editor = [[UDCodeEditorViewController alloc] initWithTextStorage:storage];
+    _window.contentView = editor.view;
+    editor.errorLines = @[ @6 ];
+    [editor placeMarks];
+
+    NSTextView *textView = editor.textView;
+    NSLayoutManager *layout = textView.layoutManager;
+    NSUInteger sixth = [storage.string rangeOfString:@"short"].location;
+    CGFloat y = NSMinY([layout lineFragmentRectForGlyphAtIndex:[layout glyphIndexForCharacterAtIndex:sixth]
+                                                effectiveRange:NULL]) + textView.textContainerOrigin.y;
+    NSArray<NSNumber *> *marks = editor.gutterView.errorFractions;
+    XCTAssertEqual(marks.count, 1u);
+    XCTAssertEqualWithAccuracy(marks.firstObject.doubleValue, y / NSHeight(textView.frame), 0.01);
+    XCTAssertGreaterThan(marks.firstObject.doubleValue, 0.3, @"below the wrapped lines, not at line 6 of 50");
+}
+
 #pragma mark - Find and Jump to Line
 
 /// A menu item as a XIB makes it: its selector by name (on GNUstep not

@@ -2480,15 +2480,11 @@ static void UDSetSegmentCount(NSSegmentedControl *control, NSInteger count) {
     UDDiagnosticStore *store = note.object;
     UDCodeDocument *doc = [_workspaceModel documentForDiagnosticStore:store];
     if (!doc) return;
-    NSInteger totalLines = [doc.textModel getLineCount];
-    NSMutableArray<NSNumber *> *fractions = [NSMutableArray array];
-    for (UDDiagnosticItem *item in store.allDiagnostics) {
-        CGFloat frac = totalLines > 0 ? (CGFloat)(item.line - 1) / (CGFloat)totalLines : 0;
-        [fractions addObject:@(MAX(0.0, MIN(1.0, frac)))];
-    }
+    NSMutableArray<NSNumber *> *lines = [NSMutableArray array];
+    for (UDDiagnosticItem *item in store.allDiagnostics) [lines addObject:@(item.line)];
     for (UDTabBarItem *item in [self _itemsForDocument:doc]) {
         if (item.representedObject != doc) continue;          // (a diff's original side)
-        [self _editorOfItem:item].gutterView.errorFractions = fractions;
+        [self _editorOfItem:item].errorLines = lines;
     }
 }
 

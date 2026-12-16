@@ -2196,7 +2196,12 @@ static Class UDPluginClass(NSString *name) {
     NSImage *icon = [navigator treeView:tree itemForElement:navigator.groups.mainGroup].image;
     XCTAssertNotNil(icon);
     XCTAssertEqual([navigator treeView:tree itemForElement:navigator.groups.mainGroup].image, icon,
-                   @"its icon kept, not made (and drawn blank) again at each refresh");
+                   @"its icon kept, not made again at each refresh");
+#ifdef __APPLE__
+    for (NSImageRep *rep in icon.representations)
+        XCTAssertTrue([rep isKindOfClass:[NSBitmapImageRep class]], @"drawn once, not by IconServices at each redraw");
+    XCTAssertEqual(icon.representations.count, 2u, @"for 1x and 2x screens");
+#endif
     [self write:@"\n" to:@"Docs/More.md"];
     [navigator filesDidChange];
     XCTAssertNotEqual([self rowLabeled:@"More.md" in:tree], -1, @"a folder of the disk listed again as files change");

@@ -39,7 +39,9 @@ UDCODEKIT_EXPORT UDDiagnosticSource const UDDiagnosticSourceBuild;
 /// The command ended (or was stopped): succeeded says how.
 - (void)buildRunnerDidFinish:(UDBuildRunner *)runner;
 /// Each line of its output, as it comes (a test run's, read for its tests).
-- (void)buildRunner:(UDBuildRunner *)runner didReadLine:(NSString *)line;
+/// YES: the line's issue is the delegate's, placed by it (a test's failure,
+/// its file as the test's source is); the runner then reads none of it.
+- (BOOL)buildRunner:(UDBuildRunner *)runner didReadLine:(NSString *)line;
 @end
 
 @interface UDBuildRunner : NSObject

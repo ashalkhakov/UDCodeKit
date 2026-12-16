@@ -5,11 +5,13 @@
  *  C++ TestMate extensions bring it, here one bundle's, with UDCodeKit's
  *  kinds of each:
  *
- *    build systems   GNUstep make (on GNUstep), Makefile.apple and Xcode (on
- *                    macOS), make, CMake
+ *    build systems   GNUstep make (on GNUstep), Makefile.apple (on macOS),
+ *                    Xcode (xcodebuild; on GNUstep libs-xcode's buildtool),
+ *                    make, CMake
  *    test runners    XCTest bundles (GNUstep's xctest), Xcode's test
  *                    targets, CTest, GoogleTest executables (TestMate's way)
  *    debuggers       lldb-dap, gdb
+ *    navigator       an .xcodeproj's groups (UDXcodeGroupsNavigator.h)
  *    and             GNUstep's environment for a project's build, on GNUstep;
  *                    clangd's fallbackFlags (gnustep-config's, the SDK's)
  *

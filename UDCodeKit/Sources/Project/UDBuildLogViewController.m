@@ -83,8 +83,8 @@
     if ([_forward respondsToSelector:@selector(buildRunner:didOutput:)]) [_forward buildRunner:runner didOutput:text];
 }
 
-- (void)buildRunner:(UDBuildRunner *)runner didReadLine:(NSString *)line {
-    if ([_forward respondsToSelector:@selector(buildRunner:didReadLine:)]) [_forward buildRunner:runner didReadLine:line];
+- (BOOL)buildRunner:(UDBuildRunner *)runner didReadLine:(NSString *)line {
+    return [_forward respondsToSelector:@selector(buildRunner:didReadLine:)] && [_forward buildRunner:runner didReadLine:line];
 }
 
 - (void)buildRunnerDidFinish:(UDBuildRunner *)runner {

@@ -4,7 +4,8 @@ Open a folder, build it, run it, debug it, change it. UDCode uses the tools
 that already exist for each of those, and adds no project format:
 
 - **Building** is the project's own command: `make`, `make -f Makefile.apple`,
-  `cmake`, `xcodebuild`.
+  `cmake`, `xcodebuild` (on GNUstep libs-xcode's `buildtool`, which takes
+  `xcodebuild`'s options).
 - **The language** is clangd, the language server LLVM ships: completion,
   errors as you type, hover, definitions and references, rename, formatting,
   fixes, signatures, the symbol under the caret highlighted where it occurs.
@@ -78,11 +79,22 @@ system it runs on:
 | `GNUmakefile` (or one in a folder of its own, as ProjectCenter's beside an Xcode project) | GNUstep | `make debug=yes` (unoptimized, as Xcode's Run builds Debug), in GNUstep's environment | its applications and tools, its `SUBPROJECTS`' too: each a scheme in the toolbar, the first application unless another is chosen |
 | `Makefile.apple` | macOS | `make -f Makefile.apple` | asked |
 | an `.xcodeproj` | macOS | `xcodebuild -configuration Debug build` (Debug, as Xcode's Run) | its first application or tool, where the Debug build puts it (`xcodebuild -showBuildSettings`) |
+| an `.xcodeproj`, and no `GNUmakefile` | GNUstep | `buildtool -configuration Debug build` (libs-xcode's, in the stack) | as on macOS, from `buildtool -showBuildSettings` |
 | `Makefile` | both | `make` | asked |
 | `CMakeLists.txt` | both | `cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build` (`-G Ninja` where there is no make) | asked |
 
 "Asked": the first Run opens Debug › Project Settings…, where the program is
 named once.
+
+A folder with an `.xcodeproj` also has its groups as a navigator (the folder
+icon after the window's own), as Xcode's project navigator shows them, on
+both systems: the project at the top, its groups and files in the project's
+order, a folder Xcode keeps in step with the disk as the disk has it. A click
+on a file opens it; products and SDK frameworks are listed but open nothing.
+It is read with libs-xcode's XCode.framework (the stack's on GNUstep; on
+macOS `scripts/fetch-xcode-framework.sh` builds it into `.deps/`, and
+`Makefile.apple` runs that when it is missing), and read again when the
+project file changed and the window comes to the front.
 
 A folder with both a Makefile and a CMakeLists.txt is built with the one this
 machine has the tool for: make where there is make, else CMake (a Steam Deck
@@ -111,7 +123,7 @@ each kind by the tool that runs it:
 | Tests | Found | Run | One alone | Debugged |
 |---|---|---|---|---|
 | a GNUstep project's XCTest bundles (a GNUmakefile's `BUNDLE_NAME` that links XCTest, in its folder or one of its own, as UDCalc's `CalculatorTests/`) | the sources' `XCTestCase`s | `make debug=yes`, then `xctest` | `xctest -XCTest Suite.test` | `xctest` under the debugger |
-| an Xcode project's (its first scheme's test targets) | the sources' `XCTestCase`s | `xcodebuild test` | `-only-testing:Target/Suite/test` | built for testing, the debugger waiting for the test host (or `xctest`), then `test-without-building` |
+| an Xcode project's (its first scheme's test targets; with `buildtool`, which lists only the schemes a project has files for, every unit-test target when there is none) | the sources' `XCTestCase`s | `xcodebuild test` (`buildtool test`) | `-only-testing:Target/Suite/test`, the target the one a folder of the test's path is named after (Xcode's layout), else the first | built for testing, the debugger waiting for the test host (or `xctest`), then `test-without-building`; with `buildtool`, `build`, then `test` |
 | CMake's (`add_test`, GoogleTest's discovered ones among them) | `ctest --show-only=json-v1`, in the build folder (CMake Tools' `cmake.buildDirectory`, else `build/`) | `ctest` | `ctest -R '^(a\|b)$'` | one test's command, in its folder |
 | GoogleTest executables, found as C++ TestMate finds them (its `testMate.cpp.test.executables` glob, else its default, `{build,out}/**/*test*`) | each asked (`--help`, `--gtest_list_tests`) | each, in its folder | `--gtest_filter=Suite.Test` | the executable, as TestMate's `testMate.cpp.debug.configTemplate` says if there is one |
 
@@ -234,7 +246,9 @@ the SDK on macOS, and the folder's headers.
 |---|---|---|
 | `UDProject` | UDCodeKit `Project/` | a folder's settings, the build's environment; the rest its build system's and the extensions' |
 | `UDBuildSystem`, `UDTestRunner`, `UDDebugger` | UDCodeKit `Project/`, `Debug/` | what a build system, a test runner and a debugger are: the extensions bring them (`UDExtension`), the core knows none; `UDCommandTestRunner` runs the project's test command |
-| `UDCFamilyPlugin` | `Plugins/CFamily` (CFamily.bundle, in UDCode's PlugIns) | the C family: GNUstep make, Makefile.apple, Xcode, make, CMake; XCTest bundles, Xcode's test targets, CTest, GoogleTest (found as C++ TestMate finds them), and their runs' output; lldb-dap, gdb; GNUstep's environment; clangd's fallback flags |
+| `UDCFamilyPlugin` | `Plugins/CFamily` (CFamily.bundle, in UDCode's PlugIns) | the C family: GNUstep make, Makefile.apple, Xcode, make, CMake; XCTest bundles, Xcode's test targets, CTest, GoogleTest (found as C++ TestMate finds them), and their runs' output; lldb-dap, gdb; GNUstep's environment; clangd's fallback flags; the Xcode groups navigator |
+| `UDXcodeGroups` | `Plugins/CFamily` | an `.xcodeproj`'s groups, read with XCode.framework: what each holds, the file each stands for |
+| `UDXcodeGroupsNavigator` | `Plugins/CFamily` | a window's Xcode groups as a tree (`UDTreeViewController`): files opened, read again when the project file changes |
 | `UDTestCatalog` | UDCodeKit `Project/` | the tests, each suite's runner, a run of several kinds |
 | `UDToolLocator` | UDCodeKit `Project/` | where tools are: PATH, Xcode's toolchain, Homebrew's, a distribution's versioned LLVM names |
 | `UDFileNavigatorViewController` | UDCodeKit `Project/`, `UDFileNavigator.xib` | the folder's files |

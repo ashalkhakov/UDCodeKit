@@ -27,13 +27,13 @@
     return [suite.kind isEqualToString:UDTestKindXCTest];
 }
 
-/// xcodebuild's @a action, -only-testing each of @a tests.
-- (nullable NSString *)_xcodebuild:(NSString *)action tests:(NSArray<UDTest *> *)tests {
-    if (!_buildSystem.scheme) return nil;
-    NSString *command = [NSString stringWithFormat:@"%@ %@", _buildSystem.xcodebuildCommand, action];
-    NSString *target = _buildSystem.testTargets.firstObject[@"name"];
-    if (!tests.count || !target.length) return command;
+/// The tool's @a action, -only-testing each of @a tests.
+- (nullable NSString *)_tool:(NSString *)action tests:(NSArray<UDTest *> *)tests {
+    if (!_buildSystem.scheme && _buildSystem.testsNeedScheme) return nil;
+    NSString *command = [NSString stringWithFormat:@"%@ %@", _buildSystem.toolCommand, action];
     for (UDTest *test in tests) {
+        NSString *target = [_buildSystem testTargetOfSource:test.path ?: test.suite.path][@"name"];
+        if (!target.length) return command;
         command = [command stringByAppendingFormat:@" -only-testing:%@", [UDProject quotedArgument:
                    [NSString stringWithFormat:@"%@/%@/%@", target, test.suite.name, test.name]]];
     }
@@ -41,19 +41,22 @@
 }
 
 - (NSString *)commandRunningTests:(NSArray<UDTest *> *)tests {
-    return [self _xcodebuild:@"test" tests:tests];
+    return [self _tool:@"test" tests:tests];
 }
 
 - (UDTestDebugPlan *)debugPlanForTests:(NSArray<UDTest *> *)tests reason:(NSString **)reason {
-    NSDictionary *target = _buildSystem.testTargets.firstObject;
-    NSString *host = target[@"testHost"] ?: [UDToolLocator pathOfTool:@"xctest"];
-    if (!_buildSystem.scheme || !target || !host) {
-        if (reason) *reason = @"xcodebuild names no test target for the scheme.";
+    UDTest *first = tests.firstObject;
+    NSDictionary *target = [_buildSystem testTargetOfSource:first.path ?: first.suite.path];
+    NSString *host = target[@"testHost"] ?: [self.project pathOfToolOnBuildPath:@"xctest"];
+    if ((!_buildSystem.scheme && _buildSystem.testsNeedScheme) || !target || !host) {
+        if (reason) *reason = [NSString stringWithFormat:@"%@ names no test target%@.", _buildSystem.tool,
+                               _buildSystem.testsNeedScheme ? @" for the scheme" : @""];
         return nil;
     }
-    UDTestDebugPlan *plan = [UDTestDebugPlan planBuilding:[self _xcodebuild:@"build-for-testing" tests:nil]
+    BOOL xcodebuild = [_buildSystem.tool isEqualToString:@"xcodebuild"];
+    UDTestDebugPlan *plan = [UDTestDebugPlan planBuilding:[self _tool:xcodebuild ? @"build-for-testing" : @"build" tests:nil]
                                                 debugging:[UDLaunchConfiguration configurationAttachingTo:host]];
-    plan.testCommand = [self _xcodebuild:@"test-without-building" tests:tests];
+    plan.testCommand = [self _tool:xcodebuild ? @"test-without-building" : @"test" tests:tests];
     return plan;
 }
 

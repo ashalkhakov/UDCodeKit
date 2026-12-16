@@ -66,7 +66,8 @@ typedef NS_ENUM(NSInteger, UDTestStatus) {
 @property (nonatomic, copy, nullable) NSString *file;
 @property (nonatomic) NSInteger line;
 @property (nonatomic, copy) NSString *message;
-/// Written as a compiler's error ("file:line: error: ..."): a build's issues have it already.
+/// Written as a compiler's error ("file:line: error: ...") of a file the
+/// build's output finds as it is (absolute): a build's issues have it already.
 @property (nonatomic) BOOL compilerStyle;
 @end
 

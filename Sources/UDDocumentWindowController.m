@@ -585,13 +585,15 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 }
 
 /// A test run's line: its tests marked; a failure an issue at its place.
-- (void)buildRunner:(UDBuildRunner *)runner didReadLine:(NSString *)line {
-    if (!_testing) return;
+- (BOOL)buildRunner:(UDBuildRunner *)runner didReadLine:(NSString *)line {
+    if (!_testing) return NO;
     UDTestFailure *failure = [_testCatalogStore readLine:line];
+    BOOL placed = NO;
     if (failure && !failure.compilerStyle) {
         // GNUstep's: the file as the bundle's makefile compiled it
         NSString *path = [_testCatalogStore pathOfFile:failure.file] ?: failure.test.path;
         if (path) {
+            placed = YES;
             NSString *name = failure.test ? [NSString stringWithFormat:@"-[%@ %@]: ", failure.test.suite.name, failure.test.name] : @"";
             [runner addDiagnostic:[[UDDiagnosticItem alloc] initWithLine:MAX(failure.line, 1) column:1
                                                                  message:[name stringByAppendingString:failure.message]
@@ -602,6 +604,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [NSObject cancelPreviousPerformRequestsWithTarget:_testNavigator selector:@selector(reload) object:nil];
     [_testNavigator performSelector:@selector(reload) withObject:nil afterDelay:0.1
                             inModes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
+    return placed;
 }
 
 - (NSString *)_testsActivity {

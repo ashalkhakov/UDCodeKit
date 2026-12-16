@@ -1,5 +1,6 @@
 # What the fetch scripts check out, by name: the tree-sitter runtime (the
-# one compiled into UDCodeKit, and each bundle's copy) and each grammar.
+# one compiled into UDCodeKit, and each bundle's copy), each grammar,
+# libvterm, and libs-xcode (scripts/fetch-xcode-framework.sh).
 # Builds are reproducible from these; `scripts/update-grammars.sh --latest`
 # fetches each upstream's head instead and writes it here.
 tree-sitter 08d676b4174251b82059307dd4bc0ac78f27534a
@@ -14,3 +15,4 @@ sql         174cebb880f10bc7c5a24aa289431949d26d3c09
 xml         5000ae8f22d11fbe93939b05c1e37cf21117162d
 yaml        4463985dfccc640f3d6991e3396a2047610cf5f8
 libvterm    dfc4c5e5b3dd99247dc95031a8f40087f181dea5
+libs-xcode  a2f834f2ede3bb7501ae0d8618f4ce2c7a9577c3

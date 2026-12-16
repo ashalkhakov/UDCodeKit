@@ -33,6 +33,23 @@
     return [suite.path hasPrefix:[folder stringByAppendingString:@"/"]];
 }
 
++ (NSArray<NSString *> *)appleOutputArgumentsOfXCTest:(NSString *)xctest {
+    static NSMutableDictionary<NSString *, NSNumber *> *has;
+    if (!xctest.length) return @[];
+    BOOL found;
+    @synchronized (self) {
+        if (!has) has = [NSMutableDictionary dictionary];
+        if (!has[xctest]) {
+            // its usage text is in it; running it would need its libraries' environment
+            NSData *executable = [NSData dataWithContentsOfFile:xctest options:NSDataReadingMappedIfSafe error:NULL];
+            NSData *option = [@"-output-format" dataUsingEncoding:NSUTF8StringEncoding];
+            has[xctest] = @(executable && [executable rangeOfData:option options:0 range:NSMakeRange(0, executable.length)].location != NSNotFound);
+        }
+        found = has[xctest].boolValue;
+    }
+    return found ? @[ @"-output-format", @"apple" ] : @[];
+}
+
 /// make in its folder, debug=yes (for the debugger too).
 - (NSString *)_buildCommand {
     NSString *folder = _bundle.stringByDeletingLastPathComponent;
@@ -49,7 +66,9 @@
 - (NSString *)commandRunningTests:(NSArray<UDTest *> *)tests {
     NSString *filters = [[self _filtersOf:tests] componentsJoinedByString:@","];
     NSString *filter = filters.length ? [@" -XCTest " stringByAppendingString:[UDProject quotedArgument:filters]] : @"";
-    return [NSString stringWithFormat:@"( %@ && xctest%@ %@ )", [self _buildCommand], filter, [UDProject quotedArgument:_bundle]];
+    NSArray<NSString *> *output = [UDXCTestBundleRunner appleOutputArgumentsOfXCTest:[self.project pathOfToolOnBuildPath:@"xctest"]];
+    NSString *format = output.count ? [@" " stringByAppendingString:[output componentsJoinedByString:@" "]] : @"";
+    return [NSString stringWithFormat:@"( %@ && xctest%@%@ %@ )", [self _buildCommand], format, filter, [UDProject quotedArgument:_bundle]];
 }
 
 - (UDTestDebugPlan *)debugPlanForTests:(NSArray<UDTest *> *)tests reason:(NSString **)reason {
@@ -59,7 +78,7 @@
         return nil;
     }
     NSString *folder = self.project.folderURL.path;
-    NSMutableArray<NSString *> *arguments = [NSMutableArray array];
+    NSMutableArray<NSString *> *arguments = [[UDXCTestBundleRunner appleOutputArgumentsOfXCTest:xctest] mutableCopy];
     if (tests.count) [arguments addObjectsFromArray:@[ @"-XCTest", [[self _filtersOf:tests] componentsJoinedByString:@","] ]];
     [arguments addObject:[folder stringByAppendingPathComponent:_bundle]];
     UDLaunchConfiguration *launch = [UDLaunchConfiguration configurationNamed:@"Tests" program:xctest arguments:arguments

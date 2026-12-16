@@ -46,6 +46,13 @@ static Class UDPluginClass(NSString *name) {
 @end
 
 /// A machine with only the tools named (a Steam Deck: CMake, Ninja, no make).
+/// Its rows' tool tips: AppKit's delegate method, which GNUstep's headers
+/// don't declare.
+@interface UDErrorsViewController (ToolTips)
+- (NSString *)outlineView:(NSOutlineView *)outlineView toolTipForCell:(NSCell *)cell rect:(NSRectPointer)rect
+              tableColumn:(NSTableColumn *)tableColumn item:(id)item mouseLocation:(NSPoint)mouseLocation;
+@end
+
 @interface UDProjectWithTools : UDProject
 @property (nonatomic, copy) NSSet<NSString *> *tools;
 @end

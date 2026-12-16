@@ -11,7 +11,8 @@
  *    test runners    XCTest bundles (GNUstep's xctest), Xcode's test
  *                    targets, CTest, GoogleTest executables (TestMate's way)
  *    debuggers       lldb-dap, gdb
- *    navigator       an .xcodeproj's groups (UDXcodeGroupsNavigator.h)
+ *    navigator       an .xcodeproj's groups, the project navigator's in
+ *                    place of the files (UDXcodeGroupsNavigator.h)
  *    and             GNUstep's environment for a project's build, on GNUstep;
  *                    clangd's fallbackFlags (gnustep-config's, the SDK's)
  *

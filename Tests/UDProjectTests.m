@@ -1951,7 +1951,8 @@ static Class UDPluginClass(NSString *name) {
 /// An Xcode project whose groups are each kind Xcode writes: groups with
 /// and without a folder, localized files (a variant group), a file from the
 /// project's folder (SOURCE_ROOT), a folder kept in step with the disk
-/// (Xcode 16's), a product; @a extra files more in the main group.
+/// (Xcode 16's), a folder reference, a product; @a extra files more in the
+/// main group.
 - (void)writeXcodeProjectOfGroups:(NSArray<NSString *> *)extra {
     [self write:@"int CalcAdd(int a, int b);\n" to:@"Sources/Calc.h"];
     [self write:@"int CalcAdd(int a, int b) { return a + b; }\n" to:@"Sources/Calc.m"];
@@ -1961,6 +1962,7 @@ static Class UDPluginClass(NSString *name) {
     [self write:@"int main(void) { return 0; }\n" to:@"App/main.m"];
     [self write:@"\n" to:@"App/Views/View.m"];
     [self write:@"\n" to:@"App/.hidden"];
+    [self write:@"# Guide\n" to:@"Docs/Guide.md"];
 
     NSMutableDictionary *objects = [NSMutableDictionary dictionary];
     __block NSUInteger count = 0;
@@ -1983,9 +1985,10 @@ static Class UDPluginClass(NSString *name) {
                                  @"children": @[ strings ] });
     NSString *readme = file(@{ @"path": @"README.md", @"sourceTree": @"SOURCE_ROOT" });
     NSString *app = add(@{ @"isa": @"PBXFileSystemSynchronizedRootGroup", @"path": @"App", @"sourceTree": @"<group>" });
+    NSString *docs = file(@{ @"path": @"Docs", @"lastKnownFileType": @"folder" });
     NSString *product = file(@{ @"path": @"Calc.app", @"sourceTree": @"BUILT_PRODUCTS_DIR" });
     NSString *products = add(@{ @"isa": @"PBXGroup", @"name": @"Products", @"sourceTree": @"<group>", @"children": @[ product ] });
-    NSMutableArray *children = [@[ sources, resources, readme, app, products ] mutableCopy];
+    NSMutableArray *children = [@[ sources, resources, readme, app, docs, products ] mutableCopy];
     for (NSString *path in extra) {
         [self write:@"\n" to:path];
         [children addObject:file(@{ @"path": path })];
@@ -2035,7 +2038,7 @@ static Class UDPluginClass(NSString *name) {
     id main = groups.mainGroup;
     XCTAssertEqualObjects([groups nameOfElement:main], @"Calc");
     XCTAssertEqualObjects([groups pathOfElement:main], _folder);
-    XCTAssertEqualObjects([self namesIn:groups of:main], (@[ @"Sources", @"Resources", @"README.md", @"App", @"Products" ]));
+    XCTAssertEqualObjects([self namesIn:groups of:main], (@[ @"Sources", @"Resources", @"README.md", @"App", @"Docs", @"Products" ]));
 
     id sources = [self childNamed:@"Sources" in:groups of:main];
     XCTAssertTrue([groups isGroup:sources]);
@@ -2064,9 +2067,22 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects([groups pathOfElement:view], [_folder stringByAppendingPathComponent:@"App/Views/View.m"]);
     XCTAssertEqual([groups parentOfElement:view], views);
 
+    id docs = [self childNamed:@"Docs" in:groups of:main];
+    XCTAssertTrue([groups isGroup:docs], @"a folder reference: the folder's files under it");
+    XCTAssertEqualObjects([self namesIn:groups of:docs], (@[ @"Guide.md" ]));
+
     id product = [self childNamed:@"Calc.app" in:groups of:[self childNamed:@"Products" in:groups of:main]];
     XCTAssertNotNil(product);
     XCTAssertNil([groups pathOfElement:product], @"the build's, not the folder's");
+
+    groups = [UDPlugin(UDXcodeGroups) groupsOfProjectAtURL:projectURL];
+    id found = [groups elementOfPath:[_folder stringByAppendingPathComponent:@"App/Views/View.m"]];
+    XCTAssertEqualObjects([groups nameOfElement:found], @"View.m", @"found in a folder of the disk, read afresh");
+    XCTAssertEqualObjects([groups nameOfElement:[groups parentOfElement:found]], @"Views");
+    found = [groups elementOfPath:[_folder stringByAppendingPathComponent:@"Res/de.lproj/Localizable.strings"]];
+    XCTAssertEqualObjects([groups nameOfElement:found], @"de");
+    XCTAssertEqualObjects([groups nameOfElement:[groups elementOfPath:[_folder stringByAppendingPathComponent:@"Docs/Guide.md"]]], @"Guide.md");
+    XCTAssertNil([groups elementOfPath:[_folder stringByAppendingPathComponent:@"Calc.xcodeproj/project.pbxproj"]], @"not in the groups");
 }
 
 /// The tree view of @a title in @a controller's window (its navigator's
@@ -2099,15 +2115,17 @@ static Class UDPluginClass(NSString *name) {
     return -1;
 }
 
-/// A window on a folder with an .xcodeproj has its groups as a navigator of
-/// CFamily's: the project at the top, its groups under it, a file chosen
-/// opened in a tab; read again when the project file changes. Without one,
-/// no such navigator.
-- (void)testAnXcodeProjectsGroupsAreANavigator {
+/// A window on a folder with an .xcodeproj has its groups as its project
+/// navigator, in place of the files, as Xcode has: the project at the top,
+/// its groups under it, a file chosen opened in a tab, a folder reference
+/// opened in the tree; a file revealed, the selection the Integrate menu's;
+/// read again when the project file changes. Without one, the files.
+- (void)testAnXcodeProjectsGroupsAreTheProjectNavigator {
     AppDelegate *delegate = [[AppDelegate alloc] init];
     UDWorkspace *workspace = [delegate openFolderAtURL:[NSURL fileURLWithPath:_folder]];
     UDDocumentWindowController *controller = workspace.windowControllers.firstObject;
     XCTAssertNil([self treeTitled:@"Xcode Groups" inWindowOf:controller], @"no .xcodeproj");
+    XCTAssertNotNil(controller.fileNavigator, @"the files");
     [controller close];
     [workspace close];
 
@@ -2117,17 +2135,13 @@ static Class UDPluginClass(NSString *name) {
     UDTreeViewController *tree = [self treeTitled:@"Xcode Groups" inWindowOf:controller];
     XCTAssertNotNil(tree);
     XCTAssertTrue([tree.dataProvider isKindOfClass:UDPluginClass(@"UDXcodeGroupsNavigator")]);
-    id cfamily = nil;
-    for (id extension in [[UDLanguageModeRegistry sharedRegistry] extensionsActiveInFolder:[NSURL fileURLWithPath:_folder]]) {
-        if ([extension isKindOfClass:UDPluginClass(@"UDCFamilyPlugin")]) cfamily = extension;
-    }
-    XCTAssertNotNil([cfamily navigatorImage]);
-    [(id<UDWorkbench>)controller showNavigatorOfExtension:cfamily];
-    XCTAssertNotNil(tree.view.window, @"shown in the navigator");
+    XCTAssertNil(controller.fileNavigator, @"in place of the files");
+    [NSApp sendAction:NSSelectorFromString(@"showFilesNavigator:") to:controller from:nil];
+    XCTAssertNotNil(tree.view.window, @"in the first tab");
 
     XCTAssertEqual([self rowLabeled:@"Calc" in:tree], 0, @"the project at the top");
     XCTAssertEqual([self rowLabeled:@"Sources" in:tree], 1, @"its groups shown under it");
-    XCTAssertEqual([self rowLabeled:@"Products" in:tree], 5);
+    XCTAssertEqual([self rowLabeled:@"Products" in:tree], 6);
     XCTAssertEqual([self rowLabeled:@"Calc.m" in:tree], -1, @"a group's files once it is opened");
     [tree.outlineView expandItem:[tree.outlineView itemAtRow:1]];
     NSInteger row = [self rowLabeled:@"Calc.m" in:tree];
@@ -2136,8 +2150,29 @@ static Class UDPluginClass(NSString *name) {
     [tree chooseSelectedElement:nil];
     XCTAssertEqualObjects(((id<UDWorkbench>)controller).selectedDocument.fileURL.path, [_folder stringByAppendingPathComponent:@"Sources/Calc.m"]);
 
+    NSUInteger windows = NSApp.windows.count;
+    row = [self rowLabeled:@"Docs" in:tree];
+    [tree.outlineView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+    [tree chooseSelectedElement:nil];
+    XCTAssertTrue([tree.outlineView isItemExpanded:[tree.outlineView itemAtRow:row]], @"a folder reference opened in the tree");
+    XCTAssertEqual(NSApp.windows.count, windows, @"not as a project of its own");
+    XCTAssertEqual([self rowLabeled:@"Guide.md" in:tree], row + 1);
+
+    NSString *view = [_folder stringByAppendingPathComponent:@"App/Views/View.m"];
+    UDSourceControlNavigatorViewController *changes = nil;
+    [(id<UDSourceControlNavigatorDelegate>)controller sourceControlNavigator:changes revealInProjectNavigator:view];
+    XCTAssertEqual(tree.outlineView.selectedRow, [self rowLabeled:@"View.m" in:tree], @"revealed: what it is in opened");
+    XCTAssertNotEqual(tree.outlineView.selectedRow, -1);
+    [controller.window makeFirstResponder:tree.outlineView];
+    id<UDSourceControl> sourceControl = nil;
+    XCTAssertEqualObjects([(id<UDSourceControlHost>)controller selectedPathsForSourceControl:sourceControl], @[ view ],
+                          @"the Integrate menu's Selected Files");
+
     UDXcodeGroupsNavigator *navigator = (UDXcodeGroupsNavigator *)tree.dataProvider;
     XCTAssertFalse([navigator reloadIfChanged], @"unchanged");
+    [self write:@"\n" to:@"Docs/More.md"];
+    [navigator filesDidChange];
+    XCTAssertNotEqual([self rowLabeled:@"More.md" in:tree], -1, @"a folder of the disk listed again as files change");
     [self writeXcodeProjectOfGroups:@[ @"Notes.txt" ]];
     NSString *file = [_folder stringByAppendingPathComponent:@"Calc.xcodeproj/project.pbxproj"];
     [[NSFileManager defaultManager] setAttributes:@{ NSFileModificationDate: [NSDate dateWithTimeIntervalSinceNow:60] }

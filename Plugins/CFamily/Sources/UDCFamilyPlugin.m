@@ -13,46 +13,16 @@
 #import "UDCFamilyDebuggers.h"
 #import "UDXcodeGroupsNavigator.h"
 
-@implementation UDCFamilyPlugin {
-    /// Each window's Xcode groups navigator.
-    NSMapTable<id, UDXcodeGroupsNavigator *> *_navigators;
-}
+@implementation UDCFamilyPlugin
 
 - (void)extensionDidLoad:(NSBundle *)bundle {
 }
 
 - (void)extensionWillUnload:(NSBundle *)bundle {
-    _navigators = nil;
 }
 
-- (nullable NSViewController *)navigatorViewControllerForWorkbench:(id<UDWorkbench>)workbench {
-    UDXcodeGroupsNavigator *navigator = [UDXcodeGroupsNavigator navigatorOfWorkbench:workbench];
-    if (!navigator) return nil;
-    if (!_navigators) _navigators = [NSMapTable weakToStrongObjectsMapTable];
-    [_navigators setObject:navigator forKey:workbench];
-    return navigator.treeView;
-}
-
-/// A folder, as Xcode's project navigator's segment shows one.
-- (NSImage *)navigatorImage {
-    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(16, 16)];
-    [image lockFocus];
-    [[NSColor colorWithCalibratedWhite:0.3 alpha:1] setStroke];
-    NSBezierPath *folder = [NSBezierPath bezierPath];
-    folder.lineWidth = 1.2;
-    [folder moveToPoint:NSMakePoint(1.5, 3)];
-    [folder lineToPoint:NSMakePoint(1.5, 13)];
-    [folder lineToPoint:NSMakePoint(6, 13)];
-    [folder lineToPoint:NSMakePoint(7.5, 11.5)];
-    [folder lineToPoint:NSMakePoint(14.5, 11.5)];
-    [folder lineToPoint:NSMakePoint(14.5, 3)];
-    [folder closePath];
-    [folder moveToPoint:NSMakePoint(1.5, 9.5)];
-    [folder lineToPoint:NSMakePoint(14.5, 9.5)];
-    [folder stroke];
-    [image unlockFocus];
-    image.template = YES;
-    return image;
+- (nullable id<UDProjectNavigator>)projectNavigatorForWorkbench:(id<UDWorkbench>)workbench {
+    return [UDXcodeGroupsNavigator navigatorOfWorkbench:workbench];
 }
 
 - (const void *)languageFuncForIdentifier:(NSString *)identifier {

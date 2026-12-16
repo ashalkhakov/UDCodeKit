@@ -83,6 +83,26 @@ static NSString * const UDPreviewAnchorAttributeName = @"UDPreviewAnchor";
 static NSString * const UDLinkRangeKey = @"range";
 static NSString * const UDLinkURLKey = @"url";
 
+/// A window's project navigator of an extension's, in the first tab in place
+/// of the folder's files (-[UDExtension projectNavigatorForWorkbench:]): what
+/// the window asks of it that it would ask of the files.
+@protocol UDProjectNavigator <NSObject>
+/// Its view's controller: a UDTreeViewController (UDTreeView.h), say.
+@property (nonatomic, readonly) NSViewController *viewController;
+@optional
+/// The file at @a url shown and selected (Reveal in Project Navigator); NO
+/// when it isn't in the navigator.
+- (BOOL)revealURL:(NSURL *)url;
+/// The files of what is selected (the Integrate menu's Selected Files).
+@property (nonatomic, readonly) NSArray<NSURL *> *selectedURLs;
+/// Files changed on the disk (a build, git, another editor): what it lists of
+/// the disk is listed again.
+- (void)filesDidChange;
+/// The files' source control states changed: their letters
+/// (-[UDWorkbench sourceControlLetterOfURL:]) are shown again.
+- (void)sourceControlDidChange;
+@end
+
 @protocol UDExtension <NSObject>
 
 /// Called by the host after the bundle has been loaded and the principal-class
@@ -243,6 +263,11 @@ static NSString * const UDLinkURLKey = @"url";
 - (nullable NSViewController *)navigatorViewControllerForWorkbench:(id<UDWorkbench>)workbench;
 /// The navigator's segment's image (16 points square); nil: a generic one.
 - (nullable NSImage *)navigatorImage;
+/// The window's project navigator, in the first tab in place of the
+/// folder's files, as Xcode's shows an .xcodeproj's groups: for
+/// @a workbench, asked once per window; the first active extension's that
+/// gives one. nil: the files.
+- (nullable id<UDProjectNavigator>)projectNavigatorForWorkbench:(id<UDWorkbench>)workbench;
 /// Its segment's image in the bottom area's switch, beside the debugger's
 /// and the terminal's (16 points square), for what it shows there
 /// (-[UDWorkbench showBottomAreaViewController:title:extension:]); nil: a

@@ -1,11 +1,14 @@
 /*---------------------------------------------------------------------------------------------
  *  UDXcodeGroupsNavigator.h
  *
- *  A window's Xcode groups navigator: its project's .xcodeproj groups
- *  (UDXcodeGroups) as a tree (UDTreeView.h), the main group at the top
- *  under the project's name. Choosing a file opens it in the window; a
- *  group opens or closes. Read again, when the project file changed on
- *  disk, as the window becomes key.
+ *  A window's project navigator for a folder with an .xcodeproj, as
+ *  Xcode's: the project's groups (UDXcodeGroups) as a tree (UDTreeView.h)
+ *  in the first tab in place of the folder's files, the main group at the
+ *  top under the project's name, each file's source control letter at its
+ *  right. Choosing a file opens it in the window; a group or folder opens
+ *  or closes. Read again, when the project file changed on disk, as the
+ *  window becomes key; its folders of the disk listed again when files
+ *  change.
  *--------------------------------------------------------------------------------------------*/
 
 #import <Foundation/Foundation.h>
@@ -16,7 +19,7 @@ NS_ASSUME_NONNULL_BEGIN
 @class UDXcodeGroups;
 @protocol UDWorkbench;
 
-@interface UDXcodeGroupsNavigator : NSObject <UDTreeDataProvider>
+@interface UDXcodeGroupsNavigator : NSObject <UDTreeDataProvider, UDProjectNavigator>
 
 /// The navigator of @a workbench's project, when its folder has an
 /// .xcodeproj (the one Xcode builds: UDXcodeBuildSystem's); nil otherwise.

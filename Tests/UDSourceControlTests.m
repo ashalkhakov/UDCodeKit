@@ -115,6 +115,8 @@ static UDGitRepository *UDRepositoryOf(UDDocumentWindowController *controller) {
     XCTAssertEqualObjects([files fileNavigator:controller.fileNavigator badgeForURL:[NSURL fileURLWithPath:a]], @"M");
     XCTAssertEqualObjects([files fileNavigator:controller.fileNavigator badgeForURL:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"c.txt"]]], @"?");
     XCTAssertNil([files fileNavigator:controller.fileNavigator badgeForURL:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"b.txt"]]]);
+    XCTAssertEqualObjects([(id<UDWorkbench>)controller sourceControlLetterOfURL:[NSURL fileURLWithPath:a]], @"M",
+                          @"what an extension's project navigator shows");
     XCTAssertTrue([files fileNavigator:controller.fileNavigator folderContainsChangesAtURL:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"Sources"]]]);
 
     // the navigator's Changes: Staged (none), Unstaged

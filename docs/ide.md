@@ -86,11 +86,15 @@ system it runs on:
 "Asked": the first Run opens Debug › Project Settings…, where the program is
 named once.
 
-A folder with an `.xcodeproj` also has its groups as a navigator (the folder
-icon after the window's own), as Xcode's project navigator shows them, on
-both systems: the project at the top, its groups and files in the project's
-order, a folder Xcode keeps in step with the disk as the disk has it. A click
-on a file opens it; products and SDK frameworks are listed but open nothing.
+In a folder with an `.xcodeproj`, the project navigator (the first tab)
+shows the project's groups in place of the folder's files, as Xcode's does,
+on both systems: the project at the top, its groups and files in the
+project's order, a folder Xcode keeps in step with the disk and a folder
+reference (a blue folder) as the disk has them, each file's source control
+letter at its right. A click on a file opens it, and on a group or folder
+opens or closes it; products and SDK frameworks are listed but open nothing.
+Reveal in Project Navigator and the Integrate menu's Selected Files work on
+the groups.
 It is read with libs-xcode's XCode.framework (the stack's on GNUstep; on
 macOS `scripts/fetch-xcode-framework.sh` builds it into `.deps/`, and
 `Makefile.apple` runs that when it is missing), and read again when the
@@ -246,9 +250,9 @@ the SDK on macOS, and the folder's headers.
 |---|---|---|
 | `UDProject` | UDCodeKit `Project/` | a folder's settings, the build's environment; the rest its build system's and the extensions' |
 | `UDBuildSystem`, `UDTestRunner`, `UDDebugger` | UDCodeKit `Project/`, `Debug/` | what a build system, a test runner and a debugger are: the extensions bring them (`UDExtension`), the core knows none; `UDCommandTestRunner` runs the project's test command |
-| `UDCFamilyPlugin` | `Plugins/CFamily` (CFamily.bundle, in UDCode's PlugIns) | the C family: GNUstep make, Makefile.apple, Xcode, make, CMake; XCTest bundles, Xcode's test targets, CTest, GoogleTest (found as C++ TestMate finds them), and their runs' output; lldb-dap, gdb; GNUstep's environment; clangd's fallback flags; the Xcode groups navigator |
-| `UDXcodeGroups` | `Plugins/CFamily` | an `.xcodeproj`'s groups, read with XCode.framework: what each holds, the file each stands for |
-| `UDXcodeGroupsNavigator` | `Plugins/CFamily` | a window's Xcode groups as a tree (`UDTreeViewController`): files opened, read again when the project file changes |
+| `UDCFamilyPlugin` | `Plugins/CFamily` (CFamily.bundle, in UDCode's PlugIns) | the C family: GNUstep make, Makefile.apple, Xcode, make, CMake; XCTest bundles, Xcode's test targets, CTest, GoogleTest (found as C++ TestMate finds them), and their runs' output; lldb-dap, gdb; GNUstep's environment; clangd's fallback flags; an `.xcodeproj`'s groups as the project navigator |
+| `UDXcodeGroups` | `Plugins/CFamily` | an `.xcodeproj`'s groups, read with XCode.framework: what each holds, the file each stands for, the element of a file |
+| `UDXcodeGroupsNavigator` | `Plugins/CFamily` | a window's project navigator for an `.xcodeproj` (`UDProjectNavigator`): its groups as a tree (`UDTreeViewController`), files opened and revealed, read again when the project file changes |
 | `UDTestCatalog` | UDCodeKit `Project/` | the tests, each suite's runner, a run of several kinds |
 | `UDToolLocator` | UDCodeKit `Project/` | where tools are: PATH, Xcode's toolchain, Homebrew's, a distribution's versioned LLVM names |
 | `UDFileNavigatorViewController` | UDCodeKit `Project/`, `UDFileNavigator.xib` | the folder's files |

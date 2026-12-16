@@ -205,13 +205,16 @@ static Class UDPluginClass(NSString *name) {
                                                    @"    PRODUCT_TYPE = com.apple.product-type.framework\n"
                                                    @"    TARGET_BUILD_DIR = /tmp\n"], @"nothing to run");
     XCTAssertEqualObjects([UDProject quotedArgument:@"My App.xcodeproj"], @"'My App.xcodeproj'");
+    [[NSFileManager defaultManager] createDirectoryAtPath:[_folder stringByAppendingPathComponent:@"Calculator.xcodeproj"]
+                              withIntermediateDirectories:YES attributes:nil error:NULL];
+#if defined(GNUSTEP) && defined(_WIN32)
+    XCTAssertNotEqualObjects(self.project.buildSystem.name, @"Xcode", @"buildtool cannot build on Windows");
+#else
 #ifdef GNUSTEP
     NSString *tool = @"buildtool";
 #else
     NSString *tool = @"xcodebuild";
 #endif
-    [[NSFileManager defaultManager] createDirectoryAtPath:[_folder stringByAppendingPathComponent:@"Calculator.xcodeproj"]
-                              withIntermediateDirectories:YES attributes:nil error:NULL];
     XCTAssertEqualObjects(self.project.buildSystem.name, @"Xcode");
     XCTAssertEqualObjects(self.project.buildCommand, ([tool stringByAppendingString:@" -configuration Debug build"]), @"Debug, as Xcode's Run");
     XCTAssertEqualObjects(self.project.cleanCommand, ([tool stringByAppendingString:@" -configuration Debug clean"]));
@@ -220,6 +223,7 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects(self.project.buildCommand,
                           ([tool stringByAppendingString:@" -configuration Debug -project Calculator.xcodeproj build"]),
                           @"which, when there are two");
+#endif
     [self write:@"include $(GNUSTEP_MAKEFILES)/common.make\n" to:@"GNUmakefile"];
 #ifdef GNUSTEP
     XCTAssertEqualObjects(self.project.buildSystem.name, [UDPluginClass(@"UDGNUstepMakeBuildSystem") name], @"its GNUmakefile first");

@@ -2019,7 +2019,11 @@ static Class UDPluginClass(NSString *name) {
 /// and the file each stands for; reading it changes nothing of the process.
 - (void)testAnXcodeProjectsGroupsAreRead {
     [self writeXcodeProjectOfGroups:@[]];
+#ifdef _WIN32
+    _putenv_s("SRCROOT", "unchanged");
+#else
     setenv("SRCROOT", "unchanged", 1);
+#endif
     NSURL *projectURL = [UDPlugin(UDXcodeBuildSystem) projectURLOfProject:self.project];
     XCTAssertEqualObjects(projectURL.lastPathComponent, @"Calc.xcodeproj");
     UDXcodeGroups *groups = [UDPlugin(UDXcodeGroups) groupsOfProjectAtURL:projectURL];

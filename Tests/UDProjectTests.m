@@ -2136,8 +2136,9 @@ static Class UDPluginClass(NSString *name) {
     NSString *file = [_folder stringByAppendingPathComponent:@"Calc.xcodeproj/project.pbxproj"];
     [[NSFileManager defaultManager] setAttributes:@{ NSFileModificationDate: [NSDate dateWithTimeIntervalSinceNow:60] }
                                      ofItemAtPath:file error:NULL];
-    XCTAssertTrue([navigator reloadIfChanged]);
-    XCTAssertNotEqual([self rowLabeled:@"Notes.txt" in:tree], -1, @"the new file shown");
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidBecomeKeyNotification object:controller.window];
+    XCTAssertNotEqual([self rowLabeled:@"Notes.txt" in:tree], -1, @"read again as the window becomes key");
+    XCTAssertFalse([navigator reloadIfChanged], @"already read");
     XCTAssertNotEqual([self rowLabeled:@"Calc.m" in:tree], -1, @"what was open kept open");
     [controller close];
     [workspace close];

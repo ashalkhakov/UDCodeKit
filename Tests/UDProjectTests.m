@@ -1999,8 +1999,9 @@ static Class UDPluginClass(NSString *name) {
         [object addEntriesFromDictionary:fields];
         return add(object);
     };
+    NSString *calcM = file(@{ @"path": @"Calc.m" });
     NSString *sources = add(@{ @"isa": @"PBXGroup", @"path": @"Sources", @"sourceTree": @"<group>",
-                               @"children": @[ file(@{ @"path": @"Calc.h" }), file(@{ @"path": @"Calc.m" }) ] });
+                               @"children": @[ file(@{ @"path": @"Calc.h" }), calcM ] });
     NSString *strings = add(@{ @"isa": @"PBXVariantGroup", @"name": @"Localizable.strings", @"sourceTree": @"<group>",
                                @"children": @[ file(@{ @"name": @"en", @"path": @"en.lproj/Localizable.strings" }),
                                                file(@{ @"name": @"de", @"path": @"de.lproj/Localizable.strings" }) ] });
@@ -2020,13 +2021,79 @@ static Class UDPluginClass(NSString *name) {
     NSString *configuration = add(@{ @"isa": @"XCBuildConfiguration", @"name": @"Debug", @"buildSettings": @{} });
     NSString *list = add(@{ @"isa": @"XCConfigurationList", @"buildConfigurations": @[ configuration ],
                             @"defaultConfigurationName": @"Debug" });
+    NSString *targetConfiguration = add(@{ @"isa": @"XCBuildConfiguration", @"name": @"Debug",
+                                           @"buildSettings": @{ @"PRODUCT_NAME": @"Calc", @"SDKROOT": @"macosx",
+                                                                @"CLANG_ENABLE_OBJC_ARC": @"YES",
+                                                                @"GCC_PREPROCESSOR_DEFINITIONS": @[ @"CALC_DEBUG=1", @"$(inherited)" ] } });
+    NSString *targetList = add(@{ @"isa": @"XCConfigurationList", @"buildConfigurations": @[ targetConfiguration ],
+                                  @"defaultConfigurationName": @"Debug" });
+    NSString *built = add(@{ @"isa": @"PBXBuildFile", @"fileRef": calcM, @"settings": @{ @"COMPILER_FLAGS": @"-DONLY_CALC" } });
+    NSString *compile = add(@{ @"isa": @"PBXSourcesBuildPhase", @"files": @[ built ] });
+    NSString *target = add(@{ @"isa": @"PBXNativeTarget", @"name": @"Calc", @"productName": @"Calc", @"productReference": product,
+                              @"productType": @"com.apple.product-type.application", @"buildConfigurationList": targetList,
+                              @"buildPhases": @[ compile ], @"fileSystemSynchronizedGroups": @[ app ] });
     NSString *root = add(@{ @"isa": @"PBXProject", @"buildConfigurationList": list, @"compatibilityVersion": @"Xcode 15.0",
                             @"mainGroup": main, @"productRefGroup": products, @"projectDirPath": @"", @"projectRoot": @"",
-                            @"targets": @[] });
+                            @"targets": @[ target ] });
     NSDictionary *project = @{ @"archiveVersion": @"1", @"classes": @{}, @"objectVersion": @"77", @"objects": objects,
                                @"rootObject": root };
     NSData *data = [NSPropertyListSerialization dataWithPropertyList:project format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
     [self write:[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] to:@"Calc.xcodeproj/project.pbxproj"];
+}
+
+/// What an Xcode project's targets compile, and how, for clangd: each
+/// source file's command from its target's settings, the project's header
+/// folders searched as Xcode's header map finds headers, the file's own
+/// flags; for the rest (headers), the first target's flags.
+- (void)testAnXcodeTargetsSourcesCompileAsItsSettingsSay {
+    [self writeXcodeProjectOfGroups:@[]];
+    NSString *folder = [_folder stringByResolvingSymlinksInPath];
+    NSURL *projectURL = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"Calc.xcodeproj"]];
+    UDXcodeGroups *groups = [UDPlugin(UDXcodeGroups) groupsOfProjectAtURL:projectURL];
+    NSString *calc = [folder stringByAppendingPathComponent:@"Sources/Calc.m"];
+    NSString *main = [folder stringByAppendingPathComponent:@"App/main.m"];
+    NSString *view = [folder stringByAppendingPathComponent:@"App/Views/View.m"];
+    XCTAssertEqualObjects(groups.sourcesOfTargets, (@{ @"Calc": @{ calc: @"-DONLY_CALC", main: @"", view: @"" } }),
+                          @"its Sources phase's, and the folder it keeps in step with the disk");
+    XCTAssertEqualObjects(groups.headerFolders, @[ [folder stringByAppendingPathComponent:@"Sources"] ]);
+
+    NSDictionary *settings = @{ @"TARGET_NAME": @"Calc", @"SRCROOT": folder, @"SDKROOT": @"/SDKs/MacOSX.sdk",
+                                @"PLATFORM_NAME": @"macosx", @"MACOSX_DEPLOYMENT_TARGET": @"13.0",
+                                @"GCC_C_LANGUAGE_STANDARD": @"gnu11", @"CLANG_ENABLE_OBJC_ARC": @"YES",
+                                @"GCC_PREPROCESSOR_DEFINITIONS": @"DEBUG=1 \"NAME=a b\" $(inherited)",
+                                @"HEADER_SEARCH_PATHS": @"Include /usr/local/include/**",
+                                @"GCC_PREFIX_HEADER": @"Calc-Prefix.pch", @"OTHER_CFLAGS": @"-Wall" };
+    NSDictionary *commands = [UDPlugin(UDXcodeBuildSystem) compileCommandsOfSources:groups.sourcesOfTargets
+                                                                            targets:@[ settings, @{ @"TARGET_NAME": @"Other" } ]
+                                                                      headerFolders:groups.headerFolders
+                                                                          baseFlags:@[ @"-base" ]
+                                                                             folder:folder];
+    XCTAssertEqual(commands.count, 3u);
+    XCTAssertEqualObjects(commands[calc][@"workingDirectory"], folder);
+    NSArray *expected = @[ @"clang", @"-base", @"-isysroot", @"/SDKs/MacOSX.sdk", @"-mmacosx-version-min=13.0", @"-std=gnu11",
+                           @"-fobjc-arc", @"-DDEBUG=1", @"-DNAME=a b",
+                           [@"-I" stringByAppendingString:[folder stringByAppendingPathComponent:@"Include"]], @"-I/usr/local/include",
+                           @"-include", [folder stringByAppendingPathComponent:@"Calc-Prefix.pch"], @"-Wall",
+                           @"-iquote", [folder stringByAppendingPathComponent:@"Sources"], @"-DONLY_CALC", @"-c", calc ];
+    XCTAssertEqualObjects(commands[calc][@"compilationCommand"], expected);
+    XCTAssertEqualObjects([commands[main][@"compilationCommand"] lastObject], main);
+    XCTAssertFalse([commands[main][@"compilationCommand"] containsObject:@"-DONLY_CALC"], @"a file's own flags its own");
+
+#if !(defined(GNUSTEP) && defined(_WIN32))
+    UDProject *project = self.project;
+    XCTAssertEqualObjects(project.buildSystem.name, @"Xcode");
+    NSDictionary *options = [project initializationOptionsForLanguageServer:@[ @"clangd" ]];
+    NSString *source = [project.folderURL.path stringByAppendingPathComponent:@"Sources/Calc.m"];
+    NSArray *command = options[@"compilationDatabaseChanges"][source][@"compilationCommand"];
+    XCTAssertTrue([command containsObject:@"-DCALC_DEBUG=1"], @"the target's Debug settings, as the tool reads them: %@", options);
+    XCTAssertTrue([command containsObject:@"-fobjc-arc"]);
+    XCTAssertTrue([command containsObject:@"-DONLY_CALC"]);
+    NSArray *fallback = options[@"fallbackFlags"];
+    XCTAssertTrue([fallback containsObject:@"-DCALC_DEBUG=1"], @"a header's, and a file's no target compiles: the target's %@", fallback);
+    NSUInteger quote = [fallback indexOfObject:@"-iquote"];
+    XCTAssertTrue(quote != NSNotFound && [fallback[quote + 1] hasSuffix:@"/Sources"], @"the project's headers found by name");
+    XCTAssertFalse([fallback containsObject:@"-DONLY_CALC"]);
+#endif
 }
 
 /// The names of @a element's children, as the groups give them.

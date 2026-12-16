@@ -84,18 +84,27 @@
     if (![[command.firstObject lastPathComponent] hasPrefix:@"clangd"]) return nil;
     NSMutableDictionary *options = [NSMutableDictionary dictionary];
     options[@"fallbackFlags"] = [UDCFamilyPlugin fallbackCompileFlagsForProject:project];
+    // each file's own, as the build compiles it (-fobjc-arc, its -I's)
+    NSDictionary *commands = nil;
 #ifdef GNUSTEP
-    // each file's own, as make compiles it (-fobjc-arc, its -I's)
-    if ([project.buildSystem isKindOfClass:[UDGNUstepMakeBuildSystem class]]) {
-        NSDictionary *commands = ((UDGNUstepMakeBuildSystem *)project.buildSystem).compileCommands;
-        if (commands.count) options[@"compilationDatabaseChanges"] = commands;
-    }
+    if ([project.buildSystem isKindOfClass:[UDGNUstepMakeBuildSystem class]])
+        commands = ((UDGNUstepMakeBuildSystem *)project.buildSystem).compileCommands;
 #endif
+    if ([project.buildSystem isKindOfClass:[UDXcodeBuildSystem class]])
+        commands = ((UDXcodeBuildSystem *)project.buildSystem).compileCommands;
+    if (commands.count) options[@"compilationDatabaseChanges"] = commands;
     return options;
 }
 
 + (NSArray<NSString *> *)fallbackCompileFlagsForProject:(UDProject *)project {
     NSMutableArray<NSString *> *flags = [NSMutableArray array];
+    NSArray<NSString *> *target = [project.buildSystem isKindOfClass:[UDXcodeBuildSystem class]]
+                                ? ((UDXcodeBuildSystem *)project.buildSystem).fallbackFlags : nil;
+    if (target.count) {
+        [flags addObjectsFromArray:target];
+        [flags addObject:[@"-I" stringByAppendingString:project.folderURL.path]];
+        return flags;
+    }
 #ifdef GNUSTEP
     [flags addObjectsFromArray:[UDGNUstepMakeBuildSystem compileFlagsForShell:project.shell]];
 #else

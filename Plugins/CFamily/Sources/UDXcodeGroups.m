@@ -11,6 +11,9 @@
 #import <XCode/XCVersionGroup.h>
 #import <XCode/PBXFileSystemSynchronizedRootGroup.h>
 #import <XCode/PBXFileReference.h>
+#import <XCode/PBXTarget.h>
+#import <XCode/PBXBuildFile.h>
+#import <XCode/PBXSourcesBuildPhase.h>
 
 @implementation UDXcodeGroups {
     PBXContainer *_container;
@@ -174,4 +177,93 @@
     return [NSURL fileURLWithPath:[base stringByAppendingPathComponent:own]].standardizedURL.path;
 }
 
+// ---------------------------------------------------------------------------
+// MARK: - What the targets compile
+// ---------------------------------------------------------------------------
+
+static BOOL UDIsSource(NSString *path) {
+    static NSSet *extensions;
+    if (!extensions) extensions = [NSSet setWithObjects:@"m", @"mm", @"c", @"cc", @"cpp", @"cxx", @"C", @"M", nil];
+    return [extensions containsObject:path.pathExtension];
+}
+
+static BOOL UDIsHeader(NSString *path) {
+    static NSSet *extensions;
+    if (!extensions) extensions = [NSSet setWithObjects:@"h", @"hh", @"hpp", @"hxx", @"H", nil];
+    return [extensions containsObject:path.pathExtension];
+}
+
+/// Each file reference's path, the project's groups gone through once (not
+/// the disk's folders).
+- (NSMapTable *)_pathsOfFileReferences {
+    NSMapTable *paths = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsObjectPointerPersonality | NSPointerFunctionsStrongMemory
+                                              valueOptions:NSPointerFunctionsStrongMemory];
+    NSMutableArray *groups = [NSMutableArray arrayWithObject:self.mainGroup];
+    while (groups.count) {
+        id group = groups.lastObject;
+        [groups removeLastObject];
+        for (id child in [self childrenOfElement:group]) {
+            if ([child isKindOfClass:[PBXFileSystemSynchronizedRootGroup class]] || [self _isFolderReference:child]) continue;
+            if ([child isKindOfClass:[PBXGroup class]] || [child isKindOfClass:[PBXVariantGroup class]]) {
+                [groups addObject:child];
+            } else if ([child isKindOfClass:[PBXFileReference class]]) {
+                NSString *path = [self pathOfElement:child];
+                if (path) [paths setObject:path forKey:child];
+            }
+        }
+    }
+    return paths;
+}
+
+/// The files under @a folder, every level down, that @a wanted keeps.
+- (NSArray<NSString *> *)_filesUnder:(nullable NSString *)folder wanted:(BOOL (*)(NSString *))wanted {
+    NSMutableArray<NSString *> *files = [NSMutableArray array];
+    if (!folder) return files;
+    NSDirectoryEnumerator *walk = [[NSFileManager defaultManager] enumeratorAtPath:folder];
+    for (NSString *relative in walk) {
+        if (wanted(relative)) [files addObject:[folder stringByAppendingPathComponent:relative]];
+    }
+    return files;
+}
+
+- (NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *)sourcesOfTargets {
+    NSMapTable *paths = [self _pathsOfFileReferences];
+    NSMutableDictionary *targets = [NSMutableDictionary dictionary];
+    for (PBXTarget *target in _project.targets) {
+        NSMutableDictionary<NSString *, NSString *> *sources = [NSMutableDictionary dictionary];
+        for (id phase in target.buildPhases) {
+            if (![phase isKindOfClass:[PBXSourcesBuildPhase class]]) continue;
+            for (PBXBuildFile *file in [phase files]) {
+                NSString *path = [paths objectForKey:file.fileRef];
+                if (!path || !UDIsSource(path)) continue;
+                id flags = file.settings[@"COMPILER_FLAGS"];
+                sources[path] = [flags isKindOfClass:[NSString class]] ? flags : @"";
+            }
+        }
+        for (id group in target.fileSystemSynchronizedGroups) {
+            for (NSString *path in [self _filesUnder:[self pathOfElement:group] wanted:UDIsSource]) {
+                if (!sources[path]) sources[path] = @"";
+            }
+        }
+        if (target.name.length && sources.count) targets[target.name] = sources;
+    }
+    return targets;
+}
+
+- (NSArray<NSString *> *)headerFolders {
+    NSMutableSet<NSString *> *folders = [NSMutableSet set];
+    for (NSString *path in [[self _pathsOfFileReferences] objectEnumerator]) {
+        if (UDIsHeader(path)) [folders addObject:path.stringByDeletingLastPathComponent];
+    }
+    for (PBXTarget *target in _project.targets) {
+        for (id group in target.fileSystemSynchronizedGroups) {
+            for (NSString *path in [self _filesUnder:[self pathOfElement:group] wanted:UDIsHeader]) {
+                [folders addObject:path.stringByDeletingLastPathComponent];
+            }
+        }
+    }
+    return [folders.allObjects sortedArrayUsingSelector:@selector(compare:)];
+}
+
 @end
+

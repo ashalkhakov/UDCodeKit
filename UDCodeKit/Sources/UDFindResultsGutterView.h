@@ -23,9 +23,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) NSInteger currentMatchIndex;
 
 /// Each element is an NSNumber (0.0 … 1.0) giving the fractional vertical
-/// position of a parse error (0.0 = top of document, 1.0 = bottom).
-/// Error ticks are drawn in red, behind the find-match ticks.
+/// position of an error (0.0 = top of document, 1.0 = bottom).
+/// Error ticks are drawn in red, over the warnings' and behind the find matches'.
 @property (nonatomic, copy) NSArray<NSNumber *> *errorFractions;
+
+/// The warnings' positions, as errorFractions; drawn in orange.
+@property (nonatomic, copy) NSArray<NSNumber *> *warningFractions;
 
 @end
 

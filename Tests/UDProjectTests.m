@@ -637,6 +637,27 @@ static Class UDPluginClass(NSString *name) {
                                          item:issue mouseLocation:NSZeroPoint], message);
 }
 
+/// A document's issues marked by the scroller as what they are: an error
+/// red, a warning orange, a note not at all.
+- (void)testAnIssuesMarkIsOfItsKind {
+    [self write:@"int a;\nint b;\nint c;\nint d;\n" to:@"main.c"];
+    UDWorkspace *workspace = nil;
+    UDDocumentWindowController *controller = [self openProject:&workspace];
+    [controller openURLInNewTab:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"main.c"]]];
+    UDCodeDocument *document = controller.editorTabs.selectedItem.representedObject;
+    [document.diagnosticStore setDiagnostics:@[ [[UDDiagnosticItem alloc] initWithLine:1 column:1 message:@"unused variable 'a'"
+                                                                             severity:UDDiagnosticSeverityWarning source:UDDiagnosticSourceBuild],
+                                                [[UDDiagnosticItem alloc] initWithLine:2 column:1 message:@"note: declared here"
+                                                                             severity:UDDiagnosticSeverityInfo source:UDDiagnosticSourceBuild] ]
+                                   forSource:UDDiagnosticSourceBuild];
+    UDCodeEditorViewController *editor = [(id<UDWorkbench>)controller selectedEditor];
+    [editor placeMarks];
+    XCTAssertEqual(editor.gutterView.errorFractions.count, 0u, @"no error's red mark for a warning");
+    XCTAssertEqual(editor.gutterView.warningFractions.count, 1u);
+    [controller close];
+    [workspace close];
+}
+
 - (void)testABuildsErrorsAreIssuesOfTheirFiles {
     NSString *path = nil;
     UDDiagnosticItem *item = [UDBuildRunner diagnosticOfLine:@"src/a.c:12:5: error: use of undeclared identifier 'x'"
@@ -1999,8 +2020,9 @@ static Class UDPluginClass(NSString *name) {
         [object addEntriesFromDictionary:fields];
         return add(object);
     };
+    NSString *calcM = file(@{ @"path": @"Calc.m" });
     NSString *sources = add(@{ @"isa": @"PBXGroup", @"path": @"Sources", @"sourceTree": @"<group>",
-                               @"children": @[ file(@{ @"path": @"Calc.h" }), file(@{ @"path": @"Calc.m" }) ] });
+                               @"children": @[ file(@{ @"path": @"Calc.h" }), calcM ] });
     NSString *strings = add(@{ @"isa": @"PBXVariantGroup", @"name": @"Localizable.strings", @"sourceTree": @"<group>",
                                @"children": @[ file(@{ @"name": @"en", @"path": @"en.lproj/Localizable.strings" }),
                                                file(@{ @"name": @"de", @"path": @"de.lproj/Localizable.strings" }) ] });
@@ -2020,13 +2042,106 @@ static Class UDPluginClass(NSString *name) {
     NSString *configuration = add(@{ @"isa": @"XCBuildConfiguration", @"name": @"Debug", @"buildSettings": @{} });
     NSString *list = add(@{ @"isa": @"XCConfigurationList", @"buildConfigurations": @[ configuration ],
                             @"defaultConfigurationName": @"Debug" });
+    NSString *targetConfiguration = add(@{ @"isa": @"XCBuildConfiguration", @"name": @"Debug",
+                                           @"buildSettings": @{ @"PRODUCT_NAME": @"Calc", @"SDKROOT": @"macosx",
+                                                                @"CLANG_ENABLE_OBJC_ARC": @"YES",
+                                                                @"GCC_PREPROCESSOR_DEFINITIONS": @[ @"CALC_DEBUG=1", @"$(inherited)" ] } });
+    NSString *targetList = add(@{ @"isa": @"XCConfigurationList", @"buildConfigurations": @[ targetConfiguration ],
+                                  @"defaultConfigurationName": @"Debug" });
+    NSString *built = add(@{ @"isa": @"PBXBuildFile", @"fileRef": calcM, @"settings": @{ @"COMPILER_FLAGS": @"-DONLY_CALC" } });
+    NSString *compile = add(@{ @"isa": @"PBXSourcesBuildPhase", @"files": @[ built ] });
+    NSString *target = add(@{ @"isa": @"PBXNativeTarget", @"name": @"Calc", @"productName": @"Calc", @"productReference": product,
+                              @"productType": @"com.apple.product-type.application", @"buildConfigurationList": targetList,
+                              @"buildPhases": @[ compile ], @"fileSystemSynchronizedGroups": @[ app ] });
     NSString *root = add(@{ @"isa": @"PBXProject", @"buildConfigurationList": list, @"compatibilityVersion": @"Xcode 15.0",
                             @"mainGroup": main, @"productRefGroup": products, @"projectDirPath": @"", @"projectRoot": @"",
-                            @"targets": @[] });
+                            @"targets": @[ target ] });
     NSDictionary *project = @{ @"archiveVersion": @"1", @"classes": @{}, @"objectVersion": @"77", @"objects": objects,
                                @"rootObject": root };
     NSData *data = [NSPropertyListSerialization dataWithPropertyList:project format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
     [self write:[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] to:@"Calc.xcodeproj/project.pbxproj"];
+}
+
+/// What an Xcode project's targets compile, and how, for clangd: each
+/// source file's command from its target's settings, the project's header
+/// folders searched as Xcode's header map finds headers, the file's own
+/// flags; the project's headers as Objective-C headers, and the rest, with
+/// the first target's flags.
+- (void)testAnXcodeTargetsSourcesCompileAsItsSettingsSay {
+    [self writeXcodeProjectOfGroups:@[]];
+    [self write:@"#define CALC_CONFIG 1\n" to:@"Include/CalcConfig.h"];
+    [self write:@"#import <Foundation/Foundation.h>\n" to:@"Calc-Prefix.pch"];
+    NSString *folder = UDRealPath(_folder);
+    NSURL *projectURL = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"Calc.xcodeproj"]];
+    UDXcodeGroups *groups = [UDPlugin(UDXcodeGroups) groupsOfProjectAtURL:projectURL];
+    NSString *calc = [folder stringByAppendingPathComponent:@"Sources/Calc.m"];
+    NSString *main = [folder stringByAppendingPathComponent:@"App/main.m"];
+    NSString *view = [folder stringByAppendingPathComponent:@"App/Views/View.m"];
+    XCTAssertEqualObjects(groups.sourcesOfTargets, (@{ @"Calc": @{ calc: @"-DONLY_CALC", main: @"", view: @"" } }),
+                          @"its Sources phase's, and the folder it keeps in step with the disk");
+    XCTAssertEqualObjects(groups.headers, @[ [folder stringByAppendingPathComponent:@"Sources/Calc.h"] ]);
+    XCTAssertEqualObjects(groups.headerFolders, @[ [folder stringByAppendingPathComponent:@"Sources"] ]);
+
+    NSString *sdk = [folder stringByAppendingPathComponent:@"SDKs/MacOSX.sdk"];
+    NSString *vendor = [folder stringByAppendingPathComponent:@"Vendor/include"];
+    NSDictionary *settings = @{ @"TARGET_NAME": @"Calc", @"SRCROOT": folder, @"SDKROOT": sdk,
+                                @"PLATFORM_NAME": @"macosx", @"MACOSX_DEPLOYMENT_TARGET": @"13.0",
+                                @"GCC_C_LANGUAGE_STANDARD": @"gnu11", @"CLANG_ENABLE_OBJC_ARC": @"YES",
+                                @"GCC_PREPROCESSOR_DEFINITIONS": @"DEBUG=1 \"NAME=a b\" $(inherited)",
+                                @"HEADER_SEARCH_PATHS": [@"Include " stringByAppendingString:[vendor stringByAppendingString:@"/**"]],
+                                @"GCC_PREFIX_HEADER": @"Calc-Prefix.pch", @"OTHER_CFLAGS": @"-Wall" };
+    NSDictionary *commands = [UDPlugin(UDXcodeBuildSystem) compileCommandsOfSources:groups.sourcesOfTargets
+                                                                            targets:@[ settings, @{ @"TARGET_NAME": @"Other" } ]
+                                                                      headerFolders:groups.headerFolders
+                                                                          baseFlags:@[ @"-base" ]
+                                                                             folder:folder];
+    NSString *link = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID UUID].UUIDString];
+    if ([[NSFileManager defaultManager] createSymbolicLinkAtPath:link withDestinationPath:folder error:NULL]) {
+        NSMutableDictionary *linked = [settings mutableCopy];
+        linked[@"SRCROOT"] = link;
+        linked[@"GCC_PREFIX_HEADER"] = [link stringByAppendingPathComponent:@"Calc-Prefix.pch"];
+        NSString *linkedCalc = [link stringByAppendingPathComponent:@"Sources/Calc.m"];
+        NSDictionary *throughLink = [UDPlugin(UDXcodeBuildSystem) compileCommandsOfSources:@{ @"Calc": @{ linkedCalc: @"-DONLY_CALC" } }
+                                                                                   targets:@[ linked ]
+                                                                             headerFolders:@[ [link stringByAppendingPathComponent:@"Sources"] ]
+                                                                                 baseFlags:@[ @"-base" ]
+                                                                                    folder:link];
+        XCTAssertEqualObjects(throughLink[calc], commands[calc], @"a project reached by a link: its files' real paths, as the editor's");
+        [[NSFileManager defaultManager] removeItemAtPath:link error:NULL];
+    }
+    XCTAssertEqual(commands.count, 3u);
+    XCTAssertEqualObjects(commands[calc][@"workingDirectory"], folder);
+    NSArray *expected = @[ @"clang", @"-base", @"-isysroot", sdk, @"-mmacosx-version-min=13.0", @"-std=gnu11",
+                           @"-fobjc-arc", @"-DDEBUG=1", @"-DNAME=a b",
+                           [@"-I" stringByAppendingString:[folder stringByAppendingPathComponent:@"Include"]], [@"-I" stringByAppendingString:vendor],
+                           @"-include", [folder stringByAppendingPathComponent:@"Calc-Prefix.pch"], @"-Wall",
+                           @"-iquote", [folder stringByAppendingPathComponent:@"Sources"], @"-DONLY_CALC", @"-c", calc ];
+    XCTAssertEqualObjects(commands[calc][@"compilationCommand"], expected);
+    XCTAssertEqualObjects([commands[main][@"compilationCommand"] lastObject], main);
+    XCTAssertFalse([commands[main][@"compilationCommand"] containsObject:@"-DONLY_CALC"], @"a file's own flags its own");
+
+#if !(defined(GNUSTEP) && defined(_WIN32))
+    UDProject *project = self.project;
+    XCTAssertEqualObjects(project.buildSystem.name, @"Xcode");
+    NSDictionary *options = [project initializationOptionsForLanguageServer:@[ @"clangd" ]];
+    NSString *source = UDRealPath([project.folderURL.path stringByAppendingPathComponent:@"Sources/Calc.m"]);
+    NSArray *command = options[@"compilationDatabaseChanges"][source][@"compilationCommand"];
+    XCTAssertTrue([command containsObject:@"-DCALC_DEBUG=1"], @"the target's Debug settings, as the tool reads them: %@", options);
+    XCTAssertTrue([command containsObject:@"-fobjc-arc"]);
+    XCTAssertTrue([command containsObject:@"-DONLY_CALC"]);
+    NSArray *header = options[@"compilationDatabaseChanges"][UDRealPath([project.folderURL.path stringByAppendingPathComponent:@"Sources/Calc.h"])][@"compilationCommand"];
+    XCTAssertTrue([header containsObject:@"-DCALC_DEBUG=1"], @"a header: as its target compiles its files %@", header);
+    NSUInteger language = [header indexOfObject:@"-x"];
+    XCTAssertTrue(language != NSNotFound && [header[language + 1] isEqualToString:@"objective-c-header"],
+                  @"Objective-C, not clangd's Objective-C++ for a header it has no command for: %@", header);
+    XCTAssertNotNil(options[@"compilationDatabaseChanges"][UDRealPath([project.folderURL.path stringByAppendingPathComponent:@"Include/CalcConfig.h"])],
+                    @"a header in the folder the project does not name");
+    NSArray *fallback = options[@"fallbackFlags"];
+    XCTAssertTrue([fallback containsObject:@"-DCALC_DEBUG=1"], @"a header's, and a file's no target compiles: the target's %@", fallback);
+    NSUInteger quote = [fallback indexOfObject:@"-iquote"];
+    XCTAssertTrue(quote != NSNotFound && [fallback[quote + 1] hasSuffix:@"/Sources"], @"the project's headers found by name");
+    XCTAssertFalse([fallback containsObject:@"-DONLY_CALC"]);
+#endif
 }
 
 /// The names of @a element's children, as the groups give them.

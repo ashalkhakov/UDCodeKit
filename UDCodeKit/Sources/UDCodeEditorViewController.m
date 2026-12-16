@@ -1068,6 +1068,11 @@ static NSArray<NSString *> *UDLinesOfText(NSString *text) {
     [self _setNeedsMarks];
 }
 
+- (void)setWarningLines:(NSArray<NSNumber *> *)warningLines {
+    _warningLines = [warningLines copy];
+    [self _setNeedsMarks];
+}
+
 - (void)_textFrameDidChange:(NSNotification *)note {
     [self _setNeedsMarks];
 }
@@ -1086,7 +1091,8 @@ static NSArray<NSString *> *UDLinesOfText(NSString *text) {
     NSArray<UDIntervalNode *> *matches = [_findModel matchNodes] ?: @[];
     NSMutableArray<NSNumber *> *offsets = [NSMutableArray arrayWithCapacity:_errorLines.count + matches.count];
     NSInteger lineCount = [model getLineCount];
-    for (NSNumber *line in _errorLines)
+    NSArray<NSNumber *> *lines = [(_errorLines ?: @[]) arrayByAddingObjectsFromArray:_warningLines ?: @[]];
+    for (NSNumber *line in lines)
         [offsets addObject:@([model getOffsetAt:MAX(1, MIN(line.integerValue, lineCount)) column:1])];
     for (UDIntervalNode *node in matches) [offsets addObject:@(node.start)];
     NSUInteger last = 0;
@@ -1107,9 +1113,10 @@ static NSArray<NSString *> *UDLinesOfText(NSString *text) {
         }
         [fractions addObject:@(MAX(0.0, MIN(1.0, y / height)))];
     }
-    NSUInteger errors = _errorLines.count;
+    NSUInteger errors = _errorLines.count, warnings = _warningLines.count;
     _gutterView.errorFractions = [fractions subarrayWithRange:NSMakeRange(0, errors)];
-    _gutterView.matchFractions = [fractions subarrayWithRange:NSMakeRange(errors, fractions.count - errors)];
+    _gutterView.warningFractions = [fractions subarrayWithRange:NSMakeRange(errors, warnings)];
+    _gutterView.matchFractions = [fractions subarrayWithRange:NSMakeRange(errors + warnings, fractions.count - errors - warnings)];
 }
 
 // The text view forwards the Find menu (NSTextFinderAction tags).

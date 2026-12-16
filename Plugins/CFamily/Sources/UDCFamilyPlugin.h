@@ -25,9 +25,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface UDCFamilyPlugin : NSObject <UDExtension>
 
-/// What clangd compiles a file of @a project's with when the project has no
-/// compile_commands.json for it: GNUstep's Objective-C flags on GNUstep
-/// (gnustep-config --objc-flags), the SDK on macOS; and the folder's own headers.
+/// What clangd compiles a file of @a project's with when nothing says how
+/// it compiles (a header, a file no target or makefile builds): an Xcode
+/// project's first target's flags (UDXcodeBuildSystem's fallbackFlags), else
+/// GNUstep's Objective-C flags on GNUstep (gnustep-config --objc-flags) or
+/// the SDK on macOS, and the folder's own headers.
 + (NSArray<NSString *> *)fallbackCompileFlagsForProject:(UDProject *)project;
 
 @end

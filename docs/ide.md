@@ -23,7 +23,7 @@ Xcode's, so that whoever knows Xcode knows where everything is:
   - the activity view, saying what goes on: "hello | Building hello…", "hello | Build Succeeded | 2 warnings", "hello | Running hello";
   - the Inspector's button.
 - **The navigator**: on the left, its bar of icons (Files, Find, Issues, Debug, Breakpoints, Build log, ⌘1–⌘9). Issues lists the files that have issues, each message whole, wrapped to the navigator's width.
-- **The editors**: in the middle, in tabs. An issue's label, right of its line, may cut its message short: a click on it opens the whole message under the line, and another click closes it. The strip right of the scroller marks the errors (red) and the find matches (yellow) where their lines are in the text, so a mark is level with the scroller's knob when its line is in view.
+- **The editors**: in the middle, in tabs. An issue's label, right of its line, may cut its message short: a click on it opens the whole message under the line, and another click closes it. The strip right of the scroller marks the errors (red), the warnings (orange) and the find matches (yellow) where their lines are in the text, so a mark is level with the scroller's knob when its line is in view.
 - **The debug area**: below the editors (⇧⌘Y).
 - **The inspector**: on the right.
 
@@ -240,9 +240,21 @@ this system's section only.
 The C and Objective-C bundles name clangd, found on PATH, in Xcode, or under a
 distribution's versioned names (`clangd-18`). A project's files share one
 clangd, rooted at its folder, which finds the project's `compile_commands.json`
-itself (CMake's, or Bear's for make). For a file it has none for, it is told
-how to compile it: GNUstep's flags (`gnustep-config --objc-flags`) on GNUstep,
-the SDK on macOS, and the folder's headers.
+itself (CMake's, or Bear's for make). Otherwise it is told how each file
+compiles:
+
+- A GNUstep make project: each file's command from a dry run of make.
+- An Xcode project: each source file's command from its target's Debug
+  settings (`xcodebuild -showBuildSettings`, buildtool's on GNUstep): the SDK,
+  the language standards, ARC, modules, definitions, header and framework
+  search paths, the prefix header, other flags, the file's own flags, and the
+  folders of the project's headers, as Xcode's header map finds a header by
+  its name. The headers (the project's, and those in its folder), and a file
+  no target compiles, get the flags of the first target that compiles any; a
+  header as an Objective-C header (Objective-C++ when the project compiles
+  C++), as the files that import it compile it.
+- Anything else: GNUstep's flags (`gnustep-config --objc-flags`) on GNUstep,
+  the SDK on macOS, and the folder's headers.
 
 ## The pieces
 
@@ -250,7 +262,7 @@ the SDK on macOS, and the folder's headers.
 |---|---|---|
 | `UDProject` | UDCodeKit `Project/` | a folder's settings, the build's environment; the rest its build system's and the extensions' |
 | `UDBuildSystem`, `UDTestRunner`, `UDDebugger` | UDCodeKit `Project/`, `Debug/` | what a build system, a test runner and a debugger are: the extensions bring them (`UDExtension`), the core knows none; `UDCommandTestRunner` runs the project's test command |
-| `UDCFamilyPlugin` | `Plugins/CFamily` (CFamily.bundle, in UDCode's PlugIns) | the C family: GNUstep make, Makefile.apple, Xcode, make, CMake; XCTest bundles, Xcode's test targets, CTest, GoogleTest (found as C++ TestMate finds them), and their runs' output; lldb-dap, gdb; GNUstep's environment; clangd's fallback flags; an `.xcodeproj`'s groups as the project navigator |
+| `UDCFamilyPlugin` | `Plugins/CFamily` (CFamily.bundle, in UDCode's PlugIns) | the C family: GNUstep make, Makefile.apple, Xcode, make, CMake; XCTest bundles, Xcode's test targets, CTest, GoogleTest (found as C++ TestMate finds them), and their runs' output; lldb-dap, gdb; GNUstep's environment; how each file compiles, for clangd; an `.xcodeproj`'s groups as the project navigator |
 | `UDXcodeGroups` | `Plugins/CFamily` | an `.xcodeproj`'s groups, read with XCode.framework: what each holds, the file each stands for, the element of a file |
 | `UDXcodeGroupsNavigator` | `Plugins/CFamily` | a window's project navigator for an `.xcodeproj` (`UDProjectNavigator`): its groups as a tree (`UDTreeViewController`), files opened and revealed, read again when the project file changes |
 | `UDTestCatalog` | UDCodeKit `Project/` | the tests, each suite's runner, a run of several kinds |

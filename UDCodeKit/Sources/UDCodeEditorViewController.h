@@ -63,10 +63,11 @@ FOUNDATION_EXPORT NSNotificationName const UDCodeEditorPreviewDidChangeNotificat
 /// The find-results / error-marks gutter on the right edge.
 @property (nonatomic, weak, readonly) UDFindResultsGutterView *gutterView;
 
-/// The lines (1-based) with errors. Their marks, and the find matches', are
-/// at the lines' laid-out places in the text's height, where the scroller's
-/// knob is when they are in view.
+/// The lines (1-based) with errors, and those with warnings. Their marks,
+/// and the find matches', are at the lines' laid-out places in the text's
+/// height, where the scroller's knob is when they are in view.
 @property (nonatomic, copy) NSArray<NSNumber *> *errorLines;
+@property (nonatomic, copy) NSArray<NSNumber *> *warningLines;
 
 /// Places the marks now rather than at the next turn of the run loop.
 - (void)placeMarks;

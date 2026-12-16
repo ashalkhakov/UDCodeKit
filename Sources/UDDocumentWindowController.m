@@ -2480,11 +2480,16 @@ static void UDSetSegmentCount(NSSegmentedControl *control, NSInteger count) {
     UDDiagnosticStore *store = note.object;
     UDCodeDocument *doc = [_workspaceModel documentForDiagnosticStore:store];
     if (!doc) return;
-    NSMutableArray<NSNumber *> *lines = [NSMutableArray array];
-    for (UDDiagnosticItem *item in store.allDiagnostics) [lines addObject:@(item.line)];
+    NSMutableArray<NSNumber *> *errors = [NSMutableArray array], *warnings = [NSMutableArray array];
+    for (UDDiagnosticItem *item in store.allDiagnostics) {
+        if (item.severity == UDDiagnosticSeverityError) [errors addObject:@(item.line)];
+        else if (item.severity == UDDiagnosticSeverityWarning) [warnings addObject:@(item.line)];
+    }
     for (UDTabBarItem *item in [self _itemsForDocument:doc]) {
         if (item.representedObject != doc) continue;          // (a diff's original side)
-        [self _editorOfItem:item].errorLines = lines;
+        UDCodeEditorViewController *editor = [self _editorOfItem:item];
+        editor.errorLines = errors;
+        editor.warningLines = warnings;
     }
 }
 

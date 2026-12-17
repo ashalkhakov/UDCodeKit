@@ -1,0 +1,306 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		E50319B150E88CC8719E3E77 /* lib.c in Sources */ = {isa = PBXBuildFile; fileRef = 1BB0D55F26DF4495ED7A67DA /* lib.c */; };
+		B2DBE5EBF157B574C57F7F57 /* parser.c in Sources */ = {isa = PBXBuildFile; fileRef = 1B6E8ED249C36D594CDCC9AC /* parser.c */; };
+		601BD36F53B8F863B8BC85A0 /* TreeSitterPropertyListPlugin.m in Sources */ = {isa = PBXBuildFile; fileRef = 44E3A43EADCA71E1B761A458 /* TreeSitterPropertyListPlugin.m */; };
+		E3DDFBBE5FF339D9B17B2883 /* highlights.scm in Resources */ = {isa = PBXBuildFile; fileRef = 089827FE00C5E3FF9388C348 /* highlights.scm */; };
+		2114CECFFB1A335B4CDD11F3 /* outline.scm in Resources */ = {isa = PBXBuildFile; fileRef = 98DABB793777F4634B1FEE67 /* outline.scm */; };
+		D6F130F4F993218001EDF5B4 /* LanguageInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = FCE77D0325B3B6403E19D5B1 /* LanguageInfo.plist */; };
+		886CB44B48015661CD400645 /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = C20C2C498605AC6A5A5982E6 /* Info.plist */; };
+		2066382ACE5D6459EEB908C2 /* UDPieceTable.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9C27DAED130A588A881C258C /* UDPieceTable.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		35B547DBF7D467A4DF4FAD1D /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		1BB0D55F26DF4495ED7A67DA /* lib.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = lib.c; sourceTree = "<group>"; };
+		1B6E8ED249C36D594CDCC9AC /* parser.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = parser.c; sourceTree = "<group>"; };
+		1AB857681E826F672BD6C7FC /* TreeSitterPropertyListPlugin.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TreeSitterPropertyListPlugin.h; sourceTree = "<group>"; };
+		44E3A43EADCA71E1B761A458 /* TreeSitterPropertyListPlugin.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TreeSitterPropertyListPlugin.m; sourceTree = "<group>"; };
+		089827FE00C5E3FF9388C348 /* highlights.scm */ = {isa = PBXFileReference; lastKnownFileType = text; path = highlights.scm; sourceTree = "<group>"; };
+		98DABB793777F4634B1FEE67 /* outline.scm */ = {isa = PBXFileReference; lastKnownFileType = text; path = outline.scm; sourceTree = "<group>"; };
+		C20C2C498605AC6A5A5982E6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		FCE77D0325B3B6403E19D5B1 /* LanguageInfo.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = LanguageInfo.plist; sourceTree = "<group>"; };
+		9C27DAED130A588A881C258C /* UDPieceTable.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = UDPieceTable.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		D6D5E1FF85C7A98A00A96DE5 /* TreeSitterPropertyList.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TreeSitterPropertyList.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		29B3DBC5C008B378C4C3F8CF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2066382ACE5D6459EEB908C2 /* UDPieceTable.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		FD631E8DBB294FB0ADF26D3E /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				089827FE00C5E3FF9388C348 /* highlights.scm */,
+				98DABB793777F4634B1FEE67 /* outline.scm */,
+				C20C2C498605AC6A5A5982E6 /* Info.plist */,
+				FCE77D0325B3B6403E19D5B1 /* LanguageInfo.plist */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		2EC0DEA33AA682148D262670 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				1AB857681E826F672BD6C7FC /* TreeSitterPropertyListPlugin.h */,
+				44E3A43EADCA71E1B761A458 /* TreeSitterPropertyListPlugin.m */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		AD6EC44EEA31BBEAF8B5FB0B /* tree-sitter */ = {
+			isa = PBXGroup;
+			children = (
+				1BB0D55F26DF4495ED7A67DA /* lib.c */,
+			);
+			name = "tree-sitter";
+			path = "tree-sitter/src";
+			sourceTree = "<group>";
+		};
+		9D569A98FF80FD732DFF9EAC /* src */ = {
+			isa = PBXGroup;
+			children = (
+				1B6E8ED249C36D594CDCC9AC /* parser.c */,
+			);
+			path = src;
+			sourceTree = "<group>";
+		};
+		D61409351F87E094C14001FA /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				9C27DAED130A588A881C258C /* UDPieceTable.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		6D1A42D9C2D77F452208F2AA = {
+			isa = PBXGroup;
+			children = (
+				AD6EC44EEA31BBEAF8B5FB0B /* tree-sitter */,
+				9D569A98FF80FD732DFF9EAC /* src */,
+				2EC0DEA33AA682148D262670 /* Sources */,
+				FD631E8DBB294FB0ADF26D3E /* Resources */,
+				D61409351F87E094C14001FA /* Frameworks */,
+				A166EE6F02A69F5ACB73E7A1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A166EE6F02A69F5ACB73E7A1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D6D5E1FF85C7A98A00A96DE5 /* TreeSitterPropertyList.bundle */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		21479FAC8B8BC8CA3932F489 /* TreeSitterPropertyList */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7F4EA0395DAFAC143517E6C5 /* Build configuration list for PBXNativeTarget "TreeSitterPropertyList" */;
+			buildPhases = (
+				8A7E044F813D53273C22C26B /* Sources */,
+				29B3DBC5C008B378C4C3F8CF /* Frameworks */,
+				C2C5973CA73B803326402C52 /* Resources */,
+				35B547DBF7D467A4DF4FAD1D /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TreeSitterPropertyList;
+			productName = TreeSitterPropertyList;
+			productReference = D6D5E1FF85C7A98A00A96DE5 /* TreeSitterPropertyList.bundle */;
+			productType = "com.apple.product-type.bundle";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		7DB9AB08641A58CFD109AB25 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					21479FAC8B8BC8CA3932F489 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = E20F1B2EDC70E7EB43FAF0EE /* Build configuration list for PBXProject "TreeSitterPropertyList" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 6D1A42D9C2D77F452208F2AA;
+			productRefGroup = A166EE6F02A69F5ACB73E7A1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				21479FAC8B8BC8CA3932F489 /* TreeSitterPropertyList */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C2C5973CA73B803326402C52 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E3DDFBBE5FF339D9B17B2883 /* highlights.scm in Resources */,
+				2114CECFFB1A335B4CDD11F3 /* outline.scm in Resources */,
+				D6F130F4F993218001EDF5B4 /* LanguageInfo.plist in Resources */,
+				886CB44B48015661CD400645 /* Info.plist in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		8A7E044F813D53273C22C26B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B2DBE5EBF157B574C57F7F57 /* parser.c in Sources */,
+				E50319B150E88CC8719E3E77 /* lib.c in Sources */,
+				601BD36F53B8F863B8BC85A0 /* TreeSitterPropertyListPlugin.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		8A1B122B87F287FDCD2E2907 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		CFF607D08A009E091B522D92 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/tree-sitter/include",
+					"$(SRCROOT)/tree-sitter/src",
+					"$(SRCROOT)/src",
+					"$(SRCROOT)/../UDCodeKit/Sources/Extensions",
+				);
+				INFOPLIST_FILE = Resources/Info.plist;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.underivable.treesitter.property-list;
+				PRODUCT_NAME = TreeSitterPropertyList;
+				WRAPPER_EXTENSION = bundle;
+			};
+			name = Release;
+		};
+		4C5BB070D99E74C6A31C3CB0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/tree-sitter/include",
+					"$(SRCROOT)/tree-sitter/src",
+					"$(SRCROOT)/src",
+					"$(SRCROOT)/../UDCodeKit/Sources/Extensions",
+				);
+				INFOPLIST_FILE = Resources/Info.plist;
+				MAACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.underivable.treesitter.property-list;
+				PRODUCT_NAME = TreeSitterPropertyList;
+				WRAPPER_EXTENSION = bundle;
+			};
+			name = Debug;
+		};
+		48FF6D70CC456EF45E9EF963 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7F4EA0395DAFAC143517E6C5 /* Build configuration list for PBXNativeTarget "TreeSitterPropertyList" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4C5BB070D99E74C6A31C3CB0 /* Debug */,
+				CFF607D08A009E091B522D92 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E20F1B2EDC70E7EB43FAF0EE /* Build configuration list for PBXProject "TreeSitterPropertyList" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8A1B122B87F287FDCD2E2907 /* Debug */,
+				48FF6D70CC456EF45E9EF963 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 7DB9AB08641A58CFD109AB25 /* Project object */;
+}

@@ -158,4 +158,31 @@ static NSArray<NSString *> *UDParseErrors(UDEditorSession *session) {
     [self assertErrorsOf:session areFresh:@"the bracket typed" expectingSome:NO];
 }
 
+/// A GNUstep property list (comments, typed values, words of any shape) has
+/// no parse errors; a missing semicolon is one.
+- (void)testAGNUstepPropertyListParses {
+    UDLanguageMode *mode = [[UDLanguageModeRegistry sharedRegistry] modeForIdentifier:@"property-list"];
+    if (!mode.languageFunc) {
+        XCTFail(@"%@", @"the Property List grammar bundle did not load");
+        return;
+    }
+    NSString *text = @"// Who may see what\n//\n/* and change it */\n{\n  Version = 1;\n  Identities = ( sub, email );\n"
+                     @"  Tuples = { Staff = { object = warehouse; user = \"user.email\"; }; };\n"
+                     @"  Count = <*I5>; Ratio = <*R0.5>; Shown = <*BY>; Since = <*D2026-12-17 10:00:00 +0000>;\n"
+                     @"  Icon = <0fbd 7778>; Version.1 = 1.2.3; 404 = -flag;\n}\n";
+    UDCodeDocument *document = [[UDCodeDocument alloc] initWithText:text fileURL:[NSURL fileURLWithPath:@"/tmp/permissions.plist"]];
+    XCTAssertEqualObjects(document.languageMode.identifier, @"property-list");
+    UDEditorSession *session = [[UDEditorSession alloc] initWithDocument:document];
+    [session activateWithTheme:nil];
+    UDDrainMainQueue();
+    XCTAssertEqualObjects(UDParseErrors(session), @[]);
+
+    UDTextModel *model = document.textModel;
+    NSInteger line = 5;
+    [model applyEdits:@[[[UDTextModelEdit alloc] initWithRange:PTRangeMake(line, 14, line, 15) text:@""]]];
+    XCTAssertEqualObjects([model getLineContent:line], @"  Version = 1");
+    UDDrainMainQueue();
+    XCTAssertGreaterThan(UDParseErrors(session).count, 0u, @"a semicolon missing");
+}
+
 @end

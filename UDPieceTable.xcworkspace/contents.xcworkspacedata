@@ -47,6 +47,9 @@
          location = "group:tree-sitter-make/TreeSitterMake.xcodeproj">
       </FileRef>
       <FileRef
+         location = "group:tree-sitter-property-list/TreeSitterPropertyList.xcodeproj">
+      </FileRef>
+      <FileRef
          location = "group:tree-sitter-sql/TreeSitterSql.xcodeproj">
       </FileRef>
       <FileRef

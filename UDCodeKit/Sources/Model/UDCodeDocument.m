@@ -78,10 +78,10 @@ NSURL *UDURLOfLocation(NSString *location) {
         NSString *name = [provider respondsToSelector:@selector(displayNameOfURL:)] ? [provider displayNameOfURL:URL] : nil;
         NSString *mode = [provider respondsToSelector:@selector(languageModeOfURL:)] ? [provider languageModeOfURL:URL] : nil;
         _displayName  = name.length ? name : URL.lastPathComponent;
-        _languageMode = languageMode ?: (mode.length ? [registry modeForIdentifier:mode] : [registry modeForFileURL:URL]);
+        _languageMode = languageMode ?: (mode.length ? [registry modeForIdentifier:mode] : [registry modeForFileURL:URL text:text]);
     } else {
         _displayName  = [UDCodeDocument _displayNameOfURL:URL] ?: @"Untitled";
-        _languageMode = languageMode ?: [registry modeForFileURL:URL];
+        _languageMode = languageMode ?: [registry modeForFileURL:URL text:text];
     }
     _savedAlternativeVersionId = _textModel.alternativeVersionId;
 

@@ -28,6 +28,7 @@
 		CE72576B2F5F30C700501E10 /* TreeSitterObjc.bundle in Embed PlugIns */ = {isa = PBXBuildFile; fileRef = CE72573B2F5F2EBA00501E10 /* TreeSitterObjc.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		CE72576C2F5F30D400501E10 /* TreeSitterXml.bundle in Embed PlugIns */ = {isa = PBXBuildFile; fileRef = CE7257432F5F2EBF00501E10 /* TreeSitterXml.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		CE72576D2F5F30E600501E10 /* TreeSitterYaml.bundle in Embed PlugIns */ = {isa = PBXBuildFile; fileRef = CE72574B2F5F2EC300501E10 /* TreeSitterYaml.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		5429EF1DA0E801EF0028E41E /* TreeSitterPropertyList.bundle in Embed PlugIns */ = {isa = PBXBuildFile; fileRef = 21636D923B35FA7B6EE0CFF7 /* TreeSitterPropertyList.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		CE72576E2F5F30F000501E10 /* TreeSitterJson.bundle in Embed PlugIns */ = {isa = PBXBuildFile; fileRef = CE7257552F5F2ED100501E10 /* TreeSitterJson.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		CE7257B02F60210C00501E10 /* TreeSitterHtml.bundle in Embed PlugIns */ = {isa = PBXBuildFile; fileRef = CE7257A72F6020F200501E10 /* TreeSitterHtml.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		CE7257B12F60211700501E10 /* TreeSitterC.bundle in Embed PlugIns */ = {isa = PBXBuildFile; fileRef = CE7257AF2F6020FC00501E10 /* TreeSitterC.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -162,12 +163,26 @@
 			remoteGlobalIDString = B37EE56368352D1EDB72AAC8;
 			remoteInfo = TreeSitterYaml;
 		};
+		DCB0339D633AC8A88774272E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EED47A45562CAF57D84236E9 /* TreeSitterPropertyList.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 21479FAC8B8BC8CA3932F489;
+			remoteInfo = TreeSitterPropertyList;
+		};
 		CE72574A2F5F2EC300501E10 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = CE7257442F5F2EC300501E10 /* TreeSitterYaml.xcodeproj */;
 			proxyType = 2;
 			remoteGlobalIDString = D6050FE6CC1FB2FEECB6C3D3;
 			remoteInfo = TreeSitterYaml;
+		};
+		22E2D550DD6E8EF3A12B488D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EED47A45562CAF57D84236E9 /* TreeSitterPropertyList.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = D6D5E1FF85C7A98A00A96DE5;
+			remoteInfo = TreeSitterPropertyList;
 		};
 		CE7257512F5F2ED000501E10 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -257,6 +272,7 @@
 				CE72576E2F5F30F000501E10 /* TreeSitterJson.bundle in Embed PlugIns */,
 				5A0000000000000000000107 /* TreeSitterSql.bundle in Embed PlugIns */,
 				CE72576D2F5F30E600501E10 /* TreeSitterYaml.bundle in Embed PlugIns */,
+				5429EF1DA0E801EF0028E41E /* TreeSitterPropertyList.bundle in Embed PlugIns */,
 				CE72576C2F5F30D400501E10 /* TreeSitterXml.bundle in Embed PlugIns */,
 				CE72576B2F5F30C700501E10 /* TreeSitterObjc.bundle in Embed PlugIns */,
 				CE72576A2F5F30BD00501E10 /* TreeSitterMarkdown.bundle in Embed PlugIns */,
@@ -302,6 +318,7 @@
 		CE7257342F5F2EBA00501E10 /* TreeSitterObjc.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = TreeSitterObjc.xcodeproj; path = "tree-sitter-objc/TreeSitterObjc.xcodeproj"; sourceTree = SOURCE_ROOT; };
 		CE72573C2F5F2EBF00501E10 /* TreeSitterXml.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = TreeSitterXml.xcodeproj; path = "tree-sitter-xml/TreeSitterXml.xcodeproj"; sourceTree = SOURCE_ROOT; };
 		CE7257442F5F2EC300501E10 /* TreeSitterYaml.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = TreeSitterYaml.xcodeproj; path = "tree-sitter-yaml/TreeSitterYaml.xcodeproj"; sourceTree = SOURCE_ROOT; };
+		EED47A45562CAF57D84236E9 /* TreeSitterPropertyList.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = TreeSitterPropertyList.xcodeproj; path = "tree-sitter-property-list/TreeSitterPropertyList.xcodeproj"; sourceTree = SOURCE_ROOT; };
 		CE72574E2F5F2ED000501E10 /* TreeSitterJson.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = TreeSitterJson.xcodeproj; path = "tree-sitter-json/TreeSitterJson.xcodeproj"; sourceTree = SOURCE_ROOT; };
 		CE7257A02F6020F200501E10 /* TreeSitterHtml.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = TreeSitterHtml.xcodeproj; path = "tree-sitter-html/TreeSitterHtml.xcodeproj"; sourceTree = SOURCE_ROOT; };
 		CE7257A82F6020FC00501E10 /* TreeSitterC.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = TreeSitterC.xcodeproj; path = "tree-sitter-c/TreeSitterC.xcodeproj"; sourceTree = SOURCE_ROOT; };
@@ -396,6 +413,7 @@
 				CE7257342F5F2EBA00501E10 /* TreeSitterObjc.xcodeproj */,
 				CE72573C2F5F2EBF00501E10 /* TreeSitterXml.xcodeproj */,
 				CE7257442F5F2EC300501E10 /* TreeSitterYaml.xcodeproj */,
+				EED47A45562CAF57D84236E9 /* TreeSitterPropertyList.xcodeproj */,
 				CE72574E2F5F2ED000501E10 /* TreeSitterJson.xcodeproj */,
 				5A0000000000000000000101 /* TreeSitterSql.xcodeproj */,
 				CE7257A02F6020F200501E10 /* TreeSitterHtml.xcodeproj */,
@@ -485,6 +503,14 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		5C6B3D12B7458AF3E1DE53DA /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				21636D923B35FA7B6EE0CFF7 /* TreeSitterPropertyList.bundle */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 		CE72574F2F5F2ED000501E10 /* Products */ = {
 			isa = PBXGroup;
 			children = (
@@ -542,6 +568,7 @@
 				CE7257522F5F2ED000501E10 /* PBXTargetDependency */,
 				5A0000000000000000000106 /* PBXTargetDependency */,
 				CE7257482F5F2EC300501E10 /* PBXTargetDependency */,
+				83EB0EB8E74BA7AB50E8FFFA /* PBXTargetDependency */,
 				CE7257402F5F2EBF00501E10 /* PBXTargetDependency */,
 				CE7257382F5F2EBA00501E10 /* PBXTargetDependency */,
 				CE7257302F5F2EB500501E10 /* PBXTargetDependency */,
@@ -697,6 +724,10 @@
 					ProductGroup = CE7257452F5F2EC300501E10 /* Products */;
 					ProjectRef = CE7257442F5F2EC300501E10 /* TreeSitterYaml.xcodeproj */;
 				},
+				{
+					ProductGroup = 5C6B3D12B7458AF3E1DE53DA /* Products */;
+					ProjectRef = EED47A45562CAF57D84236E9 /* TreeSitterPropertyList.xcodeproj */;
+				},
 			);
 			projectRoot = "";
 			targets = (
@@ -768,6 +799,13 @@
 			fileType = wrapper.cfbundle;
 			path = TreeSitterYaml.bundle;
 			remoteRef = CE72574A2F5F2EC300501E10 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		21636D923B35FA7B6EE0CFF7 /* TreeSitterPropertyList.bundle */ = {
+			isa = PBXReferenceProxy;
+			fileType = wrapper.cfbundle;
+			path = TreeSitterPropertyList.bundle;
+			remoteRef = 22E2D550DD6E8EF3A12B488D /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		CE7257552F5F2ED100501E10 /* TreeSitterJson.bundle */ = {
@@ -891,6 +929,11 @@
 			isa = PBXTargetDependency;
 			name = TreeSitterYaml;
 			targetProxy = CE7257472F5F2EC300501E10 /* PBXContainerItemProxy */;
+		};
+		83EB0EB8E74BA7AB50E8FFFA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = TreeSitterPropertyList;
+			targetProxy = DCB0339D633AC8A88774272E /* PBXContainerItemProxy */;
 		};
 		CE7257522F5F2ED000501E10 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;

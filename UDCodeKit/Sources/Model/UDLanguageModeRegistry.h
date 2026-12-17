@@ -70,12 +70,17 @@ NS_ASSUME_NONNULL_BEGIN
 - (UDLanguageMode *)modeForIdentifier:(NSString *)identifier;
 
 /// Returns the mode associated with the given file extension (case-insensitive,
-/// no leading dot), or the plaintext fallback.
+/// no leading dot), or the plaintext fallback. Of several modes for it, the
+/// last registered of those with no -firstLine.
 - (UDLanguageMode *)modeForFileExtension:(NSString *)extension;
 
-/// Derives the file extension from @c fileURL and delegates to
-/// -modeForFileExtension:.  Returns the plaintext fallback for nil/extensionless URLs.
+/// The mode of the file at @a fileURL: one for its whole name, else for its
+/// extension; the plaintext fallback for neither. Of several, the last
+/// registered whose -firstLine the file's first line matches, else as
+/// -modeForFileExtension:. The file is read for its first line only then.
 - (UDLanguageMode *)modeForFileURL:(nullable NSURL *)fileURL;
+/// The same for @a text, the file's text.
+- (UDLanguageMode *)modeForFileURL:(nullable NSURL *)fileURL text:(nullable NSString *)text;
 
 // ---------------------------------------------------------------------------
 // MARK: - Enumeration

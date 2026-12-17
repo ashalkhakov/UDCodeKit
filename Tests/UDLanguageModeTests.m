@@ -287,10 +287,31 @@
     XCTAssertEqualObjects([reg modeForFileExtension:@"html"].identifier, @"html");
 }
 
-- (void)testLookupByExtension_plist {
-    UDLanguageMode *mode =
-        [[UDLanguageModeRegistry sharedRegistry] modeForFileExtension:@"plist"];
-    XCTAssertEqualObjects(mode.identifier, @"xml");
+/// A .plist is XML's when its text starts as XML, else an old-style property
+/// list's (GNUstep's, OpenStep's); so are .strings files and Xcode's projects.
+- (void)testAPlistsModeIsByItsFirstLine {
+    UDLanguageModeRegistry *reg = [UDLanguageModeRegistry sharedRegistry];
+    NSURL *url = [NSURL fileURLWithPath:@"/nowhere/Info.plist"];
+    XCTAssertEqualObjects([reg modeForFileURL:url text:@"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist/>"].identifier, @"xml");
+    XCTAssertEqualObjects([reg modeForFileURL:url text:@"\uFEFF<!DOCTYPE plist PUBLIC>\n"].identifier, @"xml");
+    XCTAssertEqualObjects([reg modeForFileURL:url text:@"  <plist version=\"1.0\">"].identifier, @"xml");
+    XCTAssertEqualObjects([reg modeForFileURL:url text:@"// Who may see what\n{ Version = 1; }\n"].identifier, @"property-list");
+    XCTAssertEqualObjects([reg modeForFileURL:url text:@"{\n  Count = <*I5>;\n}\n"].identifier, @"property-list");
+    XCTAssertEqualObjects([reg modeForFileURL:url text:@""].identifier, @"property-list");
+    XCTAssertEqualObjects([reg modeForFileExtension:@"plist"].identifier, @"property-list");
+    for (NSString *name in @[ @"Localizable.strings", @"project.pbxproj" ])
+        XCTAssertEqualObjects([reg modeForFileURL:[NSURL fileURLWithPath:name]].identifier, @"property-list", @"%@", name);
+
+    NSString *folder = UDRealPath([NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID UUID].UUIDString]);
+    [[NSFileManager defaultManager] createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *xml = [folder stringByAppendingPathComponent:@"Info.plist"], *old = [folder stringByAppendingPathComponent:@"Info-gnustep.plist"];
+    [@"<?xml version=\"1.0\"?>\n<plist version=\"1.0\"><dict/></plist>\n" writeToFile:xml atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    [@"{\n  ApplicationName = UDCode;\n}\n" writeToFile:old atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    XCTAssertEqualObjects([reg modeForFileURL:[NSURL fileURLWithPath:xml]].identifier, @"xml", @"read from the disk");
+    XCTAssertEqualObjects([reg modeForFileURL:[NSURL fileURLWithPath:old]].identifier, @"property-list", @"read from the disk");
+    UDCodeDocument *document = [[UDCodeDocument alloc] initWithText:@"<?xml version=\"1.0\"?>" fileURL:[NSURL fileURLWithPath:old]];
+    XCTAssertEqualObjects(document.languageMode.identifier, @"xml", @"a document's by its text");
+    [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
 }
 
 - (void)testLookupByExtension_md {

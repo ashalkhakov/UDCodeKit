@@ -96,6 +96,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// "GNUmakefile", "Makefile"): LanguageInfo.plist's fileNames, as VS Code's
 /// "filenames". Matched before the extension.
 @property (nonatomic, copy) NSArray<NSString *> *fileNames;
+/// A pattern the first line of a file of the mode's matches, where another
+/// mode is for the same extension or name (XML's, for a .plist written as
+/// XML): LanguageInfo.plist's firstLine, as VS Code's "firstLine". nil: none.
+@property (nonatomic, copy, nullable) NSString *firstLine;
+/// Whether @a text's first line matches -firstLine (NO when it has none).
+- (BOOL)isForFirstLineOfText:(NSString *)text;
 /// Tree-sitter outline query (LanguageInfo.plist's outlineQueryFile): its
 /// symbols, when no language server gives them (see UDTreeSitterOutline).
 @property (nonatomic, copy, nullable) NSString *outlineQuery;

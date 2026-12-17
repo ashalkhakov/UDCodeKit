@@ -56,9 +56,15 @@ tree-sitter-<lang>/
 | Makefile     | `make`      | `.mk`                                  | https://github.com/alemuller/tree-sitter-make               |
 | Markdown     | `markdown`  | `.md` `.markdown` `.mdown` `.mkd`      | https://github.com/ikatyang/tree-sitter-markdown            |
 | Objective-C  | `objc`      | `.m` `.mm` `.h`                        | https://github.com/tree-sitter-grammars/tree-sitter-objc    |
+| Property List | `property-list` | `.plist` `.strings` `.pbxproj` `.glyphs` | https://github.com/ashalkhakov/tree-sitter-property-list (formkunft's, with GNUstep's typed values and brace-less `.strings`) |
 | SQL          | `sql`       | `.sql` `.ddl` `.dml`                   | https://github.com/DerekStride/tree-sitter-sql              |
-| XML          | `xml`       | `.xml` `.xsl` `.svg` `.rss` `.plist`   | https://github.com/tree-sitter-grammars/tree-sitter-xml     |
+| XML          | `xml`       | `.xml` `.xsl` `.svg` `.rss` `.plist`¹  | https://github.com/tree-sitter-grammars/tree-sitter-xml     |
 | YAML         | `yaml`      | `.yaml` `.yml`                         | https://github.com/tree-sitter-grammars/tree-sitter-yaml    |
+
+¹ Where modes share an extension or a file name, a file's first line picks
+one: the mode whose LanguageInfo.plist `firstLine` pattern it matches, else
+the one with none. A `.plist` whose text starts as XML (`<?xml`,
+`<!DOCTYPE`, `<plist`) is XML's; any other is Property List's.
 
 ---
 

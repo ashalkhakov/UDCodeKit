@@ -151,8 +151,8 @@ static NSDictionary<NSString *, NSString *> *sDefaultTexts(void) {
     dispatch_queue_t         _queue;
     NSMutableArray           *_modes;             // NSMutableArray<UDLanguageMode *>, ordered
     NSMutableDictionary      *_byIdentifier;      // NSMutableDictionary<NSString *, UDLanguageMode *>
-    NSMutableDictionary      *_byExtension;       // NSMutableDictionary<NSString *, UDLanguageMode *>
-    NSMutableDictionary      *_byFileName;        // whole names: NSMutableDictionary<NSString *, UDLanguageMode *>
+    NSMutableDictionary      *_byExtension;       // NSMutableDictionary<NSString *, NSMutableArray<UDLanguageMode *> *>, in registration order
+    NSMutableDictionary      *_byFileName;        // whole names, as _byExtension
     UDLanguageMode           *_plaintextFallback;
     // Extension records in load order — used for deterministic reverse-order unload.
     NSMutableArray<UDExtensionRecord *> *_loadedExtensions;
@@ -387,6 +387,7 @@ static NSDictionary<NSString *, NSString *> *sDefaultTexts(void) {
                   extension:ext];
     mode.reportsParseErrors = [modeInfo[@"reportsParseErrors"] boolValue];
     mode.fileNames = [modeInfo[@"fileNames"] isKindOfClass:[NSArray class]] ? modeInfo[@"fileNames"] : @[];
+    mode.firstLine = [modeInfo[@"firstLine"] isKindOfClass:[NSString class]] ? modeInfo[@"firstLine"] : nil;
     mode.languageServerSchemes = [modeInfo[@"languageServerSchemes"] isKindOfClass:[NSArray class]] ? modeInfo[@"languageServerSchemes"] : @[ @"file" ];
     NSString *outlineFile = modeInfo[@"outlineQueryFile"];
     NSString *outlinePath = outlineFile.length ? [bundle pathForResource:outlineFile.stringByDeletingPathExtension
@@ -616,17 +617,46 @@ static BOOL UDFolderContains(NSString *folder, NSString *glob) {
     if (existing) {
         NSUInteger idx = [_modes indexOfObject:existing];
         if (idx != NSNotFound) [_modes removeObjectAtIndex:idx];
+        for (NSMutableArray *modes in _byExtension.allValues) [modes removeObjectIdenticalTo:existing];
+        for (NSMutableArray *modes in _byFileName.allValues) [modes removeObjectIdenticalTo:existing];
     }
 
     [_modes addObject:mode];
     _byIdentifier[mode.identifier] = mode;
 
     for (NSString *ext in mode.fileExtensions) {
-        _byExtension[ext.lowercaseString] = mode;
+        NSString *key = ext.lowercaseString;
+        NSMutableArray *modes = _byExtension[key] ?: (_byExtension[key] = [NSMutableArray array]);
+        [modes removeObjectIdenticalTo:mode];
+        [modes addObject:mode];
     }
     for (NSString *name in mode.fileNames) {
-        _byFileName[name] = mode;
+        NSMutableArray *modes = _byFileName[name] ?: (_byFileName[name] = [NSMutableArray array]);
+        [modes removeObjectIdenticalTo:mode];
+        [modes addObject:mode];
     }
+}
+
+/// Of @a modes (in registration order), the last whose first line @a text's
+/// matches, else the last with no first line of its own, else the last.
+static UDLanguageMode *UDModeOfText(NSArray<UDLanguageMode *> *modes, NSString *text) {
+    if (modes.count < 2) return modes.lastObject;
+    for (UDLanguageMode *mode in modes.reverseObjectEnumerator)
+        if ([mode isForFirstLineOfText:text]) return mode;
+    for (UDLanguageMode *mode in modes.reverseObjectEnumerator)
+        if (!mode.firstLine.length) return mode;
+    return modes.lastObject;
+}
+
+/// The beginning of the file at @a fileURL, as text: enough for its first line.
+static NSString *UDHeadOfFile(NSURL *fileURL) {
+    if (!fileURL.isFileURL) return nil;
+    NSFileHandle *file = [NSFileHandle fileHandleForReadingAtPath:fileURL.path];
+    NSData *head = [file readDataOfLength:1024];
+    [file closeFile];
+    if (!head.length) return nil;
+    return [[NSString alloc] initWithData:head encoding:NSUTF8StringEncoding]
+        ?: [[NSString alloc] initWithData:head encoding:NSISOLatin1StringEncoding];
 }
 
 // ---------------------------------------------------------------------------
@@ -643,25 +673,27 @@ static BOOL UDFolderContains(NSString *folder, NSString *glob) {
 
 - (UDLanguageMode *)modeForFileExtension:(NSString *)extension {
     if (!extension.length) return _plaintextFallback;
-    __block UDLanguageMode *result;
+    __block NSArray<UDLanguageMode *> *modes;
     dispatch_sync(_queue, ^{
-        result = self->_byExtension[extension.lowercaseString] ?: self->_plaintextFallback;
+        modes = [self->_byExtension[extension.lowercaseString] copy];
     });
-    return result;
+    return UDModeOfText(modes, nil) ?: _plaintextFallback;
 }
 
 - (UDLanguageMode *)modeForFileURL:(nullable NSURL *)fileURL {
+    return [self modeForFileURL:fileURL text:nil];
+}
+
+- (UDLanguageMode *)modeForFileURL:(nullable NSURL *)fileURL text:(nullable NSString *)text {
     // a whole name first: GNUmakefile, Makefile.apple
-    NSString *name = fileURL.lastPathComponent;
-    __block UDLanguageMode *named = nil;
-    if (name.length) {
-        dispatch_sync(_queue, ^{
-            named = self->_byFileName[name];
-        });
-    }
-    if (named) return named;
-    NSString *ext = fileURL.pathExtension;
-    return [self modeForFileExtension:ext ?: @""];
+    NSString *name = fileURL.lastPathComponent, *ext = fileURL.pathExtension.lowercaseString;
+    __block NSArray<UDLanguageMode *> *modes = nil;
+    dispatch_sync(_queue, ^{
+        if (name.length) modes = [self->_byFileName[name] copy];
+        if (!modes.count && ext.length) modes = [self->_byExtension[ext] copy];
+    });
+    if (modes.count > 1 && !text) text = UDHeadOfFile(fileURL);
+    return UDModeOfText(modes, text) ?: _plaintextFallback;
 }
 
 // ---------------------------------------------------------------------------

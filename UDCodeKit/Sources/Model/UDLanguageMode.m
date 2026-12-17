@@ -99,6 +99,13 @@
     return _languageServerCommand;
 }
 
+- (BOOL)isForFirstLineOfText:(NSString *)text {
+    if (!_firstLine.length || !text.length) return NO;
+    NSRange line = [text lineRangeForRange:NSMakeRange(0, 0)];
+    NSRegularExpression *pattern = [NSRegularExpression regularExpressionWithPattern:_firstLine options:0 error:NULL];
+    return [pattern firstMatchInString:text options:0 range:line] != nil;
+}
+
 - (NSArray<NSString *> *)debugAdapterCommand {
     if ([_extension respondsToSelector:@selector(debugAdapterCommandForIdentifier:)]) {
         return [_extension debugAdapterCommandForIdentifier:_identifier];

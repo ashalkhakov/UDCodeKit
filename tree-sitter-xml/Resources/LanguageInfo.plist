@@ -9,6 +9,8 @@
 			<string>xml</string>
 			<key>displayName</key>
 			<string>XML</string>
+			<key>firstLine</key>
+			<string>^\x{FEFF}?\s*&lt;[?!A-Za-z]</string>
 			<key>fileExtensions</key>
 			<array>
 				<string>rng</string>

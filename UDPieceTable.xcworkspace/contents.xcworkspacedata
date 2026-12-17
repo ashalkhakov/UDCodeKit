@@ -26,6 +26,9 @@
       location = "group:Plugins/Git/Git.xcodeproj">
    </FileRef>
    <FileRef
+      location = "group:Plugins/PropertyList/PropertyList.xcodeproj">
+   </FileRef>
+   <FileRef
       location = "group:Plugins/SQL/SQL.xcodeproj">
    </FileRef>
    <Group

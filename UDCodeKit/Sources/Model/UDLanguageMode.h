@@ -31,6 +31,8 @@
 
 @class UDTreeSitterOutline;
 
+@class UDSyntaxNode;
+
 NS_ASSUME_NONNULL_BEGIN
 
 
@@ -102,6 +104,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSString *firstLine;
 /// Whether @a text's first line matches -firstLine (NO when it has none).
 - (BOOL)isForFirstLineOfText:(NSString *)text;
+/// @a text's parse tree by its grammar (UDSyntaxNode.h); nil: it has none.
+- (nullable UDSyntaxNode *)syntaxTreeOfText:(NSString *)text;
 /// Tree-sitter outline query (LanguageInfo.plist's outlineQueryFile): its
 /// symbols, when no language server gives them (see UDTreeSitterOutline).
 @property (nonatomic, copy, nullable) NSString *outlineQuery;

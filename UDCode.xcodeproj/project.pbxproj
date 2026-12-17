@@ -15,6 +15,7 @@
 		5BA4C1E00000000000000007 /* DiagramKitUI.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5BA4C1E00000000000000005 /* DiagramKitUI.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		5BA4C1E00000000000000009 /* XCode.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5BA4C1E00000000000000008 /* XCode.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		6A0000000000000000000107 /* Git.bundle in Embed PlugIns */ = {isa = PBXBuildFile; fileRef = 6A0000000000000000000105 /* Git.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		60CEA14ACB030437B1643508 /* PropertyList.bundle in Embed PlugIns */ = {isa = PBXBuildFile; fileRef = 18B7D8978E68B3EF7F0BE15E /* PropertyList.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		BB22CAFE2F5492DC002200A7 /* LSPKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB22CAFE2F5492DC002200A3 /* LSPKit.framework */; };
 		BB22CAFE2F5492DC002200A8 /* LSPKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = BB22CAFE2F5492DC002200A3 /* LSPKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		C0DEA00000000000000000A1 /* UDCodeKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C0DEA00000000000000000F1 /* UDCodeKit.framework */; };
@@ -72,12 +73,26 @@
 			remoteGlobalIDString = 6A0000000000000000000040;
 			remoteInfo = Git;
 		};
+		E7BB981C76C4F7A0D2997AC4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A5923622DE2D82B184C21D44 /* PropertyList.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = EC4B1B313E180B4CAE6E2CB4;
+			remoteInfo = PropertyList;
+		};
 		6A0000000000000000000104 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 6A0000000000000000000101 /* Git.xcodeproj */;
 			proxyType = 2;
 			remoteGlobalIDString = 6A0000000000000000000001;
 			remoteInfo = Git;
+		};
+		E5D1DBE1C8C590B208544353 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A5923622DE2D82B184C21D44 /* PropertyList.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 830B711D305FA6542C26770D;
+			remoteInfo = PropertyList;
 		};
 		A46FAABD2F5441CB0079BB37 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -267,6 +282,7 @@
 				CE7257B12F60211700501E10 /* TreeSitterC.bundle in Embed PlugIns */,
 				CF0000000000000000000107 /* CFamily.bundle in Embed PlugIns */,
 				6A0000000000000000000107 /* Git.bundle in Embed PlugIns */,
+				60CEA14ACB030437B1643508 /* PropertyList.bundle in Embed PlugIns */,
 				5B0000000000000000000107 /* SQL.bundle in Embed PlugIns */,
 				CE7257B02F60210C00501E10 /* TreeSitterHtml.bundle in Embed PlugIns */,
 				CE72576E2F5F30F000501E10 /* TreeSitterJson.bundle in Embed PlugIns */,
@@ -308,6 +324,7 @@
 		5BA4C1E00000000000000005 /* DiagramKitUI.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = DiagramKitUI.xcframework; path = .deps/DiagramKitUI.xcframework; sourceTree = SOURCE_ROOT; };
 		5BA4C1E00000000000000008 /* XCode.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = XCode.xcframework; path = .deps/XCode.xcframework; sourceTree = SOURCE_ROOT; };
 		6A0000000000000000000101 /* Git.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = Git.xcodeproj; path = Plugins/Git/Git.xcodeproj; sourceTree = SOURCE_ROOT; };
+		A5923622DE2D82B184C21D44 /* PropertyList.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = PropertyList.xcodeproj; path = Plugins/PropertyList/PropertyList.xcodeproj; sourceTree = SOURCE_ROOT; };
 		A46FAAAB2F5441C80079BB37 /* UDCode.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = UDCode.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A46FAABC2F5441CB0079BB37 /* UDCodeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = UDCodeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB22CAFE2F5492DC002200A1 /* LSPKit.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = LSPKit.xcodeproj; path = LSPKit/LSPKit.xcodeproj; sourceTree = "<group>"; };
@@ -400,6 +417,14 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		9CE33C9E323E46B836BB56F4 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				18B7D8978E68B3EF7F0BE15E /* PropertyList.bundle */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 		A46FAAA22F5441C80079BB37 = {
 			isa = PBXGroup;
 			children = (
@@ -420,6 +445,7 @@
 				CE7257A82F6020FC00501E10 /* TreeSitterC.xcodeproj */,
 				CF0000000000000000000101 /* CFamily.xcodeproj */,
 				6A0000000000000000000101 /* Git.xcodeproj */,
+				A5923622DE2D82B184C21D44 /* PropertyList.xcodeproj */,
 				5B0000000000000000000101 /* SQL.xcodeproj */,
 				CEED68152F61C88200473B16 /* TreeSitterBash.xcodeproj */,
 			);
@@ -563,6 +589,7 @@
 				CE7257AC2F6020FC00501E10 /* PBXTargetDependency */,
 				CF0000000000000000000106 /* PBXTargetDependency */,
 				6A0000000000000000000106 /* PBXTargetDependency */,
+				17EAED26ECF8B0F142CA20A4 /* PBXTargetDependency */,
 				5B0000000000000000000106 /* PBXTargetDependency */,
 				CE7257A42F6020F200501E10 /* PBXTargetDependency */,
 				CE7257522F5F2ED000501E10 /* PBXTargetDependency */,
@@ -677,6 +704,10 @@
 					ProjectRef = 6A0000000000000000000101 /* Git.xcodeproj */;
 				},
 				{
+					ProductGroup = 9CE33C9E323E46B836BB56F4 /* Products */;
+					ProjectRef = A5923622DE2D82B184C21D44 /* PropertyList.xcodeproj */;
+				},
+				{
 					ProductGroup = BB22CAFE2F5492DC002200A2 /* Products */;
 					ProjectRef = BB22CAFE2F5492DC002200A1 /* LSPKit.xcodeproj */;
 				},
@@ -757,6 +788,13 @@
 			fileType = wrapper.cfbundle;
 			path = Git.bundle;
 			remoteRef = 6A0000000000000000000104 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		18B7D8978E68B3EF7F0BE15E /* PropertyList.bundle */ = {
+			isa = PBXReferenceProxy;
+			fileType = wrapper.cfbundle;
+			path = PropertyList.bundle;
+			remoteRef = E5D1DBE1C8C590B208544353 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		BB22CAFE2F5492DC002200A3 /* LSPKit.framework */ = {
@@ -894,6 +932,11 @@
 			isa = PBXTargetDependency;
 			name = Git;
 			targetProxy = 6A0000000000000000000103 /* PBXContainerItemProxy */;
+		};
+		17EAED26ECF8B0F142CA20A4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = PropertyList;
+			targetProxy = E7BB981C76C4F7A0D2997AC4 /* PBXContainerItemProxy */;
 		};
 		A46FAABE2F5441CB0079BB37 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -1164,6 +1207,7 @@
 					"$(SRCROOT)/tree-sitter/include",
 					"$(SRCROOT)/Plugins/CFamily/Sources",
 					"$(SRCROOT)/Plugins/Git/Sources",
+					"$(SRCROOT)/Plugins/PropertyList/Sources",
 					"$(SRCROOT)/Plugins/SQL/Sources",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.7;
@@ -1190,6 +1234,7 @@
 					"$(SRCROOT)/tree-sitter/include",
 					"$(SRCROOT)/Plugins/CFamily/Sources",
 					"$(SRCROOT)/Plugins/Git/Sources",
+					"$(SRCROOT)/Plugins/PropertyList/Sources",
 					"$(SRCROOT)/Plugins/SQL/Sources",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.7;

@@ -127,6 +127,7 @@
 				TextModel/UDTextModelTextStorage.h,
 				TreeSitter/TreeSitterTheme.h,
 				TreeSitter/UDDiagnosticTextView.h,
+				TreeSitter/UDSyntaxNode.h,
 				TreeSitter/UDTreeSitterTypes.h,
 				UDAutoIndenter.h,
 				UDCodeEditorLayoutManager.h,

@@ -25,7 +25,7 @@ UDCodeTests_NEEDS_GUI = yes
 
 # CFamily's, Git's and SQL's headers: its classes are reached by name (the bundle, UDCode.app's, is loaded)
 UDCodeTests_INCLUDE_DIRS = -I$(UD_INCLUDE) -I$(UD_INCLUDE)/UDCodeKit -I$(APP_DIR) -I$(APP_DIR)/Model -I$(APP_DIR)/Debug \
-    -I../tree-sitter/include -I../Plugins/CFamily/Sources -I../Plugins/Git/Sources -I../Plugins/SQL/Sources
+    -I../tree-sitter/include -I../Plugins/CFamily/Sources -I../Plugins/Git/Sources -I../Plugins/PropertyList/Sources -I../Plugins/SQL/Sources
 UD_LIBS = $(call UD_FRAMEWORK_LIB,UDCodeKit,UDCodeKit) \
           $(call UD_FRAMEWORK_LIB,UDPieceTable,UDPieceTable) \
           $(call UD_FRAMEWORK_LIB,LSPKit,LSPKit)

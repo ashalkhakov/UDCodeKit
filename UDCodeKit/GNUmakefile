@@ -113,6 +113,7 @@ UDCodeKit_HEADER_FILES = \
     UDTextModelTextStorage.h \
     UDToolLocator.h \
     UDTreeSitterHighlighter.h \
+    UDSyntaxNode.h \
     UDTreeSitterOutline.h \
     UDTreeSitterTypes.h \
     UDTreeView.h \

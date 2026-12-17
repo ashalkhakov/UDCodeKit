@@ -14,6 +14,7 @@
 #import <UDPieceTable/UDPieceTable.h>
 
 #import <UDCodeKit/UDTreeSitterTypes.h>
+#import <UDCodeKit/UDSyntaxNode.h>
 #import <UDCodeKit/UDTextModelString.h>
 #import <UDCodeKit/UDTextModelTextStorage.h>
 #import <UDCodeKit/UDTreeSitterHighlighter.h>

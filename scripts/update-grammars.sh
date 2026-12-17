@@ -44,7 +44,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # sql's generated parser.c is fetched from tree-sitter-sql's gh-pages branch
 # (its main branch has only grammar.js).
-ALL_GRAMMARS=(bash c html json make markdown objc sql xml yaml)
+ALL_GRAMMARS=(bash c html json make markdown objc property-list sql xml yaml)
 
 # ─── Main ─────────────────────────────────────────────────────────────────────
 

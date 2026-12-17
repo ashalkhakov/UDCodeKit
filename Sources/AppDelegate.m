@@ -74,6 +74,31 @@
     return workspace;
 }
 
+/// What the system asks the app to open (Finder, the Dock, `open -a`, the
+/// command line): a folder as a project, as File > Open Folder… does; a file
+/// package as the file it stands for; any other file as a document.
+- (void)application:(NSApplication *)application openURLs:(NSArray<NSURL *> *)urls {
+    for (NSURL *url in urls) [self _openURLFromOutside:url];
+}
+
+- (BOOL)application:(NSApplication *)application openFile:(NSString *)filename {
+    return [self _openURLFromOutside:[NSURL fileURLWithPath:filename]];
+}
+
+- (BOOL)_openURLFromOutside:(NSURL *)url {
+    BOOL folder = NO;
+    if (url.isFileURL && [[NSFileManager defaultManager] fileExistsAtPath:url.path isDirectory:&folder] && folder) {
+        NSURL *file = [[UDLanguageModeRegistry sharedRegistry] mainFileOfPackageAtURL:url];
+        if (!file) return [self openFolderAtURL:url] != nil;
+        url = file;
+    }
+    [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:url display:YES
+        completionHandler:^(NSDocument *document, BOOL alreadyOpen, NSError *error) {
+        if (!document && error) [NSApp presentError:error];
+    }];
+    return YES;
+}
+
 /// Debug > Launch Configuration and Run Task: the key project window's
 /// launch.json configurations and tasks.json tasks, as they are when the menu opens.
 - (void)menuNeedsUpdate:(NSMenu *)menu {

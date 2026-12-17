@@ -42,7 +42,8 @@ pinned commits the first time):
   cursors, ported (`UDPieceTable`, each edit costing the edit, tested for
   it); find and replace; folding; auto-indent; bracket and quote pairs.
 - **Languages**: tree-sitter modes for C, Objective-C, JSON, YAML, Markdown
-  (with a preview), HTML, XML, Make, Bash and SQL, each a bundle; parse
+  (with a preview), HTML, XML, property lists (old-style, GNUstep's
+  included), Make, Bash and SQL, each a bundle; parse
   errors where the language has no server; links followed (⌘-click).
 - **Language servers**: diagnostics, completion, hover, definitions and
   references, rename, formatting, fixes, signatures, semantic tokens,
@@ -69,6 +70,11 @@ pinned commits the first time):
   links inferred; exported as PDF, PNG or SVG); PostgreSQL's and MySQL's
   client libraries (libpq, MariaDB Connector/C) come with the app, nothing
   to install ([databases](docs/sql.md)).
+- **Property lists**: a `.plist` or `.strings` file as Xcode's outline of
+  keys, types and values, filtered; common Info.plist and GNUstep defaults
+  keys described, likely slips offered a fix; its changes are edits of the text, so comments, layout
+  and order stay and undo is the text's; old-style, XML and binary lists
+  (from [PlistEditor](https://github.com/nu-gap/PlistEditor)'s model).
 - **Extensions**: modes from the projects that own them (ORM2, XForms,
   RDL…), installed into your home folder as VS Code's are: `.udcx`
   packages, `UDCode --install-extension`, UDCode > Extensions…
@@ -100,17 +106,18 @@ pinned commits the first time):
 
 ```mermaid
 block-beta
-    columns 3
-    app["UDCode: windows, workspaces, the IDE"]:3
+    columns 4
+    app["UDCode: windows, workspaces, the IDE"]:4
     cfamily["CFamily: make, CMake, Xcode, clangd, lldb-dap, gdb, XCTest"]
     git["Git: the git command line"]
     sql["SQL: SQLite, libpq, libmariadb, DiagramKit"]
-    kit["UDCodeKit: editor, navigators, jump bar, diff, debugger, source control, extensions"]:3
+    plist["PropertyList: the outline editor"]
+    kit["UDCodeKit: editor, navigators, jump bar, diff, debugger, source control, extensions"]:4
     model["UDPieceTable: the text model"]
     lsp["LSPKit: LSP and DAP clients"]
-    ts["tree-sitter and its grammar bundles"]
+    ts["tree-sitter and its grammar bundles"]:2
     macos["macOS: AppKit"]:1
-    gnustep["Linux and Windows: GNUstep"]:2
+    gnustep["Linux and Windows: GNUstep"]:3
 ```
 
 Each layer uses only those below it. The core knows no build system,
@@ -125,7 +132,7 @@ a XIB, compiled by Xcode and read as it is by GNUstep.
 | `UDCodeKit/` | The editor and the workbench, as a framework for apps to embed |
 | `LSPKit/` | The Language Server and Debug Adapter Protocol clients |
 | `Sources/` | UDCode, the app |
-| `Plugins/CFamily/` · `Git/` · `SQL/` | UDCode's extensions: C and Objective-C, git, databases |
+| `Plugins/CFamily/` · `Git/` · `SQL/` · `PropertyList/` | UDCode's extensions: C and Objective-C, git, databases, property lists |
 | `tree-sitter-<lang>/` | Grammar bundles: the grammar, its queries (`highlights.scm`, `outline.scm`) |
 | `Tests/` · `UDPieceTable/Tests/` | The editor's and the text model's tests |
 | `docs/` | How it works, and how it compares with VS Code |

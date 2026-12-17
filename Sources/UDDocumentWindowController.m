@@ -2036,7 +2036,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 /// @a before beside @a after (the text of @a path's file at two commits,
 /// say), both read-only, in a tab of their own.
 - (void)_openReadOnlyDiffOf:(NSString *)before and:(NSString *)after path:(NSString *)path title:(NSString *)title {
-    UDLanguageMode *mode = [[UDLanguageModeRegistry sharedRegistry] modeForFileURL:[NSURL fileURLWithPath:path]];
+    UDLanguageMode *mode = [[UDLanguageModeRegistry sharedRegistry] modeForFileURL:[NSURL fileURLWithPath:path] text:after];
     UDCodeDocument *original = [[UDCodeDocument alloc] initWithText:before fileURL:nil languageMode:mode];
     UDCodeDocument *modified = [[UDCodeDocument alloc] initWithText:after fileURL:nil languageMode:mode];
     [_scratchDocuments addObject:original];

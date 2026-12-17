@@ -26,6 +26,9 @@
       location = "group:Plugins/Git/Git.xcodeproj">
    </FileRef>
    <FileRef
+      location = "group:Plugins/PropertyList/PropertyList.xcodeproj">
+   </FileRef>
+   <FileRef
       location = "group:Plugins/SQL/SQL.xcodeproj">
    </FileRef>
    <Group
@@ -45,6 +48,9 @@
       </FileRef>
       <FileRef
          location = "group:tree-sitter-make/TreeSitterMake.xcodeproj">
+      </FileRef>
+      <FileRef
+         location = "group:tree-sitter-property-list/TreeSitterPropertyList.xcodeproj">
       </FileRef>
       <FileRef
          location = "group:tree-sitter-sql/TreeSitterSql.xcodeproj">

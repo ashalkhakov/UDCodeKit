@@ -3,6 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 #import "UDLanguageMode.h"
+#import "UDSyntaxNode.h"
 #import "UDExtension.h"
 #import "UDLanguageModeRegistry.h"
 #import "UDTreeSitterOutline.h"
@@ -97,6 +98,17 @@
         return [_extension languageServerCommandForIdentifier:_identifier];
     }
     return _languageServerCommand;
+}
+
+- (BOOL)isForFirstLineOfText:(NSString *)text {
+    if (!_firstLine.length || !text.length) return NO;
+    NSRange line = [text lineRangeForRange:NSMakeRange(0, 0)];
+    NSRegularExpression *pattern = [NSRegularExpression regularExpressionWithPattern:_firstLine options:0 error:NULL];
+    return [pattern firstMatchInString:text options:0 range:line] != nil;
+}
+
+- (UDSyntaxNode *)syntaxTreeOfText:(NSString *)text {
+    return [UDSyntaxNode rootOfText:text languageFunc:self.languageFunc];
 }
 
 - (NSArray<NSString *> *)debugAdapterCommand {

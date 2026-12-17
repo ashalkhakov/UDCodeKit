@@ -1,0 +1,260 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		28D13A8AB6397BC0A08B0754 /* UDCodeKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C048EF897404D3C6EFFE0EA9 /* UDCodeKit.framework */; };
+		063BE9FC5C15031170DD9204 /* LSPKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B882ED04E10CA9DE50B5022E /* LSPKit.framework */; };
+		6C4B29511A7CAAA35BB6763B /* UDPieceTable.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AE866025809C0723EC7539D4 /* UDPieceTable.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		830B711D305FA6542C26770D /* PropertyList.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PropertyList.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
+		C048EF897404D3C6EFFE0EA9 /* UDCodeKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = UDCodeKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		B882ED04E10CA9DE50B5022E /* LSPKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = LSPKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		AE866025809C0723EC7539D4 /* UDPieceTable.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = UDPieceTable.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		E6831A0F792AB2DAAB191503 /* Exceptions for "Resources" folder in "PropertyList" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = EC4B1B313E180B4CAE6E2CB4 /* PropertyList */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		54B106B34B2381739FF75AC4 /* Sources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		18186ED461891878184E195A /* Resources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E6831A0F792AB2DAAB191503 /* Exceptions for "Resources" folder in "PropertyList" target */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		BC3836FAF106373CA36C4C8D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				28D13A8AB6397BC0A08B0754 /* UDCodeKit.framework in Frameworks */,
+				063BE9FC5C15031170DD9204 /* LSPKit.framework in Frameworks */,
+				6C4B29511A7CAAA35BB6763B /* UDPieceTable.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A7BFE8D35F782BB3FB00BE6E = {
+			isa = PBXGroup;
+			children = (
+				54B106B34B2381739FF75AC4 /* Sources */,
+				18186ED461891878184E195A /* Resources */,
+				922B56AAF18EABDF7CB261F9 /* Frameworks */,
+				95DBEFF87DAA6E84F8AF64D1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		95DBEFF87DAA6E84F8AF64D1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				830B711D305FA6542C26770D /* PropertyList.bundle */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		922B56AAF18EABDF7CB261F9 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				C048EF897404D3C6EFFE0EA9 /* UDCodeKit.framework */,
+				B882ED04E10CA9DE50B5022E /* LSPKit.framework */,
+				AE866025809C0723EC7539D4 /* UDPieceTable.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		EC4B1B313E180B4CAE6E2CB4 /* PropertyList */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C752EF486E3816F744469763 /* Build configuration list for PBXNativeTarget "PropertyList" */;
+			buildPhases = (
+				8B32CF3B1E928081049D9F53 /* Sources */,
+				BC3836FAF106373CA36C4C8D /* Frameworks */,
+				8694C0BF693FFE2A4FC0484F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				54B106B34B2381739FF75AC4 /* Sources */,
+				18186ED461891878184E195A /* Resources */,
+			);
+			name = PropertyList;
+			productName = PropertyList;
+			productReference = 830B711D305FA6542C26770D /* PropertyList.bundle */;
+			productType = "com.apple.product-type.bundle";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		21DBC5EF6FA9ADD5F6C10B87 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					EC4B1B313E180B4CAE6E2CB4 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = 7285E2444FBCAF5F7A5939F4 /* Build configuration list for PBXProject "PropertyList" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A7BFE8D35F782BB3FB00BE6E;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 95DBEFF87DAA6E84F8AF64D1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				EC4B1B313E180B4CAE6E2CB4 /* PropertyList */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8694C0BF693FFE2A4FC0484F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		8B32CF3B1E928081049D9F53 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		424B4704236108F4D3D4BA44 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		4EF112A48FF874365E2EDF6C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		23574C1EEBC6809065117A6E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "@loader_path/../../../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					AppKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.underivable.udcode.property-list;
+				PRODUCT_NAME = PropertyList;
+				WRAPPER_EXTENSION = bundle;
+			};
+			name = Debug;
+		};
+		E8F49A68D1697AB6C9A9878A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "@loader_path/../../../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					AppKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.underivable.udcode.property-list;
+				PRODUCT_NAME = PropertyList;
+				WRAPPER_EXTENSION = bundle;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7285E2444FBCAF5F7A5939F4 /* Build configuration list for PBXProject "PropertyList" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				424B4704236108F4D3D4BA44 /* Debug */,
+				4EF112A48FF874365E2EDF6C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C752EF486E3816F744469763 /* Build configuration list for PBXNativeTarget "PropertyList" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				23574C1EEBC6809065117A6E /* Debug */,
+				E8F49A68D1697AB6C9A9878A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 21DBC5EF6FA9ADD5F6C10B87 /* Project object */;
+}

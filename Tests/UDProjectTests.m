@@ -531,7 +531,7 @@ static Class UDPluginClass(NSString *name) {
     UDDocumentWindowController *inner = innerProject.windowControllers.firstObject;
     [inner.window orderFront:nil];
     [outer.window orderFront:nil];
-    NSUInteger documents = [NSDocumentController sharedDocumentController].documents.count;
+    NSUInteger documents = [[[NSDocumentController sharedDocumentController] documents] count];
 
     XCTAssertTrue([delegate application:NSApp openFile:[_folder stringByAppendingPathComponent:@"Inner/inner.json"]]);
     XCTAssertEqualObjects([inner.editorTabs.selectedItem.representedObject fileURL].lastPathComponent, @"inner.json",
@@ -553,7 +553,7 @@ static Class UDPluginClass(NSString *name) {
 #endif
     XCTAssertEqualObjects([outer.editorTabs.selectedItem.representedObject fileURL].lastPathComponent, @"loose.json",
                           @"no folder holds it: the frontmost window");
-    XCTAssertEqual([NSDocumentController sharedDocumentController].documents.count, documents, @"no window of its own");
+    XCTAssertEqual([[[NSDocumentController sharedDocumentController] documents] count], documents, @"no window of its own");
 
     [inner close];
     [innerProject close];

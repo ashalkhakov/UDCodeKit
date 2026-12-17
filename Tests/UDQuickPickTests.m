@@ -89,21 +89,27 @@
     NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 400) styleMask:NSWindowStyleMaskTitled
                                                      backing:NSBackingStoreBuffered defer:NO];
     window.releasedWhenClosed = NO;
+    [self whenASheetShows:^{
+        picker.query = @"xml";
+        [picker control:picker.searchField textView:editor doCommandBySelector:@selector(insertNewline:)];
+    }];
     [picker beginSheetForWindow:window completionHandler:^(UDQuickPickItem *item) {
         picked = item;
         told = YES;
     }];
-    picker.query = @"xml";
-    [picker control:picker.searchField textView:editor doCommandBySelector:@selector(insertNewline:)];
+    UDRunUntil(told, 5);
     XCTAssertTrue(told);
     XCTAssertEqualObjects(picked.label, @"XML");
 
     told = NO;
+    [self whenASheetShows:^{
+        [picker control:picker.searchField textView:editor doCommandBySelector:@selector(cancelOperation:)];
+    }];
     [picker beginSheetForWindow:window completionHandler:^(UDQuickPickItem *item) {
         picked = item;
         told = YES;
     }];
-    [picker control:picker.searchField textView:editor doCommandBySelector:@selector(cancelOperation:)];
+    UDRunUntil(told, 5);
     XCTAssertTrue(told);
     XCTAssertNil(picked, @"Escape picks none");
     [window close];

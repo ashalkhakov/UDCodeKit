@@ -39,6 +39,12 @@
 /// Windows /tmp is a folder of the current one's (D:/a/…/tmp/).
 + (NSString *)tmpURLsWrittenAsUnix:(NSString *)string;
 
+/// @a block run from the run loop once a sheet shows: AppKit's beginSheet:
+/// returns at once; GNUstep's runs a modal loop until the sheet ends, and
+/// what the test does in it must already be scheduled. Run the run loop
+/// (UDRunUntil) after showing the sheet for AppKit's.
+- (void)whenASheetShows:(void (^)(void))block;
+
 /// A click (⌘ or not) on @a view's character at @a index, where it is drawn:
 /// its mouse down sent to the window, its up waiting in the queue.
 + (void)clickTextView:(NSTextView *)view atIndex:(NSUInteger)index command:(BOOL)command;

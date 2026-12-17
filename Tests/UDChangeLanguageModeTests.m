@@ -66,27 +66,38 @@
     [picker pick:nil];
 }
 
+/// Change Language Mode, and @a then done while its pick shows.
+- (void)changeLanguageModeThen:(void (^)(UDQuickPickController *picker))then {
+    __block BOOL done = NO;
+    [self whenASheetShows:^{
+        then(self->_controller.quickPick);
+        done = YES;
+    }];
+    [_controller changeLanguageMode:nil];
+    UDRunUntil(done, 5);
+    XCTAssertTrue(done, @"the pick shown");
+}
+
 - (void)testThePickListsAsVSCodesAndAModePickedMakesTheTabAgain {
     UDCodeDocument *document = [self frontDocument];
     UDCodeEditorViewController *before = [self frontEditor];
     XCTAssertEqualObjects(document.languageMode.identifier, @"json");
     XCTAssertEqualObjects(_controller.inspectorLanguage.title, @"JSON");
 
-    [_controller changeLanguageMode:nil];
-    UDQuickPickController *picker = _controller.quickPick;
-    XCTAssertEqualObjects(picker.placeholder, @"Select Language Mode");
-    NSArray<UDQuickPickItem *> *items = picker.items;
-    XCTAssertEqualObjects(items[0].label, @"Auto Detect");
-    XCTAssertEqualObjects(items[1].label, @"Configure File Association for '.json'...");
-    XCTAssertTrue(items[2].separator);
-    XCTAssertEqualObjects(items[2].label, @"languages (identifier)");
-    NSArray *languages = [[items subarrayWithRange:NSMakeRange(3, items.count - 3)] valueForKey:@"label"];
-    XCTAssertEqualObjects(languages, [languages sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)]);
-    NSUInteger json = [languages indexOfObject:@"JSON"], xml = [languages indexOfObject:@"XML"];
-    XCTAssertEqualObjects(items[3 + json].descriptionText, @"(json) - Configured Language");
-    XCTAssertEqualObjects(items[3 + xml].descriptionText, @"(xml)");
-
-    [self pick:@"XML"];
+    [self changeLanguageModeThen:^(UDQuickPickController *picker) {
+        XCTAssertEqualObjects(picker.placeholder, @"Select Language Mode");
+        NSArray<UDQuickPickItem *> *items = picker.items;
+        XCTAssertEqualObjects(items[0].label, @"Auto Detect");
+        XCTAssertEqualObjects(items[1].label, @"Configure File Association for '.json'...");
+        XCTAssertTrue(items[2].separator);
+        XCTAssertEqualObjects(items[2].label, @"languages (identifier)");
+        NSArray *languages = [[items subarrayWithRange:NSMakeRange(3, items.count - 3)] valueForKey:@"label"];
+        XCTAssertEqualObjects(languages, [languages sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)]);
+        NSUInteger json = [languages indexOfObject:@"JSON"], xml = [languages indexOfObject:@"XML"];
+        XCTAssertEqualObjects(items[3 + json].descriptionText, @"(json) - Configured Language");
+        XCTAssertEqualObjects(items[3 + xml].descriptionText, @"(xml)");
+        [self pick:@"XML"];
+    }];
     XCTAssertEqualObjects(document.languageMode.identifier, @"xml");
     UDCodeEditorViewController *after = [self frontEditor];
     XCTAssertTrue([after isKindOfClass:[UDCodeEditorViewController class]]);
@@ -94,26 +105,31 @@
     XCTAssertEqualObjects(after.textView.string, @"{ \"a\": 1 }\n");
     XCTAssertEqualObjects(_controller.inspectorLanguage.title, @"XML");
 
-    [_controller changeLanguageMode:nil];
-    [self pick:@"Auto Detect"];
+    [self changeLanguageModeThen:^(UDQuickPickController *picker) { [self pick:@"Auto Detect"]; }];
     XCTAssertEqualObjects(document.languageMode.identifier, @"json", @"its file's");
 
-    [_controller changeLanguageMode:nil];
-    [self pick:@"Plain Text"];
+    [self changeLanguageModeThen:^(UDQuickPickController *picker) { [self pick:@"Plain Text"]; }];
     [[UDLanguageModeRegistry sharedRegistry] setFileAssociations:@{ @"*.json": @"xml" } ofFolderURL:[NSURL fileURLWithPath:_folder]];
     XCTAssertEqualObjects(document.languageMode.identifier, @"plaintext", @"a mode picked stays");
 }
 
 - (void)testConfigureFileAssociationWritesTheFoldersSettingAndTheFileFollows {
     UDCodeDocument *document = [self frontDocument];
-    [_controller changeLanguageMode:nil];
-    [self pick:@"Configure File Association for '.json'..."];
-    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
-    UDQuickPickController *picker = _controller.quickPick;
-    XCTAssertEqualObjects(picker.placeholder, @"Select Language Mode to Associate with '.json'");
-    NSUInteger json = [[picker.items valueForKey:@"label"] indexOfObject:@"JSON"];
-    XCTAssertEqualObjects(picker.items[json].descriptionText, @"Current Association");
-    [self pick:@"XML"];
+    __block BOOL associated = NO;
+    [self changeLanguageModeThen:^(UDQuickPickController *first) {
+        [self pick:@"Configure File Association for '.json'..."];
+        // the second pick, which shows 50 ms after the first ends
+        [self whenASheetShows:^{
+            UDQuickPickController *picker = self->_controller.quickPick;
+            XCTAssertEqualObjects(picker.placeholder, @"Select Language Mode to Associate with '.json'");
+            NSUInteger json = [[picker.items valueForKey:@"label"] indexOfObject:@"JSON"];
+            XCTAssertEqualObjects(picker.items[json].descriptionText, @"Current Association");
+            [self pick:@"XML"];
+            associated = YES;
+        }];
+    }];
+    UDRunUntil(associated, 5);
+    XCTAssertTrue(associated, @"the second pick shown");
 
     NSString *settings = [NSString stringWithContentsOfFile:[_folder stringByAppendingPathComponent:@".vscode/settings.json"]
                                                    encoding:NSUTF8StringEncoding error:NULL];
@@ -139,6 +155,7 @@
     UDQuickPickController *before = _controller.quickPick;
     [application sendEvent:key(@"k", NSEventModifierFlagCommand)];
     [application sendEvent:key(@"m", 0)];
+    UDRunUntil(_controller.quickPick != before, 1);
     XCTAssertFalse(application.awaitingChord);
     XCTAssertNotEqual(_controller.quickPick, before, @"Change Language Mode's pick shown");
     XCTAssertEqualObjects(_controller.quickPick.placeholder, @"Select Language Mode");

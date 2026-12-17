@@ -48,6 +48,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)runDocument:(nullable id)sender;
 - (IBAction)runAllOfDocument:(nullable id)sender;
 
+/// The window VS Code opens a file from outside in (Finder, the Dock,
+/// `open -a`, the command line): the project window whose folder holds it,
+/// the innermost; else the frontmost window; nil when there is none.
++ (nullable instancetype)windowControllerForFileURL:(NSURL *)url;
+
 /// Present an NSOpenPanel and open each selected file in a new tab.
 - (IBAction)openFileInNewTab:(nullable id)sender;
 

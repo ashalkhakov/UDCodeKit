@@ -507,6 +507,44 @@ static Class UDPluginClass(NSString *name) {
     [workspace close];
 }
 
+/// A file from outside (Finder, `open -a`) opens as VS Code opens it: in a
+/// tab of the project window whose folder holds it, the innermost, else of
+/// the frontmost window.
+- (void)testAFileFromOutsideOpensInTheWindowOfItsFolder {
+    [self write:@"{}\n" to:@"outer.json"];
+    [self write:@"{}\n" to:@"Inner/inner.json"];
+    NSString *elsewhere = UDRealPath([NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID UUID].UUIDString]);
+    [[NSFileManager defaultManager] createDirectoryAtPath:elsewhere withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *loose = [elsewhere stringByAppendingPathComponent:@"loose.json"];
+    [@"{}\n" writeToFile:loose atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+
+    AppDelegate *delegate = [[AppDelegate alloc] init];
+    UDWorkspace *outerProject = [delegate openFolderAtURL:[NSURL fileURLWithPath:_folder]];
+    UDWorkspace *innerProject = [delegate openFolderAtURL:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"Inner"]]];
+    UDDocumentWindowController *outer = outerProject.windowControllers.firstObject;
+    UDDocumentWindowController *inner = innerProject.windowControllers.firstObject;
+    [inner.window orderFront:nil];
+    [outer.window orderFront:nil];
+    NSUInteger documents = [NSDocumentController sharedDocumentController].documents.count;
+
+    XCTAssertTrue([delegate application:NSApp openFile:[_folder stringByAppendingPathComponent:@"Inner/inner.json"]]);
+    XCTAssertEqualObjects([inner.editorTabs.selectedItem.representedObject fileURL].lastPathComponent, @"inner.json",
+                          @"the innermost folder's window, though the other is in front");
+    XCTAssertEqual(outer.editorTabs.items.count, 0u);
+
+    [outer.window orderFront:nil];
+    XCTAssertTrue([delegate application:NSApp openFile:loose]);
+    XCTAssertEqualObjects([outer.editorTabs.selectedItem.representedObject fileURL].lastPathComponent, @"loose.json",
+                          @"no folder holds it: the frontmost window");
+    XCTAssertEqual([NSDocumentController sharedDocumentController].documents.count, documents, @"no window of its own");
+
+    [inner close];
+    [innerProject close];
+    [outer close];
+    [outerProject close];
+    [[NSFileManager defaultManager] removeItemAtPath:elsewhere error:NULL];
+}
+
 /// The diagnostics' messages of @a document.
 - (NSString *)messagesOf:(UDCodeDocument *)document {
     return [[document.diagnosticStore.allDiagnostics valueForKey:@"message"] componentsJoinedByString:@" | "];

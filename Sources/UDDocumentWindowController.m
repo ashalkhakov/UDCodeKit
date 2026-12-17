@@ -1698,6 +1698,28 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     for (NSURL *url in panel.URLs) [self openURLInNewTab:url];
 }
 
++ (nullable instancetype)windowControllerForFileURL:(NSURL *)url {
+#if defined(__APPLE__) || defined(_WIN32)
+    NSStringCompareOptions options = NSCaseInsensitiveSearch | NSAnchoredSearch;
+#else
+    NSStringCompareOptions options = NSAnchoredSearch;
+#endif
+    NSString *path = UDRealPath(url.path);
+    UDDocumentWindowController *frontmost = nil, *holder = nil;
+    NSUInteger holderLength = 0;
+    for (NSWindow *window in NSApp.orderedWindows) {
+        UDDocumentWindowController *controller = window.windowController;
+        if (![controller isKindOfClass:self]) continue;
+        if (!frontmost) frontmost = controller;
+        NSString *folder = controller.project ? [UDRealPath(controller.project.folderURL.path) stringByAppendingString:@"/"] : nil;
+        if (folder && folder.length > holderLength && [path rangeOfString:folder options:options].location == 0) {
+            holder = controller;
+            holderLength = folder.length;
+        }
+    }
+    return holder ?: frontmost;
+}
+
 - (void)openURLInNewTab:(NSURL *)url {
     if (!url.isFileURL) {
         [self _openProviderURL:url];

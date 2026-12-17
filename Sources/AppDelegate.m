@@ -9,6 +9,7 @@
 #import "UDAskpass.h"
 #import "UDUpdater.h"
 #import "UDDocument.h"
+#import "UDDocumentWindowController.h"
 #import <UDCodeKit/UDCodeKit.h>
 
 @interface AppDelegate () <UDFileWatcherDelegate>
@@ -99,7 +100,8 @@
 
 /// What the system asks the app to open (Finder, the Dock, `open -a`, the
 /// command line): a folder as a project, as File > Open Folder… does; a file
-/// package as the file it stands for; any other file as a document.
+/// package as the file it stands for; any other file in a tab of the window
+/// VS Code would open it in, else as a document of its own.
 - (void)application:(NSApplication *)application openURLs:(NSArray<NSURL *> *)urls {
     for (NSURL *url in urls) [self _openURLFromOutside:url];
 }
@@ -114,6 +116,12 @@
         NSURL *file = [[UDLanguageModeRegistry sharedRegistry] mainFileOfPackageAtURL:url];
         if (!file) return [self openFolderAtURL:url] != nil;
         url = file;
+    }
+    UDDocumentWindowController *window = url.isFileURL ? [UDDocumentWindowController windowControllerForFileURL:url] : nil;
+    if (window) {
+        [window openURLInNewTab:url];
+        [window showWindow:self];
+        return YES;
     }
     [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:url display:YES
         completionHandler:^(NSDocument *document, BOOL alreadyOpen, NSError *error) {

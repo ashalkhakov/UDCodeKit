@@ -71,6 +71,11 @@ File › Open Folder… (⌥⌘O) opens a folder as a project. Its files are in 
 navigator's Files tab, folders first, hidden files left out; a click opens one.
 ⌘S saves the tab's file, and Build saves every edited one first.
 
+A file opened from outside (Finder, the Dock, `open -a`, the command line)
+opens as in VS Code: in a tab of the project window whose folder holds it
+(the innermost), else of the frontmost window; with no window, in one of its
+own.
+
 UDCode guesses how the project is built from what is in the folder, for the
 system it runs on:
 

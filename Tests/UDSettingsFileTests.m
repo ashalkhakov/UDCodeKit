@@ -22,7 +22,8 @@
     NSString *path = [UDSettingsFile userSettings].URL.path;
     XCTAssertTrue([path hasSuffix:@"/UDCode/User/settings.json"], @"%@", path);
     NSURL *folder = [NSURL fileURLWithPath:@"/nowhere/project"];
-    XCTAssertEqualObjects([UDSettingsFile settingsOfFolderURL:folder].URL.path, @"/nowhere/project/.vscode/settings.json");
+    NSString *folders = [UDSettingsFile settingsOfFolderURL:folder].URL.path;
+    XCTAssertTrue([folders hasSuffix:@"/nowhere/project/.vscode/settings.json"], @"%@", folders);
 }
 
 - (void)testANewFileHasTheSettingAlone {

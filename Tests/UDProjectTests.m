@@ -539,6 +539,14 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqual(outer.editorTabs.items.count, 0u);
 
     [outer.window orderFront:nil];
+    UDDocumentWindowController *frontmost = nil;
+    for (NSWindow *window in NSApp.orderedWindows) {
+        if ([window.windowController isKindOfClass:[UDDocumentWindowController class]]) {
+            frontmost = window.windowController;
+            break;
+        }
+    }
+    XCTAssertNotNil(frontmost);
 #if defined(__APPLE__)
     NSAppleEventDescriptor *files = [NSAppleEventDescriptor listDescriptor];
     [files insertDescriptor:[NSAppleEventDescriptor descriptorWithDescriptorType:typeFileURL
@@ -551,8 +559,8 @@ static Class UDPluginClass(NSString *name) {
 #else
     XCTAssertTrue([delegate application:NSApp openFile:loose]);
 #endif
-    XCTAssertEqualObjects([outer.editorTabs.selectedItem.representedObject fileURL].lastPathComponent, @"loose.json",
-                          @"no folder holds it: the frontmost window");
+    XCTAssertEqualObjects([frontmost.editorTabs.selectedItem.representedObject fileURL].lastPathComponent, @"loose.json",
+                          @"no folder holds it: the frontmost window (as the window server orders them)");
     XCTAssertEqual([[[NSDocumentController sharedDocumentController] documents] count], documents, @"no window of its own");
 
     [inner close];

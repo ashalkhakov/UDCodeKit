@@ -64,7 +64,10 @@ tree-sitter-<lang>/
 ¹ Where modes share an extension or a file name, a file's first line picks
 one: the mode whose LanguageInfo.plist `firstLine` pattern it matches, else
 the one with none. A `.plist` whose text starts as XML (`<?xml`,
-`<!DOCTYPE`, `<plist`) is XML's; any other is Property List's.
+`<!DOCTYPE`, `<plist`) is XML's; any other is Property List's. A mode
+borrowing another's grammar (`grammarOf`) has its lender's pattern where it
+has none, so an extension's mode for an XML suffix (ORM2's `.orm`) is that
+suffix's mode, not XML's.
 
 ---
 
@@ -186,7 +189,7 @@ bundle code, so metadata is available without triggering any grammar initialisat
 | `lspLanguageID`       | String | LSP `languageId` (e.g. `"shellscript"`)                  |
 | `highlightsQueryFile` | String | Resource filename, e.g. `"highlights.scm"`               |
 | `indentsQueryFile`    | String | Resource filename, e.g. `"indents.scm"`                  |
-| `grammarOf`           | String | Another mode's identifier (`"json"`): its grammar, and its queries where this one has none, borrowed — for a file type that is another's text (a `.qbe` file is JSON). Resolved once every bundle is loaded |
+| `grammarOf`           | String | Another mode's identifier (`"json"`): its grammar, and its queries where this one has none, borrowed — for a file type that is another's text (a `.qbe` file is JSON), and its `firstLine` where this one has none. Resolved once every bundle is loaded |
 
 ---
 

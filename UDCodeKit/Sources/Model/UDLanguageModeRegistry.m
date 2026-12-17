@@ -388,6 +388,7 @@ static NSDictionary<NSString *, NSString *> *sDefaultTexts(void) {
     mode.reportsParseErrors = [modeInfo[@"reportsParseErrors"] boolValue];
     mode.fileNames = [modeInfo[@"fileNames"] isKindOfClass:[NSArray class]] ? modeInfo[@"fileNames"] : @[];
     mode.firstLine = [modeInfo[@"firstLine"] isKindOfClass:[NSString class]] ? modeInfo[@"firstLine"] : nil;
+    mode.grammarLender = lender;
     mode.languageServerSchemes = [modeInfo[@"languageServerSchemes"] isKindOfClass:[NSArray class]] ? modeInfo[@"languageServerSchemes"] : @[ @"file" ];
     NSString *outlineFile = modeInfo[@"outlineQueryFile"];
     NSString *outlinePath = outlineFile.length ? [bundle pathForResource:outlineFile.stringByDeletingPathExtension
@@ -638,7 +639,7 @@ static BOOL UDFolderContains(NSString *folder, NSString *glob) {
 }
 
 /// Of @a modes (in registration order), the last whose first line @a text's
-/// matches, else the last with no first line of its own, else the last.
+/// matches, else the last with no first line, else the last.
 static UDLanguageMode *UDModeOfText(NSArray<UDLanguageMode *> *modes, NSString *text) {
     if (modes.count < 2) return modes.lastObject;
     for (UDLanguageMode *mode in modes.reverseObjectEnumerator)

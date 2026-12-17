@@ -278,11 +278,13 @@
 }
 
 /// XHTML is XML (tag mirroring, LemMinX), and so are SVG, NORMA's models,
-/// Interface Builder's files, schemas and the like; HTML keeps .html.
+/// Interface Builder's files, schemas and the like (an installed extension's
+/// mode for one of them, ORM2's for .orm, before it); HTML keeps .html.
 - (void)testLookupByExtension_xmlFamily {
     UDLanguageModeRegistry *reg = [UDLanguageModeRegistry sharedRegistry];
+    NSArray *xmls = [[reg modeForIdentifier:@"xml"].fileExtensions valueForKey:@"lowercaseString"];
     for (NSString *ext in @[ @"xhtml", @"svg", @"orm", @"xsd", @"xib", @"storyboard", @"xaml", @"csproj", @"tmLanguage" ]) {
-        XCTAssertEqualObjects([reg modeForFileExtension:ext].identifier, @"xml", @"%@", ext);
+        XCTAssertTrue([xmls containsObject:ext.lowercaseString], @"%@", ext);
     }
     XCTAssertEqualObjects([reg modeForFileExtension:@"html"].identifier, @"html");
 }
@@ -312,6 +314,30 @@
     UDCodeDocument *document = [[UDCodeDocument alloc] initWithText:@"<?xml version=\"1.0\"?>" fileURL:[NSURL fileURLWithPath:old]];
     XCTAssertEqualObjects(document.languageMode.identifier, @"xml", @"a document's by its text");
     [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
+}
+
+static UDLanguageMode *UDTestModeFor(NSString *identifier, NSString *extension) {
+    return [[UDLanguageMode alloc] initWithIdentifier:identifier displayName:identifier fileExtensions:@[ extension ]
+                                         languageFunc:NULL highlightsQuery:nil indentsQuery:nil lspLanguageID:nil
+                                languageServerCommand:nil defaultNewDocumentText:@""
+                                languageConfiguration:[UDLanguageConfiguration emptyConfiguration] keyHandler:nil extension:nil];
+}
+
+/// A mode borrowing another's grammar (an ORM2 model, XML's) is its files'
+/// mode beside its lender, whose first line theirs matches.
+- (void)testAModeBorrowingAGrammarKeepsItsExtensionBesideItsLender {
+    UDLanguageModeRegistry *reg = [UDLanguageModeRegistry sharedRegistry];
+    UDLanguageMode *lender = UDTestModeFor(@"_test_lender", @"_borrowed_test");
+    lender.firstLine = @"^<\\?xml";
+    UDLanguageMode *borrower = UDTestModeFor(@"_test_borrower", @"_borrowed_test");
+    borrower.grammarLender = lender;
+    [reg registerMode:lender];
+    [reg registerMode:borrower];
+    NSURL *url = [NSURL fileURLWithPath:@"/nowhere/Model._borrowed_test"];
+    XCTAssertEqualObjects(borrower.firstLine, lender.firstLine);
+    XCTAssertEqualObjects([reg modeForFileURL:url text:@"<?xml version=\"1.0\"?>\n<model/>"].identifier, @"_test_borrower");
+    XCTAssertEqualObjects([reg modeForFileURL:url text:@"not yet a model"].identifier, @"_test_borrower");
+    XCTAssertEqualObjects([reg modeForFileExtension:@"_borrowed_test"].identifier, @"_test_borrower");
 }
 
 - (void)testLookupByExtension_md {

@@ -100,10 +100,15 @@
     return _languageServerCommand;
 }
 
+- (NSString *)firstLine {
+    return _firstLine.length ? _firstLine : _grammarLender.firstLine;
+}
+
 - (BOOL)isForFirstLineOfText:(NSString *)text {
-    if (!_firstLine.length || !text.length) return NO;
+    NSString *firstLine = self.firstLine;
+    if (!firstLine.length || !text.length) return NO;
     NSRange line = [text lineRangeForRange:NSMakeRange(0, 0)];
-    NSRegularExpression *pattern = [NSRegularExpression regularExpressionWithPattern:_firstLine options:0 error:NULL];
+    NSRegularExpression *pattern = [NSRegularExpression regularExpressionWithPattern:firstLine options:0 error:NULL];
     return [pattern firstMatchInString:text options:0 range:line] != nil;
 }
 

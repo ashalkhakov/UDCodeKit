@@ -52,8 +52,9 @@ do not work it out again.
 
 ### Language mode (`UDLanguageMode`)
 - **Knows:** its language's identifier, extensions, comments, brackets,
-  queries, and the first-line pattern that tells its files from another
-  mode's with the same extension.
+  queries, the mode whose grammar it borrows, and the first-line pattern
+  that tells its files from another mode's with the same extension (its
+  lender's, where it has none of its own).
 - **Does:** parses a text into a `UDSyntaxNode` tree, for code outside
   UDCodeKit that has no tree-sitter of its own.
 - **Collaborates with:** its bundle (the tree-sitter language), `UDSyntaxNode`.

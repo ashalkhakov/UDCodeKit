@@ -233,7 +233,9 @@ Code's custom editors do. The document stays the model: the editor makes
 its changes as edits of the document's text, so undo, saving and the tab's
 dot are the document's, and a tab of the text (`-showDocumentAsText:`)
 shows the same document. The SQL extension's query by example works this
-way, and so does ORMKit's ORM2.
+way, and so do the property list editor (`Plugins/PropertyList`, which
+reads the text through its mode's `-syntaxTreeOfText:` and changes only
+what an edit touches) and ORMKit's ORM2.
 
 As in Xcode, the editor needn't hold everything in its tab. Its view
 controller can adopt `UDEditorPanes` (`UDEditorPanes.h`). Every method is

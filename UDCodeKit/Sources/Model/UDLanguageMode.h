@@ -98,15 +98,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// "GNUmakefile", "Makefile"): LanguageInfo.plist's fileNames, as VS Code's
 /// "filenames". Matched before the extension.
 @property (nonatomic, copy) NSArray<NSString *> *fileNames;
-/// A pattern the first line of a file of the mode's matches, where another
-/// mode is for the same extension or name (XML's, for a .plist written as
-/// XML): LanguageInfo.plist's firstLine, as VS Code's "firstLine"; where it
-/// has none, its -grammarLender's (an ORM2 model's is XML's, so it stays a
-/// .orm file's mode beside XML's). nil: none.
+/// A pattern the first line of a file of the mode's matches, for a file no
+/// mode's name or extension is for (a script's #!): LanguageInfo.plist's
+/// firstLine, as VS Code's "firstLine". nil: none.
 @property (nonatomic, copy, nullable) NSString *firstLine;
-/// The mode whose grammar it borrows (LanguageInfo.plist's grammarOf); nil:
-/// its grammar is its own.
-@property (nonatomic, weak, nullable) UDLanguageMode *grammarLender;
 /// Whether @a text's first line matches -firstLine (NO when it has none).
 - (BOOL)isForFirstLineOfText:(NSString *)text;
 /// @a text's parse tree by its grammar (UDSyntaxNode.h); nil: it has none.

@@ -13,7 +13,6 @@
 			<string>Property List</string>
 			<key>fileExtensions</key>
 			<array>
-				<string>plist</string>
 				<string>strings</string>
 				<string>pbxproj</string>
 				<string>glyphs</string>

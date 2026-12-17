@@ -74,7 +74,9 @@ pinned commits the first time):
   keys, types and values, filtered; common Info.plist and GNUstep defaults
   keys described, likely slips offered a fix; its changes are edits of the text, so comments, layout
   and order stay and undo is the text's; old-style, XML and binary lists
-  (from [PlistEditor](https://github.com/nu-gap/PlistEditor)'s model).
+  (from [PlistEditor](https://github.com/nu-gap/PlistEditor)'s model). A
+  `.plist` is XML's text, as in VS Code; `files.associations` in a folder's
+  `.vscode/settings.json` gives old-style ones Property List's.
 - **Extensions**: modes from the projects that own them (ORM2, XForms,
   RDL…), installed into your home folder as VS Code's are: `.udcx`
   packages, `UDCode --install-extension`, UDCode > Extensions…

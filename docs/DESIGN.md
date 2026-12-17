@@ -44,17 +44,19 @@ do not work it out again.
 
 ### Language mode registry (`UDLanguageModeRegistry`)
 - **Knows:** every mode the grammar bundles and extensions declare, by
-  identifier, file extension and file name.
-- **Decides:** a file's mode: among the modes for its name or extension, the
-  last whose `firstLine` pattern the text's start matches, else the last
-  with none.
+  identifier, file extension and file name; each open folder's
+  `files.associations`.
+- **Decides:** a file's mode, as VS Code does: its folder's
+  `files.associations` (the longest matching glob), else the last registered
+  for its whole name, else for the longest extension its name ends with, and
+  only for a file none of those is for, the last whose `firstLine` pattern
+  its first line matches.
 - **Collaborates with:** `UDLanguageMode`, the bundles' `LanguageInfo.plist`.
 
 ### Language mode (`UDLanguageMode`)
 - **Knows:** its language's identifier, extensions, comments, brackets,
-  queries, the mode whose grammar it borrows, and the first-line pattern
-  that tells its files from another mode's with the same extension (its
-  lender's, where it has none of its own).
+  queries, and the first-line pattern that tells its files when no name or
+  extension does (a script's `#!`).
 - **Does:** parses a text into a `UDSyntaxNode` tree, for code outside
   UDCodeKit that has no tree-sitter of its own.
 - **Collaborates with:** its bundle (the tree-sitter language), `UDSyntaxNode`.
@@ -77,7 +79,8 @@ do not work it out again.
 - **Collaborates with:** `UDSyntaxNode`.
 
 ### Property list sources (`UDPlistTextDocument`, `UDPlistBinaryDocument`)
-- **Knows:** the list as it now reads, its format, what is wrong with its
+- **Knows:** the list as it now reads, its format (the text document's by
+  how its text starts, whatever the tab's mode), what is wrong with its
   text and on which line.
 - **Does:** carries out the editor's changes: the text document as one edit
   of its text model (one undo, with the text's own), reading the list again

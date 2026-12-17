@@ -56,18 +56,18 @@ tree-sitter-<lang>/
 | Makefile     | `make`      | `.mk`                                  | https://github.com/alemuller/tree-sitter-make               |
 | Markdown     | `markdown`  | `.md` `.markdown` `.mdown` `.mkd`      | https://github.com/ikatyang/tree-sitter-markdown            |
 | Objective-C  | `objc`      | `.m` `.mm` `.h`                        | https://github.com/tree-sitter-grammars/tree-sitter-objc    |
-| Property List | `property-list` | `.plist` `.strings` `.pbxproj` `.glyphs` | https://github.com/ashalkhakov/tree-sitter-property-list (formkunft's, with GNUstep's typed values and brace-less `.strings`) |
+| Property List | `property-list` | `.strings` `.pbxproj` `.glyphs`¹ | https://github.com/ashalkhakov/tree-sitter-property-list (formkunft's, with GNUstep's typed values and brace-less `.strings`) |
 | SQL          | `sql`       | `.sql` `.ddl` `.dml`                   | https://github.com/DerekStride/tree-sitter-sql              |
 | XML          | `xml`       | `.xml` `.xsl` `.svg` `.rss` `.plist`¹  | https://github.com/tree-sitter-grammars/tree-sitter-xml     |
 | YAML         | `yaml`      | `.yaml` `.yml`                         | https://github.com/tree-sitter-grammars/tree-sitter-yaml    |
 
-¹ Where modes share an extension or a file name, a file's first line picks
-one: the mode whose LanguageInfo.plist `firstLine` pattern it matches, else
-the one with none. A `.plist` whose text starts as XML (`<?xml`,
-`<!DOCTYPE`, `<plist`) is XML's; any other is Property List's. A mode
-borrowing another's grammar (`grammarOf`) has its lender's pattern where it
-has none, so an extension's mode for an XML suffix (ORM2's `.orm`) is that
-suffix's mode, not XML's.
+¹ A file's mode is VS Code's: the one its folder's `.vscode/settings.json`
+`files.associations` gives it (a glob, matched against its name, or with a
+`/` its path), else the last registered for its whole name, else for its
+extension; a LanguageInfo.plist `firstLine` pattern only for a file none of
+those is for. So every `.plist` is XML's; an old-style one (GNUstep's) is
+Property List's by an association: `"files.associations": { "*-gnustep.plist":
+"property-list" }`.
 
 ---
 
@@ -189,7 +189,7 @@ bundle code, so metadata is available without triggering any grammar initialisat
 | `lspLanguageID`       | String | LSP `languageId` (e.g. `"shellscript"`)                  |
 | `highlightsQueryFile` | String | Resource filename, e.g. `"highlights.scm"`               |
 | `indentsQueryFile`    | String | Resource filename, e.g. `"indents.scm"`                  |
-| `grammarOf`           | String | Another mode's identifier (`"json"`): its grammar, and its queries where this one has none, borrowed — for a file type that is another's text (a `.qbe` file is JSON), and its `firstLine` where this one has none. Resolved once every bundle is loaded |
+| `grammarOf`           | String | Another mode's identifier (`"json"`): its grammar, and its queries where this one has none, borrowed — for a file type that is another's text (a `.qbe` file is JSON). Resolved once every bundle is loaded |
 
 ---
 

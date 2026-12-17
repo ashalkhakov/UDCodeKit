@@ -13,6 +13,7 @@ NSNotificationName const UDPlistSourceDidChangeNotification = @"UDPlistSourceDid
     UDPlistItem *_root;
     NSString *_problem;
     NSInteger _problemLine;
+    UDPlistFormat _format;
 }
 
 + (BOOL)editsDocument:(UDCodeDocument *)document {
@@ -35,8 +36,18 @@ NSNotificationName const UDPlistSourceDidChangeNotification = @"UDPlistSourceDid
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
-- (UDPlistFormat)format {
-    return [_document.languageMode.identifier isEqualToString:@"xml"] ? UDPlistFormatXML : UDPlistFormatOpenStep;
+- (UDPlistFormat)format { return _format; }
+
+/// XML when @a text starts as an XML list does (<?xml, <!DOCTYPE, <plist,
+/// after a byte order mark and blank space); else OpenStep's.
+static UDPlistFormat UDPlistFormatOfText(NSString *text) {
+    NSCharacterSet *blank = [NSCharacterSet characterSetWithCharactersInString:@"\uFEFF \t\r\n"];
+    NSUInteger start = [text rangeOfCharacterFromSet:blank.invertedSet].location;
+    if (start == NSNotFound) return UDPlistFormatOpenStep;
+    NSRange rest = NSMakeRange(start, text.length - start);
+    for (NSString *prefix in @[ @"<?xml", @"<!DOCTYPE", @"<plist" ])
+        if ([text rangeOfString:prefix options:NSAnchoredSearch | NSCaseInsensitiveSearch range:rest].location != NSNotFound) return UDPlistFormatXML;
+    return UDPlistFormatOpenStep;
 }
 
 - (UDPlistItem *)root { return _root; }
@@ -49,7 +60,9 @@ NSNotificationName const UDPlistSourceDidChangeNotification = @"UDPlistSourceDid
 
 - (void)_read {
     NSString *text = [_document.textModel getValue];
-    UDSyntaxNode *tree = [_document.languageMode syntaxTreeOfText:text];
+    _format = UDPlistFormatOfText(text);
+    UDLanguageMode *grammar = [[UDLanguageModeRegistry sharedRegistry] modeForIdentifier:_format == UDPlistFormatXML ? @"xml" : @"property-list"];
+    UDSyntaxNode *tree = [grammar syntaxTreeOfText:text];
     NSString *problem = nil;
     NSInteger line = 0;
     _root = tree ? [UDPlistItem rootOfText:text tree:tree format:self.format problem:&problem line:&line] : nil;

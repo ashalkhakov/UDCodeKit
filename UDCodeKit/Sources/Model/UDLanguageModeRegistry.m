@@ -152,7 +152,9 @@ static NSDictionary<NSString *, NSString *> *sDefaultTexts(void) {
     NSMutableArray           *_modes;             // NSMutableArray<UDLanguageMode *>, ordered
     NSMutableDictionary      *_byIdentifier;      // NSMutableDictionary<NSString *, UDLanguageMode *>
     NSMutableDictionary      *_byExtension;       // NSMutableDictionary<NSString *, NSMutableArray<UDLanguageMode *> *>, in registration order
-    NSMutableDictionary      *_byFileName;        // whole names, as _byExtension
+    NSMutableDictionary      *_byFileName;        // whole names, lowercased, as _byExtension
+    // Each folder's files.associations: NSMutableDictionary<NSString *, NSArray<@[pattern, regex, identifier]> *>
+    NSMutableDictionary      *_associations;
     UDLanguageMode           *_plaintextFallback;
     // Extension records in load order — used for deterministic reverse-order unload.
     NSMutableArray<UDExtensionRecord *> *_loadedExtensions;
@@ -388,7 +390,6 @@ static NSDictionary<NSString *, NSString *> *sDefaultTexts(void) {
     mode.reportsParseErrors = [modeInfo[@"reportsParseErrors"] boolValue];
     mode.fileNames = [modeInfo[@"fileNames"] isKindOfClass:[NSArray class]] ? modeInfo[@"fileNames"] : @[];
     mode.firstLine = [modeInfo[@"firstLine"] isKindOfClass:[NSString class]] ? modeInfo[@"firstLine"] : nil;
-    mode.grammarLender = lender;
     mode.languageServerSchemes = [modeInfo[@"languageServerSchemes"] isKindOfClass:[NSArray class]] ? modeInfo[@"languageServerSchemes"] : @[ @"file" ];
     NSString *outlineFile = modeInfo[@"outlineQueryFile"];
     NSString *outlinePath = outlineFile.length ? [bundle pathForResource:outlineFile.stringByDeletingPathExtension
@@ -409,6 +410,7 @@ static NSDictionary<NSString *, NSString *> *sDefaultTexts(void) {
     _byIdentifier      = [NSMutableDictionary dictionary];
     _byExtension       = [NSMutableDictionary dictionary];
     _byFileName        = [NSMutableDictionary dictionary];
+    _associations      = [NSMutableDictionary dictionary];
     _loadedExtensions  = [NSMutableArray array];
     _borrowers         = [NSMutableArray array];
     _extensionInfos    = [NSMutableArray array];
@@ -631,22 +633,12 @@ static BOOL UDFolderContains(NSString *folder, NSString *glob) {
         [modes removeObjectIdenticalTo:mode];
         [modes addObject:mode];
     }
-    for (NSString *name in mode.fileNames) {
+    for (NSString *fileName in mode.fileNames) {
+        NSString *name = fileName.lowercaseString;
         NSMutableArray *modes = _byFileName[name] ?: (_byFileName[name] = [NSMutableArray array]);
         [modes removeObjectIdenticalTo:mode];
         [modes addObject:mode];
     }
-}
-
-/// Of @a modes (in registration order), the last whose first line @a text's
-/// matches, else the last with no first line, else the last.
-static UDLanguageMode *UDModeOfText(NSArray<UDLanguageMode *> *modes, NSString *text) {
-    if (modes.count < 2) return modes.lastObject;
-    for (UDLanguageMode *mode in modes.reverseObjectEnumerator)
-        if ([mode isForFirstLineOfText:text]) return mode;
-    for (UDLanguageMode *mode in modes.reverseObjectEnumerator)
-        if (!mode.firstLine.length) return mode;
-    return modes.lastObject;
 }
 
 /// The beginning of the file at @a fileURL, as text: enough for its first line.
@@ -674,11 +666,11 @@ static NSString *UDHeadOfFile(NSURL *fileURL) {
 
 - (UDLanguageMode *)modeForFileExtension:(NSString *)extension {
     if (!extension.length) return _plaintextFallback;
-    __block NSArray<UDLanguageMode *> *modes;
+    __block UDLanguageMode *mode;
     dispatch_sync(_queue, ^{
-        modes = [self->_byExtension[extension.lowercaseString] copy];
+        mode = [self->_byExtension[extension.lowercaseString] lastObject];
     });
-    return UDModeOfText(modes, nil) ?: _plaintextFallback;
+    return mode ?: _plaintextFallback;
 }
 
 - (UDLanguageMode *)modeForFileURL:(nullable NSURL *)fileURL {
@@ -686,15 +678,122 @@ static NSString *UDHeadOfFile(NSURL *fileURL) {
 }
 
 - (UDLanguageMode *)modeForFileURL:(nullable NSURL *)fileURL text:(nullable NSString *)text {
-    // a whole name first: GNUmakefile, Makefile.apple
-    NSString *name = fileURL.lastPathComponent, *ext = fileURL.pathExtension.lowercaseString;
-    __block NSArray<UDLanguageMode *> *modes = nil;
+    NSString *path = fileURL.URLByStandardizingPath.path, *name = fileURL.lastPathComponent.lowercaseString;
+    __block UDLanguageMode *mode = nil;
     dispatch_sync(_queue, ^{
-        if (name.length) modes = [self->_byFileName[name] copy];
-        if (!modes.count && ext.length) modes = [self->_byExtension[ext] copy];
+        NSString *associated = path.length ? [self _associatedIdentifierOfPath:path] : nil;
+        if (associated) mode = self->_byIdentifier[associated];
+        if (!mode && name.length) mode = [self->_byFileName[name] lastObject];
+        if (!mode && name.length) mode = [self _modeOfExtensionOfName:name];
     });
-    if (modes.count > 1 && !text) text = UDHeadOfFile(fileURL);
-    return UDModeOfText(modes, text) ?: _plaintextFallback;
+    if (mode) return mode;
+    if (!text) text = UDHeadOfFile(fileURL);
+    if (text.length) {
+        dispatch_sync(_queue, ^{
+            for (UDLanguageMode *candidate in self->_modes.reverseObjectEnumerator) {
+                if ([candidate isForFirstLineOfText:text]) { mode = candidate; break; }
+            }
+        });
+    }
+    return mode ?: _plaintextFallback;
+}
+
+/// The last registered mode for the longest extension @a name (lowercased)
+/// ends with, as VS Code's ("x.d.ts": "d.ts" before "ts"). On the queue.
+- (nullable UDLanguageMode *)_modeOfExtensionOfName:(NSString *)name {
+    for (NSUInteger i = 0; i < name.length; i++) {
+        if ([name characterAtIndex:i] != '.') continue;
+        UDLanguageMode *mode = [_byExtension[[name substringFromIndex:i + 1]] lastObject];
+        if (mode) return mode;
+    }
+    return nil;
+}
+
+// ---------------------------------------------------------------------------
+// MARK: - files.associations
+// ---------------------------------------------------------------------------
+
+/// VS Code's glob as a regular expression, case ignored: * and ? within a
+/// name, ** any names (none too), {a,b} either, [...] one of the characters
+/// ([!...] none of them). nil: no pattern (a brace not closed).
+static NSRegularExpression *UDRegexOfGlob(NSString *glob) {
+    NSMutableString *pattern = [NSMutableString stringWithString:@"^"];
+    NSUInteger length = glob.length;
+    NSInteger braces = 0;
+    for (NSUInteger i = 0; i < length; i++) {
+        unichar c = [glob characterAtIndex:i];
+        if (c == '*' && i + 1 < length && [glob characterAtIndex:i + 1] == '*') {
+            i++;
+            if (i + 1 < length && [glob characterAtIndex:i + 1] == '/') {
+                i++;
+                [pattern appendString:@"(?:.*/)?"];
+            } else {
+                [pattern appendString:@".*"];
+            }
+        } else if (c == '*') {
+            [pattern appendString:@"[^/]*"];
+        } else if (c == '?') {
+            [pattern appendString:@"[^/]"];
+        } else if (c == '{') {
+            braces++;
+            [pattern appendString:@"(?:"];
+        } else if (c == '}' && braces) {
+            braces--;
+            [pattern appendString:@")"];
+        } else if (c == ',' && braces) {
+            [pattern appendString:@"|"];
+        } else if (c == '[' && [glob rangeOfString:@"]" options:0 range:NSMakeRange(i + 1, length - i - 1)].location != NSNotFound) {
+            NSUInteger close = [glob rangeOfString:@"]" options:0 range:NSMakeRange(i + 1, length - i - 1)].location;
+            NSString *set = [glob substringWithRange:NSMakeRange(i + 1, close - i - 1)];
+            if ([set hasPrefix:@"!"]) set = [@"^" stringByAppendingString:[set substringFromIndex:1]];
+            [pattern appendFormat:@"[%@]", [set stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"]];
+            i = close;
+        } else {
+            [pattern appendString:[NSRegularExpression escapedPatternForString:[NSString stringWithCharacters:&c length:1]]];
+        }
+    }
+    if (braces) return nil;
+    [pattern appendString:@"$"];
+    return [NSRegularExpression regularExpressionWithPattern:pattern options:NSRegularExpressionCaseInsensitive error:NULL];
+}
+
+- (void)setFileAssociations:(nullable NSDictionary<NSString *, NSString *> *)associations ofFolderURL:(NSURL *)folderURL {
+    NSMutableArray *compiled = [NSMutableArray array];
+    for (NSString *glob in associations) {
+        NSString *identifier = associations[glob];
+        if (![glob isKindOfClass:[NSString class]] || !glob.length || ![identifier isKindOfClass:[NSString class]]) continue;
+        NSRegularExpression *regex = UDRegexOfGlob(glob);
+        if (regex) [compiled addObject:@[ glob, regex, identifier ]];
+    }
+    NSString *folder = folderURL.URLByStandardizingPath.path;
+    if (!folder.length) return;
+    dispatch_barrier_sync(_queue, ^{
+        self->_associations[folder] = compiled.count ? compiled : nil;
+    });
+}
+
+/// The language identifier files.associations give the file at @a path:
+/// those of the innermost folder holding it, the longest pattern that
+/// matches (one with a / against the path, any other against the name), as
+/// VS Code's. nil: none. On the queue.
+- (nullable NSString *)_associatedIdentifierOfPath:(NSString *)path {
+    NSString *folder = nil;
+    for (NSString *candidate in _associations) {
+        NSString *prefix = [candidate hasSuffix:@"/"] ? candidate : [candidate stringByAppendingString:@"/"];
+        if ([path hasPrefix:prefix] && candidate.length > folder.length) folder = candidate;
+    }
+    if (!folder) return nil;
+    NSString *name = path.lastPathComponent, *matched = nil, *identifier = nil;
+    for (NSArray *association in _associations[folder]) {
+        NSString *glob = association[0];
+        if (matched && glob.length <= matched.length) continue;
+        NSString *target = [glob containsString:@"/"] ? path : name;
+        if ([association[1] firstMatchInString:target options:0 range:NSMakeRange(0, target.length)]) {
+            matched = glob;
+            identifier = association[2];
+        }
+    }
+    return identifier;
 }
 
 // ---------------------------------------------------------------------------

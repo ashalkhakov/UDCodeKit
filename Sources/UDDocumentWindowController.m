@@ -284,6 +284,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         _buildRunner = [[UDBuildRunner alloc] initWithProject:_project];
         _fileWatcher = [[UDFileWatcher alloc] initWithFolderURL:_project.folderURL ignoredNames:nil];
         _fileWatcher.delegate = self;
+        [self _readFileAssociations];
     }
     _sourceControlNavigator = [[UDSourceControlNavigatorViewController alloc] init];
     _sourceControlNavigator.delegate = self;
@@ -859,10 +860,19 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [self _documentsChanged];
 }
 
+/// The project's files given their modes by its .vscode/settings.json's
+/// files.associations.
+- (void)_readFileAssociations {
+    NSDictionary *associations = [[UDTasks alloc] initWithFolderURL:_project.folderURL currentFileURL:nil].fileAssociations;
+    [[UDLanguageModeRegistry sharedRegistry] setFileAssociations:associations ofFolderURL:_project.folderURL];
+}
+
 /// Files changed elsewhere (a build, git, another editor): the navigator
 /// lists them again; an open file with no edits of its own is read again (as
 /// VS Code does; with edits, its edits stay); the language servers are told.
 - (void)fileWatcher:(UDFileWatcher *)watcher didSeeChangesAtPaths:(NSSet<NSString *> *)paths {
+    NSString *settings = [[watcher.folderURL.path stringByAppendingPathComponent:@".vscode"] stringByAppendingPathComponent:@"settings.json"];
+    if ([paths containsObject:settings] || [paths containsObject:settings.stringByDeletingLastPathComponent]) [self _readFileAssociations];
     [self _projectFilesDidChange];
     [_sourceControl filesDidChangeAtPaths:paths];
     [self _updateSchemePopUp];      // launch.json may have changed
@@ -3357,6 +3367,7 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
     [_terminal stop];
     [_debugSession stop];
     [_fileWatcher stop];
+    if (_project) [[UDLanguageModeRegistry sharedRegistry] setFileAssociations:nil ofFolderURL:_project.folderURL];
     // the project's language servers go with its window
     for (LSPClient *client in _projectServers.allValues) [client terminate];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:NSViewFrameDidChangeNotification object:nil];

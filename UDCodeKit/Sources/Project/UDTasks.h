@@ -94,6 +94,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (nullable id)objectOfJSONC:(NSData *)data;
 /// .vscode/settings.json (TestMate's and CMake Tools' settings among them).
 @property (nonatomic, readonly, copy) NSDictionary *settings;
+/// The settings' files.associations: a glob to a language mode's identifier.
+@property (nonatomic, readonly, copy) NSDictionary<NSString *, NSString *> *fileAssociations;
 /// How C++ TestMate's testMate.cpp.debug.configTemplate debugs a test
 /// executable: the template (or the launch.json entry its "name:" names) with
 /// ${exec}, ${argsArray} and ${cwd} put in, read as launch.json's are; nil

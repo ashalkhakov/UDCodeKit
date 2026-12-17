@@ -97,15 +97,15 @@ UDCODEKIT_EXPORT NSNotificationName const UDCodeDocumentFileURLDidChangeNotifica
 // ---------------------------------------------------------------------------
 
 /// A file's (nil: untitled). The language mode is @a languageMode, or with
-/// nil the one the file's name and @a text's first line give
-/// (-[UDLanguageModeRegistry modeForFileURL:text:]; plain text when untitled).
+/// nil the one -[UDLanguageModeRegistry modeForFileURL:text:] gives the file
+/// (its first line's, when untitled).
 - (instancetype)initWithText:(NSString *)text
                      fileURL:(nullable NSURL *)fileURL
                 languageMode:(nullable UDLanguageMode *)languageMode;
 
 /// Designated initialiser: of @a URL, read and saved by @a provider (nil: a file's); its language
 /// mode @a languageMode, else its provider's (-languageModeOfURL:), else the
-/// one its name and @a text's first line give.
+/// one -[UDLanguageModeRegistry modeForFileURL:text:] gives it.
 - (instancetype)initWithText:(NSString *)text
                          URL:(nullable NSURL *)URL
           fileSystemProvider:(nullable id<UDFileSystemProvider>)provider
@@ -118,7 +118,7 @@ UDCODEKIT_EXPORT NSNotificationName const UDCodeDocumentFileURLDidChangeNotifica
                     fileSystemProvider:(nullable id<UDFileSystemProvider>)provider
                           languageMode:(nullable UDLanguageMode *)languageMode;
 
-/// With the language mode the file's name and @a text's first line give.
+/// With the language mode -[UDLanguageModeRegistry modeForFileURL:text:] gives it.
 - (instancetype)initWithText:(NSString *)text
                      fileURL:(nullable NSURL *)fileURL;
 - (instancetype)init NS_UNAVAILABLE;

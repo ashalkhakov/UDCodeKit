@@ -20,6 +20,8 @@ static NSArray<NSString *> *LSPTransportModes(void) {
     NSFileHandle *_errorHandle;
     BOOL _open;
     BOOL _closed;       // the delegate has heard, or was told nothing more
+    BOOL _readEnded;
+    BOOL _terminated;
 }
 @end
 
@@ -125,8 +127,9 @@ static NSArray<NSString *> *LSPTransportModes(void) {
     __attribute__((objc_precise_lifetime)) LSPTransport *keep = self;
     NSData *data = [[note userInfo] objectForKey:NSFileHandleNotificationDataItem];
     if ([data length] == 0) {
-        // The end. A process's is its termination, which says how it ended.
-        if (_task == nil) [self _didClose];
+        // The end; a process's also waits for its termination.
+        _readEnded = YES;
+        if (_task == nil || _terminated) [self _didClose];
         return;
     }
     [self _didReceiveData:data];
@@ -239,7 +242,14 @@ static NSDictionary *LSPParseHeaders(NSData *header) {
 
 - (void)_taskDidTerminate:(NSNotification *)note {
     __attribute__((objc_precise_lifetime)) LSPTransport *keep = self;
-    [self _didClose];
+    _terminated = YES;
+    if (_readEnded) {
+        [self _didClose];
+    } else {
+        // What it wrote before it ended is read first; a child of its own
+        // holding the pipe open does not keep it from closing.
+        [self performSelector:@selector(_didClose) withObject:nil afterDelay:1 inModes:LSPTransportModes()];
+    }
 }
 
 - (void)_didClose {

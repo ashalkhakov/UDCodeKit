@@ -130,7 +130,9 @@ do not work it out again.
 - **Knows:** what common Info.plist and GNUstep defaults keys mean.
 - **Decides:** what to say about an item and how to fix it (`UDPlistIssue`):
   `YES` or `NO` kept as text (made a Boolean), a value listed twice in an
-  array (removed), a saved window frame (read out).
+  array (removed), a key set again later in its dictionary, which apps
+  ignore as Apple's and GNUstep's parsers do (removed), a saved window frame
+  (read out).
 
 ### Property list editor (`UDPlistEditorViewController`)
 - **Does:** shows a source's list as an outline of keys, types and values,

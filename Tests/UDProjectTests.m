@@ -36,6 +36,12 @@ static Class UDPluginClass(NSString *name) {
 }
 #define UDPlugin(name) ((id)UDPluginClass(@#name))
 
+#if defined(__APPLE__)
+@interface AppDelegate (OpenDocumentsTesting)
+- (void)_openDocuments:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)reply;
+@end
+#endif
+
 @interface UDDocumentWindowController (ProjectTesting)
 @property (nonatomic, strong) UDEditorTabsController *editorTabs;
 @property (nonatomic, weak) NSTableView *filesTable;
@@ -507,7 +513,7 @@ static Class UDPluginClass(NSString *name) {
     [workspace close];
 }
 
-/// A file from outside (Finder, `open -a`) opens as VS Code opens it: in a
+/// A file from outside (Finder's Open Documents event, `open -a`) opens as VS Code opens it: in a
 /// tab of the project window whose folder holds it, the innermost, else of
 /// the frontmost window.
 - (void)testAFileFromOutsideOpensInTheWindowOfItsFolder {
@@ -533,7 +539,18 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqual(outer.editorTabs.items.count, 0u);
 
     [outer.window orderFront:nil];
+#if defined(__APPLE__)
+    NSAppleEventDescriptor *files = [NSAppleEventDescriptor listDescriptor];
+    [files insertDescriptor:[NSAppleEventDescriptor descriptorWithDescriptorType:typeFileURL
+                                                                            data:[[NSURL fileURLWithPath:loose].absoluteString dataUsingEncoding:NSUTF8StringEncoding]]
+                    atIndex:1];
+    NSAppleEventDescriptor *event = [NSAppleEventDescriptor appleEventWithEventClass:kCoreEventClass eventID:kAEOpenDocuments
+                                                                    targetDescriptor:nil returnID:kAutoGenerateReturnID transactionID:kAnyTransactionID];
+    [event setParamDescriptor:files forKeyword:keyDirectObject];
+    [delegate _openDocuments:event withReplyEvent:[NSAppleEventDescriptor nullDescriptor]];
+#else
     XCTAssertTrue([delegate application:NSApp openFile:loose]);
+#endif
     XCTAssertEqualObjects([outer.editorTabs.selectedItem.representedObject fileURL].lastPathComponent, @"loose.json",
                           @"no folder holds it: the frontmost window");
     XCTAssertEqual([NSDocumentController sharedDocumentController].documents.count, documents, @"no window of its own");

@@ -16,8 +16,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// The top item of @a text, a property list in @a format (old-style or
 /// XML), as @a tree (its parse tree) has it; nil, and what is wrong and on
-/// which line (1-based), when it is none (a parse error, a key twice in a
-/// dictionary, an element no property list has).
+/// which line (1-based), when it is none (a parse error, an element no
+/// property list has). A key a dictionary has twice is kept twice.
 + (nullable UDPlistItem *)rootOfText:(NSString *)text tree:(UDSyntaxNode *)tree format:(UDPlistFormat)format
                               problem:(NSString *_Nullable *_Nullable)problem line:(NSInteger *_Nullable)line;
 

@@ -37,7 +37,27 @@
     // the user's files.associations, before a file opens (not a test's:
     // those are the user's, not the test's)
     if (!testing) [self _watchUserSettings];
+#if defined(__APPLE__)
+    // Finder's, the Dock's and open's files: AppKit gives one of the app's
+    // document types to NSDocumentController, never to the delegate
+    [[NSAppleEventManager sharedAppleEventManager] setEventHandler:self andSelector:@selector(_openDocuments:withReplyEvent:)
+                                                     forEventClass:kCoreEventClass andEventID:kAEOpenDocuments];
+#endif
 }
+
+#if defined(__APPLE__)
+/// The files and folders an Open Documents event names, opened as anything
+/// from outside is.
+- (void)_openDocuments:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)reply {
+    NSAppleEventDescriptor *list = [event paramDescriptorForKeyword:keyDirectObject];
+    NSMutableArray<NSURL *> *urls = [NSMutableArray array];
+    for (NSInteger i = 1; i <= list.numberOfItems; i++) {
+        NSURL *url = [list descriptorAtIndex:i].fileURLValue;
+        if (url) [urls addObject:url];
+    }
+    [self application:NSApp openURLs:urls];
+}
+#endif
 
 /// The user's settings.json (VS Code's User folder's, UDCode's own) read
 /// for its files.associations, and again whenever its folder changes.

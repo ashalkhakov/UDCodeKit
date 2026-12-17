@@ -116,6 +116,21 @@ static BOOL UDFindDuplicate(UDPlistItem *array, NSUInteger *first, NSUInteger *s
         issue.fix = ^(id<UDPlistSource> source, NSArray<NSNumber *> *path) { [source removeItemAtPath:path]; };
         [issues addObject:issue];
     }
+    if (item.parent.type == UDPlistTypeDictionary && item.key) {
+        NSArray<UDPlistItem *> *siblings = item.parent.items;
+        NSUInteger index = [siblings indexOfObjectIdenticalTo:item];
+        for (NSUInteger later = index + 1; index != NSNotFound && later < siblings.count; later++) {
+            if (![siblings[later].key isEqualToString:item.key]) continue;
+            UDPlistIssue *issue = [[UDPlistIssue alloc] init];
+            issue.text = [NSString stringWithFormat:@"Ignored: “%@” is set again later in this dictionary (item %lu), and apps read that value.",
+                          item.key, (unsigned long)later];
+            issue.fixTitle = @"Remove This One";
+            issue.path = [item path];
+            issue.fix = ^(id<UDPlistSource> source, NSArray<NSNumber *> *path) { [source removeItemAtPath:path]; };
+            [issues addObject:issue];
+            break;
+        }
+    }
     if (item.type == UDPlistTypeString && item.parent.type == UDPlistTypeDictionary && [item.key hasPrefix:@"NSWindow Frame "]) {
         NSMutableArray<NSString *> *parts = [NSMutableArray array];
         for (NSString *part in [item.value componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]])

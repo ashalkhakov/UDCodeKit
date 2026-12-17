@@ -71,4 +71,13 @@
     (void)[NSApp nextEventMatchingMask:NSApplicationDefinedMask untilDate:[NSDate date] inMode:NSDefaultRunLoopMode dequeue:YES];
 }
 
+- (void)whenASheetShows:(void (^)(void))block {
+    [self performSelector:@selector(_runBlock:) withObject:[block copy] afterDelay:0.1
+                  inModes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
+}
+
+- (void)_runBlock:(void (^)(void))block {
+    block();
+}
+
 @end

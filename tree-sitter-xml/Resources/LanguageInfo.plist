@@ -10,7 +10,7 @@
 			<key>displayName</key>
 			<string>XML</string>
 			<key>firstLine</key>
-			<string>^\x{FEFF}?\s*&lt;[?!A-Za-z]</string>
+			<string>(\&lt;\?xml.*)|(\&lt;svg)|(\&lt;\!doctype\s+svg)</string>
 			<key>fileExtensions</key>
 			<array>
 				<string>rng</string>

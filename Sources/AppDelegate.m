@@ -9,10 +9,13 @@
 #import "UDAskpass.h"
 #import "UDUpdater.h"
 #import "UDDocument.h"
+#import "UDDocumentWindowController.h"
 #import <UDCodeKit/UDCodeKit.h>
 
-@interface AppDelegate ()
+@interface AppDelegate () <UDFileWatcherDelegate>
 @property (nonatomic, strong) UDUpdater *updater;
+/// The user's settings.json's folder, watched for its files.associations.
+@property (nonatomic, strong, nullable) UDFileWatcher *userSettingsWatcher;
 @property (nonatomic, strong, nullable) UDPreferencesController *preferences;
 @property (nonatomic, strong, nullable) UDExtensionsWindowController *extensionsWindow;
 @end
@@ -31,6 +34,47 @@
     self.updater = [[UDUpdater alloc] initStarting:!testing];
     // the extensions' own (their feeds), once a day
     if (!testing) [[UDExtensionUpdates sharedUpdates] checkAtStart];
+    // the user's files.associations, before a file opens (not a test's:
+    // those are the user's, not the test's)
+    if (!testing) [self _watchUserSettings];
+#if defined(__APPLE__)
+    // Finder's, the Dock's and open's files: AppKit gives one of the app's
+    // document types to NSDocumentController, never to the delegate
+    [[NSAppleEventManager sharedAppleEventManager] setEventHandler:self andSelector:@selector(_openDocuments:withReplyEvent:)
+                                                     forEventClass:kCoreEventClass andEventID:kAEOpenDocuments];
+#endif
+}
+
+#if defined(__APPLE__)
+/// The files and folders an Open Documents event names, opened as anything
+/// from outside is.
+- (void)_openDocuments:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)reply {
+    NSAppleEventDescriptor *list = [event paramDescriptorForKeyword:keyDirectObject];
+    NSMutableArray<NSURL *> *urls = [NSMutableArray array];
+    for (NSInteger i = 1; i <= list.numberOfItems; i++) {
+        NSURL *url = [list descriptorAtIndex:i].fileURLValue;
+        if (url) [urls addObject:url];
+    }
+    [self application:NSApp openURLs:urls];
+}
+#endif
+
+/// The user's settings.json (VS Code's User folder's, UDCode's own) read
+/// for its files.associations, and again whenever its folder changes.
+- (void)_watchUserSettings {
+    NSURL *folder = [UDSettingsFile userSettings].URL.URLByDeletingLastPathComponent;
+    [[NSFileManager defaultManager] createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:NULL];
+    self.userSettingsWatcher = [[UDFileWatcher alloc] initWithFolderURL:folder ignoredNames:nil];
+    self.userSettingsWatcher.delegate = self;
+    [self _readUserSettings];
+}
+
+- (void)_readUserSettings {
+    [[UDLanguageModeRegistry sharedRegistry] setFileAssociations:[UDSettingsFile userSettings].fileAssociations ofFolderURL:nil];
+}
+
+- (void)fileWatcher:(UDFileWatcher *)watcher didSeeChangesAtPaths:(NSSet<NSString *> *)paths {
+    [self _readUserSettings];
 }
 
 - (IBAction)showPreferences:(id)sender {
@@ -76,7 +120,8 @@
 
 /// What the system asks the app to open (Finder, the Dock, `open -a`, the
 /// command line): a folder as a project, as File > Open Folder… does; a file
-/// package as the file it stands for; any other file as a document.
+/// package as the file it stands for; any other file in a tab of the window
+/// VS Code would open it in, else as a document of its own.
 - (void)application:(NSApplication *)application openURLs:(NSArray<NSURL *> *)urls {
     for (NSURL *url in urls) [self _openURLFromOutside:url];
 }
@@ -91,6 +136,12 @@
         NSURL *file = [[UDLanguageModeRegistry sharedRegistry] mainFileOfPackageAtURL:url];
         if (!file) return [self openFolderAtURL:url] != nil;
         url = file;
+    }
+    UDDocumentWindowController *window = url.isFileURL ? [UDDocumentWindowController windowControllerForFileURL:url] : nil;
+    if (window) {
+        [window openURLInNewTab:url];
+        [window showWindow:self];
+        return YES;
     }
     [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:url display:YES
         completionHandler:^(NSDocument *document, BOOL alreadyOpen, NSError *error) {

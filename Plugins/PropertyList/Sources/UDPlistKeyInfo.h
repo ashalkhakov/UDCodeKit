@@ -3,7 +3,7 @@
  *
  *  What is known of an item: a description of its key (GNUstep's defaults,
  *  an app's Info.plist), and hints (a YES kept as text, a value listed twice
- *  in an array), each with its fix.
+ *  in an array, a key set again later in its dictionary), each with its fix.
  *
  *  After PEKeyInfo of Plist Editor (nu-gap/PlistEditor), BSD-2-Clause,
  *  Copyright (c) 2026 Joseph Maloney.

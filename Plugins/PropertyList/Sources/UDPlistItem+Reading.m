@@ -40,14 +40,10 @@ static BOOL UDIsComment(UDSyntaxNode *node) {
     return [_text substringWithRange:node.range];
 }
 
-/// A key or a value, and its items, from where they are in the text.
+/// A key or a value, and its items, from where they are in the text; a key
+/// a dictionary has already too, as Apple's and GNUstep's parsers take it
+/// (the later value read).
 - (BOOL)addItem:(UDPlistItem *)item to:(UDPlistItem *)container at:(UDSyntaxNode *)node {
-    if (container.type == UDPlistTypeDictionary) {
-        for (UDPlistItem *other in container.items) {
-            if ([other.key isEqualToString:item.key])
-                return [self fail:[NSString stringWithFormat:@"The key “%@” is in this dictionary twice.", item.key] at:node.range.location] != nil;
-        }
-    }
     [container addItem:item];
     return YES;
 }

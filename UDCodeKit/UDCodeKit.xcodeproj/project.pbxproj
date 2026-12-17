@@ -108,6 +108,7 @@
 				Project/UDProject.h,
 				Project/UDProjectSettingsController.h,
 				Project/UDSearchResultsViewController.h,
+				Project/UDSettingsFile.h,
 				Project/UDTasks.h,
 				Project/UDTestNavigatorViewController.h,
 				Project/UDTestRunner.h,
@@ -147,6 +148,7 @@
 				Workbench/UDJumpBarController.h,
 				Workbench/UDJumpBarView.h,
 				Workbench/UDPaneSplitController.h,
+				Workbench/UDQuickPickController.h,
 			);
 			target = C0DEC0DE0000000000000004 /* UDCodeKit */;
 		};

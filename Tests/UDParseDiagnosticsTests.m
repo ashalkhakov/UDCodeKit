@@ -170,8 +170,7 @@ static NSArray<NSString *> *UDParseErrors(UDEditorSession *session) {
                      @"  Tuples = { Staff = { object = warehouse; user = \"user.email\"; }; };\n"
                      @"  Count = <*I5>; Ratio = <*R0.5>; Shown = <*BY>; Since = <*D2026-12-17 10:00:00 +0000>;\n"
                      @"  Icon = <0fbd 7778>; Version.1 = 1.2.3; 404 = -flag;\n}\n";
-    UDCodeDocument *document = [[UDCodeDocument alloc] initWithText:text fileURL:[NSURL fileURLWithPath:@"/tmp/permissions.plist"]];
-    XCTAssertEqualObjects(document.languageMode.identifier, @"property-list");
+    UDCodeDocument *document = [[UDCodeDocument alloc] initWithText:text fileURL:[NSURL fileURLWithPath:@"/tmp/permissions.plist"] languageMode:mode];
     UDEditorSession *session = [[UDEditorSession alloc] initWithDocument:document];
     [session activateWithTheme:nil];
     UDDrainMainQueue();

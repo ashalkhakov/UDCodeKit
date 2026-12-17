@@ -11,11 +11,11 @@ do not work it out again.
 
 | Role | Here |
 |---|---|
-| **Information holder** knows facts and answers questions about them | `UDTextModel` (the text), `UDLanguageMode` (a language), `UDSyntaxNode` (a parse), `UDPlistItem` (a property list) |
+| **Information holder** knows facts and answers questions about them | `UDTextModel` (the text), `UDLanguageMode` (a language), `UDSyntaxNode` (a parse), `UDPlistItem` (a property list), `UDSettingsFile` (a settings.json) |
 | **Structurer** keeps objects and the links between them | `UDLanguageModeRegistry`, `UDCodeDocument` (a file's text, mode and custom document) |
 | **Service provider** does one kind of work on request | `UDPlistKeyInfo` |
 | **Coordinator** turns a request into others' work, deciding little | `UDPlistTextDocument`, `UDPlistBinaryDocument` |
-| **Controller** decides how a view answers the user | `UDDocumentWindowController`, `UDPlistEditorViewController` |
+| **Controller** decides how a view answers the user | `UDDocumentWindowController`, `UDQuickPickController`, `UDPlistEditorViewController` |
 | **Interfacer** connects UDCodeKit to what is outside it | the extensions' principal classes (`UDExtension`: `UDPlistPlugin`, the grammar bundles') |
 
 ## Where a responsibility goes
@@ -44,16 +44,56 @@ do not work it out again.
 
 ### Language mode registry (`UDLanguageModeRegistry`)
 - **Knows:** every mode the grammar bundles and extensions declare, by
-  identifier, file extension and file name.
-- **Decides:** a file's mode: among the modes for its name or extension, the
-  last whose `firstLine` pattern the text's start matches, else the last
-  with none.
+  identifier, file extension and file name, and sorted by name; the user's
+  `files.associations` and each open folder's.
+- **Decides:** a file's mode, as VS Code does: the user's
+  `files.associations` with its innermost folder's (the folder's for a glob
+  both have; the longest matching glob), else the last registered
+  for its whole name, else for the longest extension its name ends with, and
+  only for a file none of those is for, the last whose `firstLine` pattern
+  its first line matches.
+- **Does:** tells when associations change
+  (`UDLanguageModeAssociationsDidChangeNotification`).
 - **Collaborates with:** `UDLanguageMode`, the bundles' `LanguageInfo.plist`.
+
+### Code document (`UDCodeDocument`)
+- **Knows:** its file's text and language mode, and whether that mode is the
+  file's own (found for its URL) or one it was given.
+- **Decides:** to follow association changes only while its mode is the
+  file's own, as VS Code's model does.
+- **Does:** takes a mode it is given (Change Language Mode) and tells
+  (`UDCodeDocumentLanguageModeDidChangeNotification`).
+- **Collaborates with:** `UDLanguageModeRegistry`.
+
+### Settings file (`UDSettingsFile`)
+- **Knows:** where a settings.json is (the user's, a folder's
+  `.vscode/settings.json`), its settings, its `files.associations`.
+- **Does:** sets one association in its text, as VS Code's settings editing
+  does: the entry's value replaced, else the entry added after the last, else
+  the object added; comments and the rest left as they are.
+- **Collaborates with:** `UDSyntaxNode` (the JSON parse).
+
+### Quick pick (`UDQuickPickController`)
+- **Knows:** its placeholder, items and separators, the query, what it shows.
+- **Decides:** what matches a query and in what order, as VS Code's quick
+  pick does (text with `*`, or camel-case parts; label matches first,
+  prefixes and the shortest first); which item is picked by the keys.
+- **Collaborates with:** whoever opened it, told the item picked (or none).
+
+### Document window (`UDDocumentWindowController`), Change Language Mode
+- **Does:** shows VS Code's language pick for the shown document (Auto
+  Detect, Configure File Association, the languages by name), then gives the
+  document the mode picked, or asks the settings file VS Code would write
+  (the folder's if it has the glob, else the user's) to set the association
+  and the registry to take it; each text tab then gets an editor of the
+  new mode.
+- **Collaborates with:** `UDQuickPickController`, `UDCodeDocument`,
+  `UDSettingsFile`, `UDLanguageModeRegistry`.
 
 ### Language mode (`UDLanguageMode`)
 - **Knows:** its language's identifier, extensions, comments, brackets,
-  queries, and the first-line pattern that tells its files from another
-  mode's with the same extension.
+  queries, and the first-line pattern that tells its files when no name or
+  extension does (a script's `#!`).
 - **Does:** parses a text into a `UDSyntaxNode` tree, for code outside
   UDCodeKit that has no tree-sitter of its own.
 - **Collaborates with:** its bundle (the tree-sitter language), `UDSyntaxNode`.
@@ -76,7 +116,8 @@ do not work it out again.
 - **Collaborates with:** `UDSyntaxNode`.
 
 ### Property list sources (`UDPlistTextDocument`, `UDPlistBinaryDocument`)
-- **Knows:** the list as it now reads, its format, what is wrong with its
+- **Knows:** the list as it now reads, its format (the text document's by
+  how its text starts, whatever the tab's mode), what is wrong with its
   text and on which line.
 - **Does:** carries out the editor's changes: the text document as one edit
   of its text model (one undo, with the text's own), reading the list again
@@ -89,7 +130,9 @@ do not work it out again.
 - **Knows:** what common Info.plist and GNUstep defaults keys mean.
 - **Decides:** what to say about an item and how to fix it (`UDPlistIssue`):
   `YES` or `NO` kept as text (made a Boolean), a value listed twice in an
-  array (removed), a saved window frame (read out).
+  array (removed), a key set again later in its dictionary, which apps
+  ignore as Apple's and GNUstep's parsers do (removed), a saved window frame
+  (read out).
 
 ### Property list editor (`UDPlistEditorViewController`)
 - **Does:** shows a source's list as an outline of keys, types and values,

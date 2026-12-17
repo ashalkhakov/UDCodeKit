@@ -11,6 +11,8 @@ NSNotificationName const UDCodeDocumentTextDidChangeNotification =
     @"UDCodeDocumentTextDidChangeNotification";
 NSNotificationName const UDCodeDocumentFileURLDidChangeNotification =
     @"UDCodeDocumentFileURLDidChangeNotification";
+NSNotificationName const UDCodeDocumentLanguageModeDidChangeNotification =
+    @"UDCodeDocumentLanguageModeDidChangeNotification";
 NSNotificationName const UDFileSystemProviderDidChangeFilesNotification =
     @"UDFileSystemProviderDidChangeFilesNotification";
 NSString * const UDFileSystemProviderChangedURLsKey = @"URLs";
@@ -43,6 +45,7 @@ NSURL *UDURLOfLocation(NSString *location) {
     BOOL _textPending;   // text typed that the custom document did not take
     BOOL _textStale;     // the custom document changed since its text was put in the text model
     NSUInteger _textShown;   // the text sessions showing the text
+    BOOL _modeOfFile;        // its mode its file's (none given, none picked): it follows files.associations
 }
 
 
@@ -79,9 +82,15 @@ NSURL *UDURLOfLocation(NSString *location) {
         NSString *mode = [provider respondsToSelector:@selector(languageModeOfURL:)] ? [provider languageModeOfURL:URL] : nil;
         _displayName  = name.length ? name : URL.lastPathComponent;
         _languageMode = languageMode ?: (mode.length ? [registry modeForIdentifier:mode] : [registry modeForFileURL:URL text:text]);
+        _modeOfFile = !languageMode && !mode.length && URL;
     } else {
         _displayName  = [UDCodeDocument _displayNameOfURL:URL] ?: @"Untitled";
         _languageMode = languageMode ?: [registry modeForFileURL:URL text:text];
+        _modeOfFile = !languageMode && URL;
+    }
+    if (_modeOfFile) {
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_associationsDidChange:)
+                                                     name:UDLanguageModeAssociationsDidChangeNotification object:registry];
     }
     _savedAlternativeVersionId = _textModel.alternativeVersionId;
 
@@ -209,6 +218,33 @@ NSURL *UDURLOfLocation(NSString *location) {
     [self didChangeValueForKey:@"URL"];
     [[NSNotificationCenter defaultCenter] postNotificationName:UDCodeDocumentFileURLDidChangeNotification object:self];
     return YES;
+}
+
+- (void)setLanguageMode:(UDLanguageMode *)languageMode {
+    if (!languageMode) return;
+    if (_modeOfFile) {
+        _modeOfFile = NO;
+        [[NSNotificationCenter defaultCenter] removeObserver:self name:UDLanguageModeAssociationsDidChangeNotification object:nil];
+    }
+    [self _becomeOfMode:languageMode];
+}
+
+- (void)_becomeOfMode:(UDLanguageMode *)languageMode {
+    if (languageMode == _languageMode) return;
+    [self willChangeValueForKey:@"languageMode"];
+    _languageMode = languageMode;
+    [self didChangeValueForKey:@"languageMode"];
+    [[NSNotificationCenter defaultCenter] postNotificationName:UDCodeDocumentLanguageModeDidChangeNotification object:self];
+}
+
+/// files.associations changed: its file's mode again, as VS Code's models
+/// whose language their resource gave follow the settings.
+- (void)_associationsDidChange:(NSNotification *)note {
+    [self _becomeOfMode:[[UDLanguageModeRegistry sharedRegistry] modeForFileURL:_URL text:nil]];
+}
+
++ (BOOL)automaticallyNotifiesObserversOfLanguageMode {
+    return NO;
 }
 
 - (BOOL)reloadFromFileIfUnmodified {

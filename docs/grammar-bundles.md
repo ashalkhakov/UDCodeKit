@@ -56,15 +56,19 @@ tree-sitter-<lang>/
 | Makefile     | `make`      | `.mk`                                  | https://github.com/alemuller/tree-sitter-make               |
 | Markdown     | `markdown`  | `.md` `.markdown` `.mdown` `.mkd`      | https://github.com/ikatyang/tree-sitter-markdown            |
 | Objective-C  | `objc`      | `.m` `.mm` `.h`                        | https://github.com/tree-sitter-grammars/tree-sitter-objc    |
-| Property List | `property-list` | `.plist` `.strings` `.pbxproj` `.glyphs` | https://github.com/ashalkhakov/tree-sitter-property-list (formkunft's, with GNUstep's typed values and brace-less `.strings`) |
+| Property List | `property-list` | `.strings` `.pbxproj` `.glyphs`¹ | https://github.com/ashalkhakov/tree-sitter-property-list (formkunft's, with GNUstep's typed values and brace-less `.strings`) |
 | SQL          | `sql`       | `.sql` `.ddl` `.dml`                   | https://github.com/DerekStride/tree-sitter-sql              |
 | XML          | `xml`       | `.xml` `.xsl` `.svg` `.rss` `.plist`¹  | https://github.com/tree-sitter-grammars/tree-sitter-xml     |
 | YAML         | `yaml`      | `.yaml` `.yml`                         | https://github.com/tree-sitter-grammars/tree-sitter-yaml    |
 
-¹ Where modes share an extension or a file name, a file's first line picks
-one: the mode whose LanguageInfo.plist `firstLine` pattern it matches, else
-the one with none. A `.plist` whose text starts as XML (`<?xml`,
-`<!DOCTYPE`, `<plist`) is XML's; any other is Property List's.
+¹ A file's mode is VS Code's: the one `files.associations` gives it (a glob,
+matched against its name, or with a `/` its path; your settings.json's and
+its folder's `.vscode/settings.json`'s, the folder's for a glob both have),
+else the last registered for its whole name, else for its
+extension; a LanguageInfo.plist `firstLine` pattern only for a file none of
+those is for. So every `.plist` is XML's; an old-style one (GNUstep's) is
+Property List's by an association: `"files.associations": { "*-gnustep.plist":
+"property-list" }`.
 
 ---
 

@@ -93,8 +93,10 @@ UDCodeKit_HEADER_FILES = \
     UDProject.h \
     UDProjectSettingsController.h \
     UDPseudoTerminal.h \
+    UDQuickPickController.h \
     UDSearchResultsViewController.h \
     UDSemanticTokensHighlighter.h \
+    UDSettingsFile.h \
     UDShell.h \
     UDSourceControl.h \
     UDSourceControlNavigatorViewController.h \

@@ -137,7 +137,8 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 @property (nonatomic, strong, readwrite, nullable) UDTerminalViewController *terminal;
 @property (nonatomic, weak) IBOutlet NSTextField *inspectorName;
 @property (nonatomic, weak) IBOutlet NSTextField *inspectorPath;
-@property (nonatomic, weak) IBOutlet NSTextField *inspectorLanguage;
+@property (nonatomic, weak) IBOutlet NSButton *inspectorLanguage;
+@property (nonatomic, strong, readwrite, nullable) UDQuickPickController *quickPick;
 @property (nonatomic, weak) IBOutlet NSTextField *inspectorLines;
 @property (nonatomic, weak) IBOutlet NSTextField *inspectorLineEndings;
 // Xcode's inspector tabs: File, then the front editor's (UDEditorPanes).
@@ -260,6 +261,8 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_editorPreviewDidChange:)
                                                  name:UDCodeEditorPreviewDidChangeNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_languageModeDidChange:)
+                                                 name:UDCodeDocumentLanguageModeDidChangeNotification object:nil];
     [self _updatePreviewControl];
 
     // A project: its files in the Files tab, instead of the open files' list.
@@ -284,6 +287,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         _buildRunner = [[UDBuildRunner alloc] initWithProject:_project];
         _fileWatcher = [[UDFileWatcher alloc] initWithFolderURL:_project.folderURL ignoredNames:nil];
         _fileWatcher.delegate = self;
+        [self _readFileAssociations];
     }
     _sourceControlNavigator = [[UDSourceControlNavigatorViewController alloc] init];
     _sourceControlNavigator.delegate = self;
@@ -859,10 +863,19 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [self _documentsChanged];
 }
 
+/// The project's files given their modes by its .vscode/settings.json's
+/// files.associations.
+- (void)_readFileAssociations {
+    NSDictionary *associations = [UDSettingsFile settingsOfFolderURL:_project.folderURL].fileAssociations;
+    [[UDLanguageModeRegistry sharedRegistry] setFileAssociations:associations ofFolderURL:_project.folderURL];
+}
+
 /// Files changed elsewhere (a build, git, another editor): the navigator
 /// lists them again; an open file with no edits of its own is read again (as
 /// VS Code does; with edits, its edits stay); the language servers are told.
 - (void)fileWatcher:(UDFileWatcher *)watcher didSeeChangesAtPaths:(NSSet<NSString *> *)paths {
+    NSString *settings = [[watcher.folderURL.path stringByAppendingPathComponent:@".vscode"] stringByAppendingPathComponent:@"settings.json"];
+    if ([paths containsObject:settings] || [paths containsObject:settings.stringByDeletingLastPathComponent]) [self _readFileAssociations];
     [self _projectFilesDidChange];
     [_sourceControl filesDidChangeAtPaths:paths];
     [self _updateSchemePopUp];      // launch.json may have changed
@@ -1685,6 +1698,28 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     for (NSURL *url in panel.URLs) [self openURLInNewTab:url];
 }
 
++ (nullable instancetype)windowControllerForFileURL:(NSURL *)url {
+#if defined(__APPLE__) || defined(_WIN32)
+    NSStringCompareOptions options = NSCaseInsensitiveSearch | NSAnchoredSearch;
+#else
+    NSStringCompareOptions options = NSAnchoredSearch;
+#endif
+    NSString *path = UDRealPath(url.path);
+    UDDocumentWindowController *frontmost = nil, *holder = nil;
+    NSUInteger holderLength = 0;
+    for (NSWindow *window in NSApp.orderedWindows) {
+        UDDocumentWindowController *controller = window.windowController;
+        if (![controller isKindOfClass:self]) continue;
+        if (!frontmost) frontmost = controller;
+        NSString *folder = controller.project ? [UDRealPath(controller.project.folderURL.path) stringByAppendingString:@"/"] : nil;
+        if (folder && folder.length > holderLength && [path rangeOfString:folder options:options].location == 0) {
+            holder = controller;
+            holderLength = folder.length;
+        }
+    }
+    return holder ?: frontmost;
+}
+
 - (void)openURLInNewTab:(NSURL *)url {
     if (!url.isFileURL) {
         [self _openProviderURL:url];
@@ -1819,9 +1854,21 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         }
         return;
     }
+    UDCodeEditorViewController *editor = [self _textEditorOfDocument:document];
+
+    [self _documentsChanged];      // before the tab selects its row in the files list
+    UDTabBarItem *item = [_editorTabs addItemWithTitle:document.displayName
+                                     representedObject:document
+                                        viewController:editor];
+    item.toolTip = document.fileURL.path ?: document.URL.absoluteString;
+    item.dirty = document.isModified;
+}
+
+/// An editor of @a document's text, with its jump bar: its session made
+/// (and started) with its first one.
+- (UDCodeEditorViewController *)_textEditorOfDocument:(UDCodeDocument *)document {
     BOOL first = NO;
     UDEditorSession *session = [self _sessionOpeningDocument:document first:&first];
-
     // The editor's view loads first, so its layout manager is attached
     // before the session's first parse.
     UDCodeEditorViewController *editor = [[UDCodeEditorViewController alloc] initWithTextStorage:session.textStorage];
@@ -1834,13 +1881,125 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     jumpBar.hiddenNames = _fileNavigator ? _fileNavigator.hiddenNames : UDFileNavigatorViewController.defaultHiddenNames;
     editor.jumpBarController = jumpBar;
     editor.showsJumpBar = YES;
+    return editor;
+}
 
-    [self _documentsChanged];      // before the tab selects its row in the files list
-    UDTabBarItem *item = [_editorTabs addItemWithTitle:document.displayName
-                                     representedObject:document
-                                        viewController:editor];
-    item.toolTip = document.fileURL.path ?: document.URL.absoluteString;
-    item.dirty = document.isModified;
+// ---------------------------------------------------------------------------
+// MARK: - Change Language Mode (VS Code's)
+// ---------------------------------------------------------------------------
+
+/// A document of this window's given another mode: its session
+/// (highlighting, parse errors, language server) made again, and each of its
+/// text tabs a new editor of it; an extension's editor of it stays.
+- (void)_languageModeDidChange:(NSNotification *)note {
+    UDCodeDocument *document = note.object;
+    if (![_workspaceModel.documents containsObject:document]) return;
+    NSMutableArray<UDTabBarItem *> *textItems = [NSMutableArray array];
+    for (UDTabBarItem *item in [self _itemsForDocument:document]) {
+        if ([[_editorTabs viewControllerForItem:item] isKindOfClass:[UDCodeEditorViewController class]]) [textItems addObject:item];
+    }
+    UDEditorSession *old = [self _sessionForDocument:document];
+    if (old) {
+        [old close];
+        [_sessions removeObjectForKey:document];
+        [document.diagnosticStore clearSource:UDDiagnosticSourceParser];
+        [document.diagnosticStore clearSource:UDDiagnosticSourceLSP];
+    }
+    for (UDTabBarItem *item in textItems) [_editorTabs setViewController:[self _textEditorOfDocument:document] forItem:item];
+    [self _updateInspector];
+}
+
+/// The name's extension as VS Code's extname gives it (".orm"; none for
+/// ".gitignore"); nil: none.
+static NSString *UDExtensionOfName(NSString *name) {
+    NSRange dot = [name rangeOfString:@"." options:NSBackwardsSearch];
+    if (dot.location == NSNotFound || dot.location == 0 || NSMaxRange(dot) == name.length) return nil;
+    NSUInteger start = 0;
+    while (start < name.length && [name characterAtIndex:start] == '.') start++;
+    return dot.location > start ? [name substringFromIndex:dot.location] : nil;
+}
+
+/// Change Language Mode (⌘K M), as VS Code's: the front text editor's
+/// document given the mode picked, Auto Detect's (its file's, as opening it
+/// gives), or its file's kind associated with one.
+- (IBAction)changeLanguageMode:(nullable id)sender {
+    UDTabBarItem *tab = _editorTabs.selectedItem;
+    UDCodeDocument *document = tab.representedObject;
+    UDCodeEditorViewController *editor = (UDCodeEditorViewController *)[_editorTabs viewControllerForItem:tab];
+    _quickPick = [[UDQuickPickController alloc] init];
+    if (!document || ![editor isKindOfClass:[UDCodeEditorViewController class]]) {
+        _quickPick.items = @[ [UDQuickPickItem itemWithLabel:@"No text editor active at this time" descriptionText:nil] ];
+        [_quickPick beginSheetForWindow:self.window completionHandler:^(UDQuickPickItem *picked) {}];
+        return;
+    }
+    UDLanguageModeRegistry *registry = [UDLanguageModeRegistry sharedRegistry];
+    NSMutableArray<UDQuickPickItem *> *items = [NSMutableArray array];
+    UDQuickPickItem *autoDetect = nil, *configure = nil;
+    if ([document.textModel getLength] > 0) [items addObject:autoDetect = [UDQuickPickItem itemWithLabel:@"Auto Detect" descriptionText:nil]];
+    NSString *name = document.fileURL.lastPathComponent;
+    if (name.length) {
+        NSString *kind = UDExtensionOfName(name) ?: name;
+        [items addObject:configure = [UDQuickPickItem itemWithLabel:[NSString stringWithFormat:@"Configure File Association for '%@'...", kind]
+                                                    descriptionText:nil]];
+    }
+    [items addObject:[UDQuickPickItem separatorWithLabel:@"languages (identifier)"]];
+    for (UDLanguageMode *mode in registry.modesByName) {
+        NSString *description = [mode.displayName isEqualToString:document.languageMode.displayName]
+                                    ? [NSString stringWithFormat:@"(%@) - Configured Language", mode.identifier]
+                                    : [NSString stringWithFormat:@"(%@)", mode.identifier];
+        UDQuickPickItem *item = [UDQuickPickItem itemWithLabel:mode.displayName descriptionText:description];
+        item.representedObject = mode;
+        [items addObject:item];
+    }
+    _quickPick.placeholder = @"Select Language Mode";
+    _quickPick.items = items;
+    [_quickPick beginSheetForWindow:self.window completionHandler:^(UDQuickPickItem *picked) {
+        if (!picked) return;
+        if (picked == configure) {
+            [self performSelector:@selector(_configureFileAssociationOfDocument:) withObject:document afterDelay:0.05];
+            return;
+        }
+        UDLanguageMode *mode = picked == autoDetect
+            ? [registry modeForFileURL:document.fileURL text:[document.textModel getLineContent:1]]
+            : picked.representedObject;
+        if (mode) document.languageMode = mode;
+        UDCodeEditorViewController *front = [self _selectedEditor];
+        if (front) [self.window makeFirstResponder:front.textView];
+    }];
+}
+
+/// VS Code's Configure File Association: the language picked for
+/// @a document's kind of file ("*.ext", else its name) written to
+/// files.associations, the user's settings' unless the folder's have it.
+- (void)_configureFileAssociationOfDocument:(UDCodeDocument *)document {
+    NSString *name = document.fileURL.lastPathComponent;
+    if (!name.length) return;
+    NSString *extension = UDExtensionOfName(name);
+    UDLanguageModeRegistry *registry = [UDLanguageModeRegistry sharedRegistry];
+    NSString *current = [registry modeForFileURL:[NSURL fileURLWithPath:[@"/" stringByAppendingString:name]] text:@""].identifier;
+    NSMutableArray<UDQuickPickItem *> *items = [NSMutableArray array];
+    for (UDLanguageMode *mode in registry.modesByName) {
+        UDQuickPickItem *item = [UDQuickPickItem itemWithLabel:mode.displayName
+                                               descriptionText:[mode.identifier isEqualToString:current] ? @"Current Association" : nil];
+        item.representedObject = mode;
+        [items addObject:item];
+    }
+    _quickPick = [[UDQuickPickController alloc] init];
+    _quickPick.placeholder = [NSString stringWithFormat:@"Select Language Mode to Associate with '%@'", extension ?: name];
+    _quickPick.items = items;
+    [_quickPick beginSheetForWindow:self.window completionHandler:^(UDQuickPickItem *picked) {
+        UDLanguageMode *mode = picked.representedObject;
+        if (!mode) return;
+        NSString *glob = extension && ![name hasPrefix:@"."] ? [@"*" stringByAppendingString:extension] : name;
+        UDSettingsFile *folder = self->_project ? [UDSettingsFile settingsOfFolderURL:self->_project.folderURL] : nil;
+        UDSettingsFile *settings = folder.fileAssociations[glob] ? folder : [UDSettingsFile userSettings];
+        NSError *error = nil;
+        if (![settings setFileAssociation:mode.identifier forGlob:glob error:&error]) {
+            [self presentError:error modalForWindow:self.window delegate:nil didPresentSelector:NULL contextInfo:NULL];
+            return;
+        }
+        [registry setFileAssociations:settings.fileAssociations ofFolderURL:settings == folder ? self->_project.folderURL : nil];
+    }];
 }
 
 /// A diff tab: @a original on the left, @a modified (the tab's document)
@@ -2254,7 +2413,8 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     UDTextModel *model = document.textModel;
     _inspectorName.stringValue = document.displayName ?: @"";
     _inspectorPath.stringValue = document.fileURL.path ?: document.URL.absoluteString ?: (document ? @"Not saved" : @"");
-    _inspectorLanguage.stringValue = document.languageMode.displayName ?: @"";
+    _inspectorLanguage.title = document.languageMode.displayName ?: @"";
+    _inspectorLanguage.enabled = document != nil;
     _inspectorLines.stringValue = model ? [NSString stringWithFormat:@"%ld", (long)[model getLineCount]] : @"";
     _inspectorLineEndings.stringValue = !model ? @"" : [[model getEOL] isEqualToString:@"\r\n"] ? @"CRLF" : @"LF";
 }
@@ -3357,6 +3517,7 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
     [_terminal stop];
     [_debugSession stop];
     [_fileWatcher stop];
+    if (_project) [[UDLanguageModeRegistry sharedRegistry] setFileAssociations:nil ofFolderURL:_project.folderURL];
     // the project's language servers go with its window
     for (LSPClient *client in _projectServers.allValues) [client terminate];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:NSViewFrameDidChangeNotification object:nil];

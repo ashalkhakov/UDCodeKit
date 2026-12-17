@@ -16,6 +16,7 @@
 #import "UDPlistTextDocument.h"
 #import "UDPlistBinaryDocument.h"
 #import "UDPlistEditorViewController.h"
+#import "UDPlistKeyInfo.h"
 
 /// The PropertyList extension's classes: its bundle (UDCode.app's) loaded, reached by name.
 static Class UDPluginClass(NSString *name) {
@@ -130,14 +131,23 @@ static NSString *UDApply(NSString *text, NSArray<UDPlistTextChange *> *changes) 
     XCTAssertEqualObjects([root.items[0] value], @"Ouvrir");
 }
 
+- (void)testAKeyTwiceIsKeptAndTheIgnoredOneSaidSo {
+    NSString *text = @"\"Do the work\" = \"Выполнить работу\";\n\"Save\" = \"Сохранить\";\n\"Do the work\" = \"Выполните работу\";\n";
+    UDPlistItem *root = [self rootOf:text format:UDPlistFormatOpenStep];
+    XCTAssertEqualObjects([self keysOf:root], (@[ @"Do the work", @"Save", @"Do the work" ]), @"as Apple's parser reads it");
+    NSArray<UDPlistIssue *> *issues = [UDPlugin(UDPlistKeyInfo) issuesOfItem:root.items[0]];
+    XCTAssertEqual(issues.count, 1u);
+    XCTAssertTrue([issues.firstObject.text containsString:@"set again later"], @"%@", issues.firstObject.text);
+    XCTAssertEqualObjects(issues.firstObject.fixTitle, @"Remove This One");
+    XCTAssertFalse([UDPlugin(UDPlistKeyInfo) itemHasWarning:root.items[2]], @"the later one is the one read");
+    XCTAssertFalse([UDPlugin(UDPlistKeyInfo) itemHasWarning:root.items[1]]);
+}
+
 - (void)testWhatIsWrongIsSaidWithItsLine {
     NSString *problem = nil;
     NSInteger line = 0;
     XCTAssertNil([self rootOf:@"{\n  a = 1;\n  b = 2\n}\n" format:UDPlistFormatOpenStep problem:&problem line:&line]);
     XCTAssertEqual(line, 3, @"%@", problem);
-    XCTAssertNil([self rootOf:@"{\n  a = 1;\n  a = 2;\n}\n" format:UDPlistFormatOpenStep problem:&problem line:&line]);
-    XCTAssertEqual(line, 3);
-    XCTAssertTrue([problem containsString:@"twice"], @"%@", problem);
     XCTAssertNil([self rootOf:@"<?xml version=\"1.0\"?>\n<plist>\n<dict>\n<string>x</string>\n</dict>\n</plist>\n" format:UDPlistFormatXML problem:&problem line:&line]);
     XCTAssertEqual(line, 4, @"%@", problem);
 }

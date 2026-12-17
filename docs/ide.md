@@ -71,6 +71,11 @@ File › Open Folder… (⌥⌘O) opens a folder as a project. Its files are in 
 navigator's Files tab, folders first, hidden files left out; a click opens one.
 ⌘S saves the tab's file, and Build saves every edited one first.
 
+A file opened from outside (Finder, the Dock, `open -a`, the command line)
+opens as in VS Code: in a tab of the project window whose folder holds it
+(the innermost), else of the frontmost window; with no window, in one of its
+own.
+
 UDCode guesses how the project is built from what is in the folder, for the
 system it runs on:
 
@@ -175,6 +180,7 @@ As in Xcode, with the language server doing the work:
 | Edit › Find › Find in Workspace… | ⇧⌘F | the folder's files searched (ripgrep, else grep), the matches by file in the Find navigator (⌘3) |
 | Editor › Rename Symbol | ⌃⌘E | edited where it stands, as in Xcode: every place it is in the file changes as you type; Return, and the other files change too (open ones through their editors, the others on disk); Escape puts it back |
 | Editor › Format Document | ⌃⇧I | the server's formatting (clangd follows the project's `.clang-format`) |
+| Editor › Change Language Mode… | ⌘K M | VS Code's language pick (also the inspector's Language): a language for the document until it closes, Auto Detect for its file's own, or Configure File Association to set `files.associations` for its extension (in the folder's `.vscode/settings.json` if that has it, else in yours) |
 | Editor › Fix Issue at Cursor | ⌃⌥⌘F | the caret's issue and the server's fixes for it (then its refactorings), in a Fix-its panel at the issue, as Xcode's: Return or a click applies one, the arrows choose, Escape puts it away |
 
 What only the compiler knows is coloured too: clangd's semantic tokens, over
@@ -213,6 +219,12 @@ What can't be guessed is set in Debug › Project Settings…, or in the folder'
 systems: a `"macos"` or `"gnustep"` section overrides the rest on that system,
 as VS Code's `launch.json` has `"osx"` and `"linux"`. Project Settings writes
 this system's section only.
+
+`files.associations` is read as VS Code reads it, from the folder's
+`.vscode/settings.json` and from yours: `~/Library/Application
+Support/UDCode/User/settings.json` on macOS, `$XDG_CONFIG_HOME/UDCode/User`
+(else `~/.config/UDCode/User`) on Linux, `%APPDATA%\UDCode\User` on Windows.
+Changes to either take effect at once.
 
 ```json
 {
@@ -275,6 +287,8 @@ compiles:
 | `UDFileWatcher` | UDCodeKit `Project/` | the folder watched: FSEvents, inotify |
 | `UDSearchResultsViewController` | UDCodeKit `Project/`, `UDSearchResults.xib` | the Find navigator: workspace search, references |
 | `UDOpenQuicklyController` | UDCodeKit `Project/`, `UDOpenQuickly.xib` | Open Quickly |
+| `UDSettingsFile` | UDCodeKit `Project/` | a VS Code settings.json (yours, a folder's): its `files.associations`, one set in its text |
+| `UDQuickPickController` | UDCodeKit `Workbench/`, `UDQuickPick.xib` | VS Code's quick pick (Change Language Mode's) |
 | `UDWorkspaceEdit` | UDCodeKit `LSP/` | a server's WorkspaceEdit or TextEdits, applied |
 | `UDOccurrencesHighlighter` | UDCodeKit `Highlighters/` | the caret's symbol, where it occurs |
 | `UDSemanticTokensHighlighter` | UDCodeKit `Highlighters/` | a server's semantic tokens, named as tree-sitter's captures |

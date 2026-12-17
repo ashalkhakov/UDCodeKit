@@ -15,6 +15,7 @@ UDCode_OBJC_FILES = $(call UD_SOURCES,$(shell find . -name '*.m' | sort))
 UDCode_APPLICATION_ICON = udcode.png
 UDCode_RESOURCE_FILES = $(shell find . -name '*.xib' | sort) ../scripts/appimage/udcode.png $(wildcard ../Images/GNUstep/*.png)
 UDCode_MAIN_MODEL_FILE = MainMenu
+UDCode_PRINCIPAL_CLASS = UDApplication
 
 UDCode_INCLUDE_DIRS = -I$(UD_INCLUDE) -I. -IModel -IDebug
 UD_LIBS = $(call UD_FRAMEWORK_LIB,UDCodeKit,UDCodeKit) \

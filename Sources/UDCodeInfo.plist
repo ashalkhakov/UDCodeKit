@@ -12,7 +12,7 @@
     ApplicationIcon = "udcode.png";
     NSIcon = "udcode.png";
     CFBundleIdentifier = "org.underivable.UDCode";
-    NSPrincipalClass = "NSApplication";
+    NSPrincipalClass = "UDApplication";
     NSMainNibFile = "MainMenu";
     NSTypes = (
         {

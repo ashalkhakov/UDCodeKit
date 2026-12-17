@@ -278,40 +278,117 @@
 }
 
 /// XHTML is XML (tag mirroring, LemMinX), and so are SVG, NORMA's models,
-/// Interface Builder's files, schemas and the like; HTML keeps .html.
+/// Interface Builder's files, schemas and the like (an installed extension's
+/// mode for one of them, ORM2's for .orm, before it); HTML keeps .html.
 - (void)testLookupByExtension_xmlFamily {
     UDLanguageModeRegistry *reg = [UDLanguageModeRegistry sharedRegistry];
+    NSArray *xmls = [[reg modeForIdentifier:@"xml"].fileExtensions valueForKey:@"lowercaseString"];
     for (NSString *ext in @[ @"xhtml", @"svg", @"orm", @"xsd", @"xib", @"storyboard", @"xaml", @"csproj", @"tmLanguage" ]) {
-        XCTAssertEqualObjects([reg modeForFileExtension:ext].identifier, @"xml", @"%@", ext);
+        XCTAssertTrue([xmls containsObject:ext.lowercaseString], @"%@", ext);
     }
     XCTAssertEqualObjects([reg modeForFileExtension:@"html"].identifier, @"html");
 }
 
-/// A .plist is XML's when its text starts as XML, else an old-style property
-/// list's (GNUstep's, OpenStep's); so are .strings files and Xcode's projects.
-- (void)testAPlistsModeIsByItsFirstLine {
+/// A .plist is XML's whatever its text, as in VS Code; an old-style one
+/// (GNUstep's) is Property List's by its folder's files.associations, and
+/// so are .strings files and Xcode's projects.
+- (void)testAPlistIsXMLsUnlessItsFoldersAssociationsSayOtherwise {
     UDLanguageModeRegistry *reg = [UDLanguageModeRegistry sharedRegistry];
     NSURL *url = [NSURL fileURLWithPath:@"/nowhere/Info.plist"];
     XCTAssertEqualObjects([reg modeForFileURL:url text:@"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist/>"].identifier, @"xml");
-    XCTAssertEqualObjects([reg modeForFileURL:url text:@"\uFEFF<!DOCTYPE plist PUBLIC>\n"].identifier, @"xml");
-    XCTAssertEqualObjects([reg modeForFileURL:url text:@"  <plist version=\"1.0\">"].identifier, @"xml");
-    XCTAssertEqualObjects([reg modeForFileURL:url text:@"// Who may see what\n{ Version = 1; }\n"].identifier, @"property-list");
-    XCTAssertEqualObjects([reg modeForFileURL:url text:@"{\n  Count = <*I5>;\n}\n"].identifier, @"property-list");
-    XCTAssertEqualObjects([reg modeForFileURL:url text:@""].identifier, @"property-list");
-    XCTAssertEqualObjects([reg modeForFileExtension:@"plist"].identifier, @"property-list");
+    XCTAssertEqualObjects([reg modeForFileURL:url text:@"{ Version = 1; }\n"].identifier, @"xml");
+    XCTAssertEqualObjects([reg modeForFileExtension:@"plist"].identifier, @"xml");
     for (NSString *name in @[ @"Localizable.strings", @"project.pbxproj" ])
         XCTAssertEqualObjects([reg modeForFileURL:[NSURL fileURLWithPath:name]].identifier, @"property-list", @"%@", name);
 
     NSString *folder = UDRealPath([NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID UUID].UUIDString]);
-    [[NSFileManager defaultManager] createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL];
-    NSString *xml = [folder stringByAppendingPathComponent:@"Info.plist"], *old = [folder stringByAppendingPathComponent:@"Info-gnustep.plist"];
-    [@"<?xml version=\"1.0\"?>\n<plist version=\"1.0\"><dict/></plist>\n" writeToFile:xml atomically:YES encoding:NSUTF8StringEncoding error:NULL];
-    [@"{\n  ApplicationName = UDCode;\n}\n" writeToFile:old atomically:YES encoding:NSUTF8StringEncoding error:NULL];
-    XCTAssertEqualObjects([reg modeForFileURL:[NSURL fileURLWithPath:xml]].identifier, @"xml", @"read from the disk");
-    XCTAssertEqualObjects([reg modeForFileURL:[NSURL fileURLWithPath:old]].identifier, @"property-list", @"read from the disk");
-    UDCodeDocument *document = [[UDCodeDocument alloc] initWithText:@"<?xml version=\"1.0\"?>" fileURL:[NSURL fileURLWithPath:old]];
-    XCTAssertEqualObjects(document.languageMode.identifier, @"xml", @"a document's by its text");
+    [[NSFileManager defaultManager] createDirectoryAtPath:[folder stringByAppendingPathComponent:@".vscode"] withIntermediateDirectories:YES attributes:nil error:NULL];
+    [@"{ \"files.associations\": { \"*-gnustep.plist\": \"property-list\", // GNUstep's\n } }"
+        writeToFile:[folder stringByAppendingPathComponent:@".vscode/settings.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    NSDictionary *associations = [UDSettingsFile settingsOfFolderURL:[NSURL fileURLWithPath:folder]].fileAssociations;
+    XCTAssertEqualObjects(associations, @{ @"*-gnustep.plist": @"property-list" });
+    [reg setFileAssociations:associations ofFolderURL:[NSURL fileURLWithPath:folder]];
+    NSURL *old = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"Info-gnustep.plist"]];
+    XCTAssertEqualObjects([reg modeForFileURL:old].identifier, @"property-list");
+    XCTAssertEqualObjects([reg modeForFileURL:[NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"Info.plist"]]].identifier, @"xml");
+    XCTAssertEqualObjects([reg modeForFileURL:[NSURL fileURLWithPath:@"/nowhere/Info-gnustep.plist"]].identifier, @"xml", @"another folder's");
+    UDCodeDocument *document = [[UDCodeDocument alloc] initWithText:@"{ ApplicationName = UDCode; }" fileURL:old];
+    XCTAssertEqualObjects(document.languageMode.identifier, @"property-list", @"a document's");
+    [reg setFileAssociations:nil ofFolderURL:[NSURL fileURLWithPath:folder]];
+    XCTAssertEqualObjects([reg modeForFileURL:old].identifier, @"xml", @"its folder closed");
     [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
+}
+
+static UDLanguageMode *UDTestModeFor(NSString *identifier, NSArray<NSString *> *extensions, NSString *firstLine) {
+    UDLanguageMode *mode = [[UDLanguageMode alloc] initWithIdentifier:identifier displayName:identifier fileExtensions:extensions
+                                                         languageFunc:NULL highlightsQuery:nil indentsQuery:nil lspLanguageID:nil
+                                                languageServerCommand:nil defaultNewDocumentText:@""
+                                                languageConfiguration:[UDLanguageConfiguration emptyConfiguration] keyHandler:nil extension:nil];
+    mode.firstLine = firstLine;
+    return mode;
+}
+
+/// VS Code's order: a folder's files.associations (the longest pattern that
+/// matches; one with a / against the path), then a whole name (case
+/// ignored), then the longest extension (the last registered for it), and a
+/// first line only for a file none of those is for.
+- (void)testAFilesModeIsByAssociationThenNameThenExtensionThenFirstLine {
+    UDLanguageModeRegistry *reg = [UDLanguageModeRegistry sharedRegistry];
+    [reg registerMode:UDTestModeFor(@"_order_first", @[ @"_order" ], @"^<\\?_order")];
+    [reg registerMode:UDTestModeFor(@"_order_last", @[ @"_order" ], nil)];
+    [reg registerMode:UDTestModeFor(@"_order_long", @[ @"long._order" ], nil)];
+    [reg registerMode:UDTestModeFor(@"_order_shell", @[], @"^#!.*_order_shell")];
+    NSURL *model = [NSURL fileURLWithPath:@"/nowhere/Model._order"];
+    XCTAssertEqualObjects([reg modeForFileURL:model text:@"<?_order?>"].identifier, @"_order_last", @"the last registered, its first line aside");
+    XCTAssertEqualObjects([reg modeForFileURL:[NSURL fileURLWithPath:@"/nowhere/Model.LONG._order"]].identifier, @"_order_long");
+    XCTAssertEqualObjects([reg modeForFileURL:[NSURL fileURLWithPath:@"/nowhere/tool"] text:@"#!/usr/bin/env _order_shell\n"].identifier, @"_order_shell");
+    XCTAssertEqualObjects([reg modeForFileURL:model text:@"#!/usr/bin/env _order_shell\n"].identifier, @"_order_last", @"an extension before a first line");
+    XCTAssertEqualObjects([reg modeForFileURL:[NSURL fileURLWithPath:@"/nowhere/feed"] text:@"<?xml version=\"1.0\"?>\n<rss/>"].identifier, @"xml");
+    XCTAssertEqualObjects([reg modeForFileURL:[NSURL fileURLWithPath:@"/nowhere/gnumakefile"]].identifier, @"make");
+    XCTAssertEqualObjects([reg modeForFileURL:[NSURL fileURLWithPath:@"/nowhere/notes"] text:@"plain words"].identifier, @"plaintext");
+
+    NSString *folder = @"/nowhere/_order_folder";
+    [reg setFileAssociations:@{ @"*._order": @"_order_first", @"**/data/*._order": @"_order_shell", @"{one,two}.cfg": @"xml",
+                                @"*.json": @"_no_such_mode", @"[!x]*.ini": @"xml" } ofFolderURL:[NSURL fileURLWithPath:folder]];
+    NSString *(^modeOf)(NSString *) = ^(NSString *name) {
+        return [reg modeForFileURL:[NSURL fileURLWithPath:[folder stringByAppendingPathComponent:name]]].identifier;
+    };
+    XCTAssertEqualObjects(modeOf(@"Model._ORDER"), @"_order_first", @"case ignored");
+    XCTAssertEqualObjects(modeOf(@"data/Model._order"), @"_order_shell", @"the longest pattern, on the path");
+    XCTAssertEqualObjects(modeOf(@"two.cfg"), @"xml");
+    XCTAssertEqualObjects(modeOf(@"a.ini"), @"xml");
+    XCTAssertNotEqualObjects(modeOf(@"x.ini"), @"xml");
+    XCTAssertEqualObjects(modeOf(@"package.json"), @"json", @"a mode no one has: as if not given");
+    [reg setFileAssociations:nil ofFolderURL:[NSURL fileURLWithPath:folder]];
+    XCTAssertEqualObjects(modeOf(@"Model._order"), @"_order_last");
+}
+
+/// The user's files.associations (a nil folder's) are every file's; a
+/// folder's win for a glob both have. A document whose mode its file gave
+/// follows them; one given a mode, or set one, keeps it.
+- (void)testUsersAssociationsMergeWithAFoldersAndDocumentsFollowThem {
+    UDLanguageModeRegistry *reg = [UDLanguageModeRegistry sharedRegistry];
+    NSURL *folder = [NSURL fileURLWithPath:@"/nowhere/_user_folder"];
+    NSURL *inside = [folder URLByAppendingPathComponent:@"data._user"], *outside = [NSURL fileURLWithPath:@"/elsewhere/data._user"];
+    UDCodeDocument *follows = [[UDCodeDocument alloc] initWithText:@"" fileURL:outside];
+    UDCodeDocument *given = [[UDCodeDocument alloc] initWithText:@"" fileURL:outside languageMode:[reg modeForIdentifier:@"json"]];
+    UDCodeDocument *picked = [[UDCodeDocument alloc] initWithText:@"" fileURL:outside];
+    picked.languageMode = [reg modeForIdentifier:@"markdown"];
+    XCTAssertEqualObjects(follows.languageMode.identifier, @"plaintext");
+
+    [reg setFileAssociations:@{ @"*._user": @"xml", @"data.*": @"yaml" } ofFolderURL:nil];
+    [reg setFileAssociations:@{ @"*._user": @"json" } ofFolderURL:folder];
+    XCTAssertEqualObjects([reg modeForFileURL:outside].identifier, @"xml", @"the longest of the user's");
+    XCTAssertEqualObjects([reg modeForFileURL:inside].identifier, @"json", @"the folder's for a glob both have");
+    [reg setFileAssociations:@{ @"data*._user": @"markdown" } ofFolderURL:folder];
+    XCTAssertEqualObjects([reg modeForFileURL:inside].identifier, @"markdown", @"the user's and the folder's merged, the longest");
+    XCTAssertEqualObjects(follows.languageMode.identifier, @"xml", @"follows");
+    XCTAssertEqualObjects(given.languageMode.identifier, @"json");
+    XCTAssertEqualObjects(picked.languageMode.identifier, @"markdown");
+
+    [reg setFileAssociations:nil ofFolderURL:nil];
+    [reg setFileAssociations:nil ofFolderURL:folder];
+    XCTAssertEqualObjects(follows.languageMode.identifier, @"plaintext");
 }
 
 - (void)testLookupByExtension_md {

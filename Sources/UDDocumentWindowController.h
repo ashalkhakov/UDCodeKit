@@ -19,7 +19,7 @@
 #import <Cocoa/Cocoa.h>
 
 @class UDDebugSession, UDBreakpointStore, UDProject, UDFileNavigatorViewController, UDBuildRunner, UDProjectSettingsController,
-       UDTasks, UDSearchResultsViewController, UDOpenQuicklyController, UDLinkedEditing, UDIssuePopupController, UDTerminalViewController, UDTest, UDTestCatalog, UDTestNavigatorViewController;
+       UDTasks, UDSearchResultsViewController, UDOpenQuicklyController, UDQuickPickController, UDLinkedEditing, UDIssuePopupController, UDTerminalViewController, UDTest, UDTestCatalog, UDTestNavigatorViewController;
 @protocol UDSourceControl;
 
 NS_ASSUME_NONNULL_BEGIN
@@ -47,6 +47,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// -workbench:runDocument:…).
 - (IBAction)runDocument:(nullable id)sender;
 - (IBAction)runAllOfDocument:(nullable id)sender;
+
+/// The window VS Code opens a file from outside in (Finder, the Dock,
+/// `open -a`, the command line): the project window whose folder holds it,
+/// the innermost; else the frontmost window; nil when there is none.
++ (nullable instancetype)windowControllerForFileURL:(NSURL *)url;
 
 /// Present an NSOpenPanel and open each selected file in a new tab.
 - (IBAction)openFileInNewTab:(nullable id)sender;
@@ -131,6 +136,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)findReferences:(nullable id)sender;
 - (IBAction)openQuickly:(nullable id)sender;
 @property (nonatomic, strong, readonly, nullable) UDOpenQuicklyController *openQuickly;
+/// Change Language Mode (⌘K M), as VS Code's: a quick pick of the modes for
+/// the front text editor's document.
+- (IBAction)changeLanguageMode:(nullable id)sender;
+/// The quick pick showing, or last shown; nil: none yet.
+@property (nonatomic, strong, readonly, nullable) UDQuickPickController *quickPick;
 /// Rename Symbol: the symbol edited where it stands (Return: everywhere).
 - (IBAction)renameSymbol:(nullable id)sender;
 @property (nonatomic, readonly, nullable) UDLinkedEditing *renaming;

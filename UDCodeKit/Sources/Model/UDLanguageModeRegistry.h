@@ -30,6 +30,10 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// Posted when files.associations change (-setFileAssociations:ofFolderURL:),
+/// on the thread that changed them. object = the registry.
+UDCODEKIT_EXPORT NSNotificationName const UDLanguageModeAssociationsDidChangeNotification;
+
 @interface UDLanguageModeRegistry : NSObject
 
 // ---------------------------------------------------------------------------
@@ -69,18 +73,29 @@ NS_ASSUME_NONNULL_BEGIN
 /// Returns the mode registered for @c identifier, or the plaintext fallback.
 - (UDLanguageMode *)modeForIdentifier:(NSString *)identifier;
 
-/// Returns the mode associated with the given file extension (case-insensitive,
-/// no leading dot), or the plaintext fallback. Of several modes for it, the
-/// last registered of those with no -firstLine.
+/// The last registered mode for @a extension (case ignored, no leading
+/// dot), else the plaintext fallback.
 - (UDLanguageMode *)modeForFileExtension:(NSString *)extension;
 
-/// The mode of the file at @a fileURL: one for its whole name, else for its
-/// extension; the plaintext fallback for neither. Of several, the last
-/// registered whose -firstLine the file's first line matches, else as
-/// -modeForFileExtension:. The file is read for its first line only then.
+/// The mode of the file at @a fileURL, in VS Code's order: the one its
+/// folder's files.associations give it; else the last registered for its
+/// whole name (case ignored); else for the longest extension its name ends
+/// with; else, only then, the last registered whose -firstLine its first
+/// line matches (the file read for it); else the plaintext fallback.
 - (UDLanguageMode *)modeForFileURL:(nullable NSURL *)fileURL;
-/// The same for @a text, the file's text.
+/// The same, @a text the file's text.
 - (UDLanguageMode *)modeForFileURL:(nullable NSURL *)fileURL text:(nullable NSString *)text;
+
+/// The files under @a folderURL given a mode by @a associations, VS Code's
+/// files.associations (a glob, the file's name's or, with a /, its path's,
+/// to a mode's identifier) from the folder's .vscode/settings.json; with a
+/// nil folder, every file's, from the user's settings. nil associations:
+/// none. A file has the user's and its innermost folder's, the folder's
+/// for a glob both have.
+- (void)setFileAssociations:(nullable NSDictionary<NSString *, NSString *> *)associations ofFolderURL:(nullable NSURL *)folderURL;
+/// Every mode, by display name (case ignored), as VS Code's language
+/// picker lists them.
+@property (nonatomic, readonly) NSArray<UDLanguageMode *> *modesByName;
 
 // ---------------------------------------------------------------------------
 // MARK: - Enumeration

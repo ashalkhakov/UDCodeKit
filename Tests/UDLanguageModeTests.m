@@ -305,7 +305,7 @@
     [[NSFileManager defaultManager] createDirectoryAtPath:[folder stringByAppendingPathComponent:@".vscode"] withIntermediateDirectories:YES attributes:nil error:NULL];
     [@"{ \"files.associations\": { \"*-gnustep.plist\": \"property-list\", // GNUstep's\n } }"
         writeToFile:[folder stringByAppendingPathComponent:@".vscode/settings.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
-    NSDictionary *associations = [[UDTasks alloc] initWithFolderURL:[NSURL fileURLWithPath:folder] currentFileURL:nil].fileAssociations;
+    NSDictionary *associations = [UDSettingsFile settingsOfFolderURL:[NSURL fileURLWithPath:folder]].fileAssociations;
     XCTAssertEqualObjects(associations, @{ @"*-gnustep.plist": @"property-list" });
     [reg setFileAssociations:associations ofFolderURL:[NSURL fileURLWithPath:folder]];
     NSURL *old = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"Info-gnustep.plist"]];
@@ -361,6 +361,34 @@ static UDLanguageMode *UDTestModeFor(NSString *identifier, NSArray<NSString *> *
     XCTAssertEqualObjects(modeOf(@"package.json"), @"json", @"a mode no one has: as if not given");
     [reg setFileAssociations:nil ofFolderURL:[NSURL fileURLWithPath:folder]];
     XCTAssertEqualObjects(modeOf(@"Model._order"), @"_order_last");
+}
+
+/// The user's files.associations (a nil folder's) are every file's; a
+/// folder's win for a glob both have. A document whose mode its file gave
+/// follows them; one given a mode, or set one, keeps it.
+- (void)testUsersAssociationsMergeWithAFoldersAndDocumentsFollowThem {
+    UDLanguageModeRegistry *reg = [UDLanguageModeRegistry sharedRegistry];
+    NSURL *folder = [NSURL fileURLWithPath:@"/nowhere/_user_folder"];
+    NSURL *inside = [folder URLByAppendingPathComponent:@"data._user"], *outside = [NSURL fileURLWithPath:@"/elsewhere/data._user"];
+    UDCodeDocument *follows = [[UDCodeDocument alloc] initWithText:@"" fileURL:outside];
+    UDCodeDocument *given = [[UDCodeDocument alloc] initWithText:@"" fileURL:outside languageMode:[reg modeForIdentifier:@"json"]];
+    UDCodeDocument *picked = [[UDCodeDocument alloc] initWithText:@"" fileURL:outside];
+    picked.languageMode = [reg modeForIdentifier:@"markdown"];
+    XCTAssertEqualObjects(follows.languageMode.identifier, @"plaintext");
+
+    [reg setFileAssociations:@{ @"*._user": @"xml", @"data.*": @"yaml" } ofFolderURL:nil];
+    [reg setFileAssociations:@{ @"*._user": @"json" } ofFolderURL:folder];
+    XCTAssertEqualObjects([reg modeForFileURL:outside].identifier, @"xml", @"the longest of the user's");
+    XCTAssertEqualObjects([reg modeForFileURL:inside].identifier, @"json", @"the folder's for a glob both have");
+    [reg setFileAssociations:@{ @"data*._user": @"markdown" } ofFolderURL:folder];
+    XCTAssertEqualObjects([reg modeForFileURL:inside].identifier, @"markdown", @"the user's and the folder's merged, the longest");
+    XCTAssertEqualObjects(follows.languageMode.identifier, @"xml", @"follows");
+    XCTAssertEqualObjects(given.languageMode.identifier, @"json");
+    XCTAssertEqualObjects(picked.languageMode.identifier, @"markdown");
+
+    [reg setFileAssociations:nil ofFolderURL:nil];
+    [reg setFileAssociations:nil ofFolderURL:folder];
+    XCTAssertEqualObjects(follows.languageMode.identifier, @"plaintext");
 }
 
 - (void)testLookupByExtension_md {

@@ -149,11 +149,6 @@ static NSString * const UDVSCodePlatformKey = @"linux";
 // MARK: - Variables
 // ---------------------------------------------------------------------------
 
-- (NSDictionary<NSString *, NSString *> *)fileAssociations {
-    id associations = _settings[@"files.associations"];
-    return [associations isKindOfClass:[NSDictionary class]] ? associations : @{};
-}
-
 - (NSString *)substitute:(NSString *)text {
     if (![text isKindOfClass:[NSString class]] || [text rangeOfString:@"${"].location == NSNotFound) return text;
     NSString *folder = _folderURL.path;

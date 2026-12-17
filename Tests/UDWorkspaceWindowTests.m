@@ -23,7 +23,7 @@ static NSString * const UDSavedPanes = @"UDPaneSplit UDCode Workspace";
 @property (nonatomic, weak) NSTableView        *filesTable;
 @property (nonatomic, weak) NSView             *issuesHost;
 @property (nonatomic, weak) NSTextField        *inspectorName;
-@property (nonatomic, weak) NSTextField        *inspectorLanguage;
+@property (nonatomic, weak) NSButton           *inspectorLanguage;
 @property (nonatomic, weak) NSTextField        *inspectorLines;
 - (IBAction)toggleNavigator:(id)sender;
 - (IBAction)toggleInspector:(id)sender;
@@ -157,7 +157,7 @@ static NSString * const UDSavedPanes = @"UDPaneSplit UDCode Workspace";
     // Choosing a file selects its tab, and the inspector shows it.
     [_controller.filesTable selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
     XCTAssertEqual(tabs.selectedItem, tabs.items.firstObject);
-    XCTAssertEqualObjects(_controller.inspectorLanguage.stringValue, @"JSON");
+    XCTAssertEqualObjects(_controller.inspectorLanguage.title, @"JSON");
 
     // Typing marks the tab dirty.
     UDCodeEditorViewController *editor = (UDCodeEditorViewController *)[tabs viewControllerForItem:tabs.selectedItem];

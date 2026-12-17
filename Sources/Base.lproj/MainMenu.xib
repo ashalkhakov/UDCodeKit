@@ -729,6 +729,13 @@
                                     <action selector="fixIssue:" target="-1" id="UDM-fix-a"/>
                                 </connections>
                             </menuItem>
+                            <menuItem isSeparatorItem="YES" id="UDM-language-separator"/>
+                            <menuItem title="Change Language Mode…" id="UDM-language-mode">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="changeLanguageMode:" target="-1" id="UDM-language-mode-a"/>
+                                </connections>
+                            </menuItem>
                         </items>
                     </menu>
                 </menuItem>

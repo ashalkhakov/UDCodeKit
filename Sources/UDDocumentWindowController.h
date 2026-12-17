@@ -19,7 +19,7 @@
 #import <Cocoa/Cocoa.h>
 
 @class UDDebugSession, UDBreakpointStore, UDProject, UDFileNavigatorViewController, UDBuildRunner, UDProjectSettingsController,
-       UDTasks, UDSearchResultsViewController, UDOpenQuicklyController, UDLinkedEditing, UDIssuePopupController, UDTerminalViewController, UDTest, UDTestCatalog, UDTestNavigatorViewController;
+       UDTasks, UDSearchResultsViewController, UDOpenQuicklyController, UDQuickPickController, UDLinkedEditing, UDIssuePopupController, UDTerminalViewController, UDTest, UDTestCatalog, UDTestNavigatorViewController;
 @protocol UDSourceControl;
 
 NS_ASSUME_NONNULL_BEGIN
@@ -131,6 +131,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)findReferences:(nullable id)sender;
 - (IBAction)openQuickly:(nullable id)sender;
 @property (nonatomic, strong, readonly, nullable) UDOpenQuicklyController *openQuickly;
+/// Change Language Mode (⌘K M), as VS Code's: a quick pick of the modes for
+/// the front text editor's document.
+- (IBAction)changeLanguageMode:(nullable id)sender;
+/// The quick pick showing, or last shown; nil: none yet.
+@property (nonatomic, strong, readonly, nullable) UDQuickPickController *quickPick;
 /// Rename Symbol: the symbol edited where it stands (Return: everywhere).
 - (IBAction)renameSymbol:(nullable id)sender;
 @property (nonatomic, readonly, nullable) UDLinkedEditing *renaming;

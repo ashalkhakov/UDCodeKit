@@ -7,6 +7,8 @@
 #import "UDInstalledExtensions.h"
 #import "UDExtensionUpdates.h"
 #import "UDPaths.h"
+
+NSNotificationName const UDLanguageModeAssociationsDidChangeNotification = @"UDLanguageModeAssociationsDidChangeNotification";
 #ifdef _WIN32
 #include <windows.h>
 
@@ -153,7 +155,7 @@ static NSDictionary<NSString *, NSString *> *sDefaultTexts(void) {
     NSMutableDictionary      *_byIdentifier;      // NSMutableDictionary<NSString *, UDLanguageMode *>
     NSMutableDictionary      *_byExtension;       // NSMutableDictionary<NSString *, NSMutableArray<UDLanguageMode *> *>, in registration order
     NSMutableDictionary      *_byFileName;        // whole names, lowercased, as _byExtension
-    // Each folder's files.associations: NSMutableDictionary<NSString *, NSArray<@[pattern, regex, identifier]> *>
+    // Each folder's files.associations, the user's under "": NSMutableDictionary<NSString *, NSArray<@[glob, regex, identifier]> *>
     NSMutableDictionary      *_associations;
     UDLanguageMode           *_plaintextFallback;
     // Extension records in load order — used for deterministic reverse-order unload.
@@ -757,7 +759,7 @@ static NSRegularExpression *UDRegexOfGlob(NSString *glob) {
     return [NSRegularExpression regularExpressionWithPattern:pattern options:NSRegularExpressionCaseInsensitive error:NULL];
 }
 
-- (void)setFileAssociations:(nullable NSDictionary<NSString *, NSString *> *)associations ofFolderURL:(NSURL *)folderURL {
+- (void)setFileAssociations:(nullable NSDictionary<NSString *, NSString *> *)associations ofFolderURL:(nullable NSURL *)folderURL {
     NSMutableArray *compiled = [NSMutableArray array];
     for (NSString *glob in associations) {
         NSString *identifier = associations[glob];
@@ -765,26 +767,34 @@ static NSRegularExpression *UDRegexOfGlob(NSString *glob) {
         NSRegularExpression *regex = UDRegexOfGlob(glob);
         if (regex) [compiled addObject:@[ glob, regex, identifier ]];
     }
-    NSString *folder = folderURL.URLByStandardizingPath.path;
-    if (!folder.length) return;
+    NSString *folder = folderURL ? folderURL.URLByStandardizingPath.path : @"";
+    if (folderURL && !folder.length) return;
     dispatch_barrier_sync(_queue, ^{
         self->_associations[folder] = compiled.count ? compiled : nil;
     });
+    [[NSNotificationCenter defaultCenter] postNotificationName:UDLanguageModeAssociationsDidChangeNotification object:self];
 }
 
 /// The language identifier files.associations give the file at @a path:
-/// those of the innermost folder holding it, the longest pattern that
-/// matches (one with a / against the path, any other against the name), as
-/// VS Code's. nil: none. On the queue.
+/// the user's and the innermost folder's holding it, the folder's for a glob
+/// both have (VS Code's settings merged); of those, the longest glob that
+/// matches (one with a / against the path, any other against the name).
+/// nil: none. On the queue.
 - (nullable NSString *)_associatedIdentifierOfPath:(NSString *)path {
     NSString *folder = nil;
     for (NSString *candidate in _associations) {
+        if (!candidate.length) continue;
         NSString *prefix = [candidate hasSuffix:@"/"] ? candidate : [candidate stringByAppendingString:@"/"];
         if ([path hasPrefix:prefix] && candidate.length > folder.length) folder = candidate;
     }
-    if (!folder) return nil;
+    NSMutableArray *associations = [NSMutableArray arrayWithArray:folder ? _associations[folder] : @[]];
+    NSMutableSet *globs = [NSMutableSet set];
+    for (NSArray *association in associations) [globs addObject:association[0]];
+    for (NSArray *association in _associations[@""]) {
+        if (![globs containsObject:association[0]]) [associations addObject:association];
+    }
     NSString *name = path.lastPathComponent, *matched = nil, *identifier = nil;
-    for (NSArray *association in _associations[folder]) {
+    for (NSArray *association in associations) {
         NSString *glob = association[0];
         if (matched && glob.length <= matched.length) continue;
         NSString *target = [glob containsString:@"/"] ? path : name;
@@ -806,6 +816,12 @@ static NSRegularExpression *UDRegexOfGlob(NSString *glob) {
         result = [self->_modes copy];
     });
     return result;
+}
+
+- (NSArray<UDLanguageMode *> *)modesByName {
+    return [self.allModes sortedArrayUsingComparator:^NSComparisonResult(UDLanguageMode *a, UDLanguageMode *b) {
+        return [a.displayName caseInsensitiveCompare:b.displayName];
+    }];
 }
 
 @end

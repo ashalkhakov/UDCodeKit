@@ -38,6 +38,10 @@ UDCODEKIT_EXPORT NSNotificationName const UDCodeDocumentTextDidChangeNotificatio
 /// object = the UDCodeDocument, now of its fileURL.
 UDCODEKIT_EXPORT NSNotificationName const UDCodeDocumentFileURLDidChangeNotification;
 
+/// Posted when the document is given another language mode (Change
+/// Language Mode). object = the UDCodeDocument.
+UDCODEKIT_EXPORT NSNotificationName const UDCodeDocumentLanguageModeDidChangeNotification;
+
 /// Pure-Foundation model for a single open text document.
 @interface UDCodeDocument : NSObject
 
@@ -81,10 +85,11 @@ UDCODEKIT_EXPORT NSNotificationName const UDCodeDocumentFileURLDidChangeNotifica
 @property (nonatomic, strong, readonly) UDDiagnosticStore *diagnosticStore;
 
 /// The language mode (bundle) active for this document.
-/// Determined automatically from the file extension on initialisation and
-/// when the file URL changes.  Defaults to the plaintext fallback for
-/// unknown or nil file URLs.
-@property (nonatomic, strong, readonly) UDLanguageMode *languageMode;
+/// The one it was made with, else the one its file is given (see the
+/// initialisers), given again when files.associations change; set (Change
+/// Language Mode, as VS Code's setLanguageId), it is that until it is
+/// closed, kept nowhere.
+@property (nonatomic, strong) UDLanguageMode *languageMode;
 
 /// YES when the document has in-memory changes not yet written to fileURL.
 /// Automatically set to YES after any text edit; cleared by -saveToURL:error:.

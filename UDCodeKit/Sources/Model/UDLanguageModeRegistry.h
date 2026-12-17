@@ -30,6 +30,10 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// Posted when files.associations change (-setFileAssociations:ofFolderURL:),
+/// on the thread that changed them. object = the registry.
+UDCODEKIT_EXPORT NSNotificationName const UDLanguageModeAssociationsDidChangeNotification;
+
 @interface UDLanguageModeRegistry : NSObject
 
 // ---------------------------------------------------------------------------
@@ -84,9 +88,14 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// The files under @a folderURL given a mode by @a associations, VS Code's
 /// files.associations (a glob, the file's name's or, with a /, its path's,
-/// to a mode's identifier) from the folder's .vscode/settings.json; nil:
-/// none. The innermost folder's are a file's.
-- (void)setFileAssociations:(nullable NSDictionary<NSString *, NSString *> *)associations ofFolderURL:(NSURL *)folderURL;
+/// to a mode's identifier) from the folder's .vscode/settings.json; with a
+/// nil folder, every file's, from the user's settings. nil associations:
+/// none. A file has the user's and its innermost folder's, the folder's
+/// for a glob both have.
+- (void)setFileAssociations:(nullable NSDictionary<NSString *, NSString *> *)associations ofFolderURL:(nullable NSURL *)folderURL;
+/// Every mode, by display name (case ignored), as VS Code's language
+/// picker lists them.
+@property (nonatomic, readonly) NSArray<UDLanguageMode *> *modesByName;
 
 // ---------------------------------------------------------------------------
 // MARK: - Enumeration

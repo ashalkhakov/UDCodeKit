@@ -61,9 +61,10 @@ tree-sitter-<lang>/
 | XML          | `xml`       | `.xml` `.xsl` `.svg` `.rss` `.plist`¹  | https://github.com/tree-sitter-grammars/tree-sitter-xml     |
 | YAML         | `yaml`      | `.yaml` `.yml`                         | https://github.com/tree-sitter-grammars/tree-sitter-yaml    |
 
-¹ A file's mode is VS Code's: the one its folder's `.vscode/settings.json`
-`files.associations` gives it (a glob, matched against its name, or with a
-`/` its path), else the last registered for its whole name, else for its
+¹ A file's mode is VS Code's: the one `files.associations` gives it (a glob,
+matched against its name, or with a `/` its path; your settings.json's and
+its folder's `.vscode/settings.json`'s, the folder's for a glob both have),
+else the last registered for its whole name, else for its
 extension; a LanguageInfo.plist `firstLine` pattern only for a file none of
 those is for. So every `.plist` is XML's; an old-style one (GNUstep's) is
 Property List's by an association: `"files.associations": { "*-gnustep.plist":

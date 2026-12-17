@@ -11,8 +11,10 @@
 #import "UDDocument.h"
 #import <UDCodeKit/UDCodeKit.h>
 
-@interface AppDelegate ()
+@interface AppDelegate () <UDFileWatcherDelegate>
 @property (nonatomic, strong) UDUpdater *updater;
+/// The user's settings.json's folder, watched for its files.associations.
+@property (nonatomic, strong, nullable) UDFileWatcher *userSettingsWatcher;
 @property (nonatomic, strong, nullable) UDPreferencesController *preferences;
 @property (nonatomic, strong, nullable) UDExtensionsWindowController *extensionsWindow;
 @end
@@ -31,6 +33,27 @@
     self.updater = [[UDUpdater alloc] initStarting:!testing];
     // the extensions' own (their feeds), once a day
     if (!testing) [[UDExtensionUpdates sharedUpdates] checkAtStart];
+    // the user's files.associations, before a file opens (not a test's:
+    // those are the user's, not the test's)
+    if (!testing) [self _watchUserSettings];
+}
+
+/// The user's settings.json (VS Code's User folder's, UDCode's own) read
+/// for its files.associations, and again whenever its folder changes.
+- (void)_watchUserSettings {
+    NSURL *folder = [UDSettingsFile userSettings].URL.URLByDeletingLastPathComponent;
+    [[NSFileManager defaultManager] createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:NULL];
+    self.userSettingsWatcher = [[UDFileWatcher alloc] initWithFolderURL:folder ignoredNames:nil];
+    self.userSettingsWatcher.delegate = self;
+    [self _readUserSettings];
+}
+
+- (void)_readUserSettings {
+    [[UDLanguageModeRegistry sharedRegistry] setFileAssociations:[UDSettingsFile userSettings].fileAssociations ofFolderURL:nil];
+}
+
+- (void)fileWatcher:(UDFileWatcher *)watcher didSeeChangesAtPaths:(NSSet<NSString *> *)paths {
+    [self _readUserSettings];
 }
 
 - (IBAction)showPreferences:(id)sender {

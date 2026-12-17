@@ -75,15 +75,16 @@ pinned commits the first time):
   keys described, likely slips offered a fix; its changes are edits of the text, so comments, layout
   and order stay and undo is the text's; old-style, XML and binary lists
   (from [PlistEditor](https://github.com/nu-gap/PlistEditor)'s model). A
-  `.plist` is XML's text, as in VS Code; `files.associations` in a folder's
-  `.vscode/settings.json` gives old-style ones Property List's.
+  `.plist` is XML's text, as in VS Code; `files.associations` (Change
+  Language Mode › Configure File Association) gives old-style ones Property
+  List's.
 - **Extensions**: modes from the projects that own them (ORM2, XForms,
   RDL…), installed into your home folder as VS Code's are: `.udcx`
   packages, `UDCode --install-extension`, UDCode > Extensions…
   ([extensions](docs/extensions.md)).
 - **More**: Code Review and comparing files side by side (VS Code's diff
   editor); a terminal; the Issues, Find, Test, Debug and Breakpoint
-  navigators; Open Quickly.
+  navigators; Open Quickly; Change Language Mode (⌘K M).
 - **Checked**: about 320 tests on every push, on macOS, Linux (x86_64 and
   aarch64) and Windows; the database drivers against real PostgreSQL, MySQL
   and MariaDB servers on Linux.
@@ -92,8 +93,9 @@ pinned commits the first time):
 
 - **One folder a window**: no multi-root workspaces yet.
 - **Settings**: a project's own (`.udcode/settings.json`, `tasks.json`,
-  `launch.json`); no user or workspace settings layer yet
-  ([#30](https://github.com/ashalkhakov/UDCodeKit/issues/30)).
+  `launch.json`) and `files.associations` (yours and the folder's
+  `.vscode/settings.json`); no user or workspace settings layer for the rest
+  yet ([#30](https://github.com/ashalkhakov/UDCodeKit/issues/30)).
 - **Databases**: everyday work only — editing rows and a query builder are
   on their way
   ([#54](https://github.com/ashalkhakov/UDCodeKit/issues/54)); administration

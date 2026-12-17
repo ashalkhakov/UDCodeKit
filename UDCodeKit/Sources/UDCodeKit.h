@@ -106,6 +106,8 @@
 #import <UDCodeKit/UDSearchResultsViewController.h>
 #import <UDCodeKit/UDWorkspaceEdit.h>
 #import <UDCodeKit/UDTasks.h>
+#import <UDCodeKit/UDSettingsFile.h>
+#import <UDCodeKit/UDQuickPickController.h>
 #import <UDCodeKit/UDFileWatcher.h>
 #import <UDCodeKit/UDProjectSettingsController.h>
 #import <UDCodeKit/UDPreferencesController.h>

@@ -96,20 +96,20 @@
         NSUInteger json = [languages indexOfObject:@"JSON"], xml = [languages indexOfObject:@"XML"];
         XCTAssertEqualObjects(items[3 + json].descriptionText, @"(json) - Configured Language");
         XCTAssertEqualObjects(items[3 + xml].descriptionText, @"(xml)");
-        [self pick:@"XML"];
+        [self pick:@"YAML"];
     }];
-    XCTAssertEqualObjects(document.languageMode.identifier, @"xml");
+    XCTAssertEqualObjects(document.languageMode.identifier, @"yaml");
     UDCodeEditorViewController *after = [self frontEditor];
     XCTAssertTrue([after isKindOfClass:[UDCodeEditorViewController class]]);
     XCTAssertNotEqual(after, before, @"the tab's editor made again");
     XCTAssertEqualObjects(after.textView.string, @"{ \"a\": 1 }\n");
-    XCTAssertEqualObjects(_controller.inspectorLanguage.title, @"XML");
+    XCTAssertEqualObjects(_controller.inspectorLanguage.title, @"YAML");
 
     [self changeLanguageModeThen:^(UDQuickPickController *picker) { [self pick:@"Auto Detect"]; }];
     XCTAssertEqualObjects(document.languageMode.identifier, @"json", @"its file's");
 
     [self changeLanguageModeThen:^(UDQuickPickController *picker) { [self pick:@"Plain Text"]; }];
-    [[UDLanguageModeRegistry sharedRegistry] setFileAssociations:@{ @"*.json": @"xml" } ofFolderURL:[NSURL fileURLWithPath:_folder]];
+    [[UDLanguageModeRegistry sharedRegistry] setFileAssociations:@{ @"*.json": @"yaml" } ofFolderURL:[NSURL fileURLWithPath:_folder]];
     XCTAssertEqualObjects(document.languageMode.identifier, @"plaintext", @"a mode picked stays");
 }
 
@@ -124,7 +124,7 @@
             XCTAssertEqualObjects(picker.placeholder, @"Select Language Mode to Associate with '.json'");
             NSUInteger json = [[picker.items valueForKey:@"label"] indexOfObject:@"JSON"];
             XCTAssertEqualObjects(picker.items[json].descriptionText, @"Current Association");
-            [self pick:@"XML"];
+            [self pick:@"YAML"];
             associated = YES;
         }];
     }];
@@ -133,10 +133,10 @@
 
     NSString *settings = [NSString stringWithContentsOfFile:[_folder stringByAppendingPathComponent:@".vscode/settings.json"]
                                                    encoding:NSUTF8StringEncoding error:NULL];
-    XCTAssertEqualObjects(settings, @"{\n    // this folder's\n    \"files.associations\": { \"*.json\": \"xml\" }\n}\n",
+    XCTAssertEqualObjects(settings, @"{\n    // this folder's\n    \"files.associations\": { \"*.json\": \"yaml\" }\n}\n",
                           @"the folder's, as it has *.json; its comment kept");
-    XCTAssertEqualObjects(document.languageMode.identifier, @"xml", @"its file's mode follows");
-    XCTAssertEqualObjects(_controller.inspectorLanguage.title, @"XML");
+    XCTAssertEqualObjects(document.languageMode.identifier, @"yaml", @"its file's mode follows");
+    XCTAssertEqualObjects(_controller.inspectorLanguage.title, @"YAML");
 }
 
 - (void)testCommandKThenMChangesTheLanguageMode {

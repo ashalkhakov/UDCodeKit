@@ -152,7 +152,17 @@ UDCODEKIT_EXPORT NSString * const UDDebugSessionOutputCategoryKey;
 
 @property (nonatomic, weak, nullable) id<UDDebugSessionDelegate> delegate;
 @property (nonatomic, readonly) DAPClient *client;
-@property (nonatomic, readonly) UDBreakpointStore *breakpoints;
+/// The breakpoints it sends, and the store that holds it while it runs
+/// (and, ended, for its console): not retained.
+@property (nonatomic, readonly, weak) UDBreakpointStore *breakpoints;
+
+/// What the debug navigator and the debug bar call it (the scheme's or the
+/// program's name; VS Code's configuration name): the adapterID unless set.
+/// One a running session has already gets " 2", " 3".
+@property (nonatomic, copy) NSString *name;
+/// Launched with noDebug (VS Code's Run Without Debugging): its breakpoints
+/// are not sent.
+@property (nonatomic, readonly, getter=isNoDebug) BOOL noDebug;
 
 /// initialize's adapterID (the adapter's type: "udscript", say); "udcodekit"
 /// unless set before launching.

@@ -141,7 +141,7 @@ FOUNDATION_EXPORT NSNotificationName const UDCodeEditorPreviewDidChangeNotificat
 /// The debug hover, once shown.
 @property (nonatomic, strong, readonly, nullable) UDDebugHoverViewController *debugHover;
 
-/// While the store's session is stopped (UDBreakpointStore.debugSession):
+/// While the store's session is stopped (UDBreakpointStore.focusedSession):
 /// Run to Cursor (VS Code's), Jump to Cursor (when the adapter has
 /// gotoTargets), at the caret's line; Add to Watch, the selection or the
 /// expression at the caret. The text's context menu has them (from this

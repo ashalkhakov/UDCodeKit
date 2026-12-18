@@ -595,9 +595,9 @@ static NSArray<NSString *> *UDLinesOfText(NSString *text) {
 // MARK: - The debugger in the text: hover, Run to Cursor, Add to Watch
 // ---------------------------------------------------------------------------
 
-/// The store's session, while it has not ended.
+/// The store's focused session, while it has not ended.
 - (nullable UDDebugSession *)_liveSession {
-    UDDebugSession *session = _breakpointStore.debugSession;
+    UDDebugSession *session = _breakpointStore.focusedSession;
     return session.state == UDDebugSessionStateEnded ? nil : session;
 }
 

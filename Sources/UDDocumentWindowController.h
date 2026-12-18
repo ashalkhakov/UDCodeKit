@@ -162,7 +162,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// "UDCode Debugger <the workspace's path, or Untitled>".
 @property (nonatomic, strong, readonly) UDBreakpointStore *breakpoints;
 
-/// The session Debug > Run started last (kept when it ends, for its console).
+/// The focused session (the breakpoints' focusedSession): the one the debug
+/// bar and area show, kept when it ends while none other runs, for its
+/// console. Run while sessions run asks, as Xcode does, whether to stop them
+/// or add another; every running one is in the debug navigator.
 @property (nonatomic, strong, readonly, nullable) UDDebugSession *debugSession;
 
 /// The adapter Debug > Run starts for a language whose grammar bundle has

@@ -12,10 +12,10 @@ do not work it out again.
 | Role | Here |
 |---|---|
 | **Information holder** knows facts and answers questions about them | `UDTextModel` (the text), `UDLanguageMode` (a language), `UDSyntaxNode` (a parse), `UDPlistItem` (a property list), `UDSettingsFile` (a settings.json), `UDScheme` (what a folder builds and runs) |
-| **Structurer** keeps objects and the links between them | `UDLanguageModeRegistry`, `UDCodeDocument` (a file's text, mode and custom document), `UDProject` (a folder's settings, build systems and schemes) |
+| **Structurer** keeps objects and the links between them | `UDLanguageModeRegistry`, `UDCodeDocument` (a file's text, mode and custom document), `UDProject` (a folder's settings, build systems and schemes), `UDBreakpointStore` (a window's breakpoints and debug sessions) |
 | **Service provider** does one kind of work on request | `UDPlistKeyInfo` |
-| **Coordinator** turns a request into others' work, deciding little | `UDPlistTextDocument`, `UDPlistBinaryDocument` |
-| **Controller** decides how a view answers the user | `UDDocumentWindowController`, `UDQuickPickController`, `UDPlistEditorViewController` |
+| **Coordinator** turns a request into others' work, deciding little | `UDPlistTextDocument`, `UDPlistBinaryDocument`, `UDDebugSession` (the views' requests to a debug adapter, its events to the store) |
+| **Controller** decides how a view answers the user | `UDDocumentWindowController`, `UDQuickPickController`, `UDPlistEditorViewController`, `UDDebugNavigatorViewController`, `UDDebugBarViewController` |
 | **Interfacer** connects UDCodeKit to what is outside it | the extensions' principal classes (`UDExtension`: `UDPlistPlugin`, the grammar bundles'), the build systems (`UDBuildSystem`: `UDXcodeBuildSystem`, `UDGNUstepMakeBuildSystem`, …: each a build tool) |
 
 ## Where a responsibility goes
@@ -135,6 +135,46 @@ do not work it out again.
   one in effect, and tells the project the one chosen, keeping it with the
   folder; Build, Clean, Run and Test then use what the project says.
 - **Collaborates with:** `UDProject`, `UDScheme`.
+
+### Breakpoint store (`UDBreakpointStore`)
+- **Knows:** a window's breakpoints by file, each one's condition, hit
+  count and log message, and what each session's adapter said of it; the
+  watch expressions and exception filters; the sessions, running and ended,
+  and the focused one (VS Code's debug model and focused session).
+- **Decides:** whether a breakpoint shows bound (one session bound it, or
+  none said otherwise); a new session's name, apart from the running ones';
+  which session has the focus: the one started last, one that stops while
+  no frame has it, a stopped one when the focused one ends; where the green
+  line is (the focused session's selected frame).
+- **Does:** keeps breakpoints on their lines as open files are edited; posts
+  its changes; keeps itself in the user defaults.
+- **Collaborates with:** `UDDebugSession` (tells it of starts, stops, frames
+  and ends, and what its adapter bound), `UDTextModel` (decorations).
+
+### Debug session (`UDDebugSession`)
+- **Knows:** its adapter's client, state, threads and frames, the selected
+  frame and its scopes, the watches' values, its console, its name, whether
+  it runs without debugging.
+- **Decides:** nothing of the others: what it sends follows the protocol
+  and the adapter's capabilities.
+- **Does:** starts the adapter, sends the store's breakpoints (none when run
+  without debugging) and filters, steps, evaluates, stops.
+- **Collaborates with:** `DAPClient`, `UDBreakpointStore`, its delegate (shows
+  the selected frame's file).
+
+### Debugger views (`UDDebugNavigatorViewController`, `UDDebugBarViewController`, `UDDebugAreaViewController`)
+- **Know:** the store (navigator, bar) or the session (area) they show.
+- **Decide:** nothing of the debugging: choosing a process or a frame, or a
+  process in the bar's pop-up, sets the store's focused session; the buttons
+  and Stop's menu ask a session.
+- **Collaborate with:** `UDBreakpointStore`, `UDDebugSession`.
+
+### Document window (`UDDocumentWindowController`), running beside
+- **Does:** on Run while sessions run, asks Xcode's Stop or Add; Stop waits
+  for them to end before it runs; names a session after its scheme,
+  configuration or file; shows the focused session in the debug area and
+  every running one in the activity.
+- **Collaborates with:** `UDBreakpointStore` (the sessions, the focus).
 
 ### Language mode (`UDLanguageMode`)
 - **Knows:** its language's identifier, extensions, comments, brackets,

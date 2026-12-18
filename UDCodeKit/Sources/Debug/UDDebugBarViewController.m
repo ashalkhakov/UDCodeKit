@@ -5,7 +5,7 @@
 #import "UDDebugBarViewController.h"
 #import <objc/runtime.h>
 
-@interface UDDebugBarViewController ()
+@interface UDDebugBarViewController () <NSMenuDelegate>
 @property (nonatomic, weak) IBOutlet NSButton *continueButton;
 @property (nonatomic, weak) IBOutlet NSButton *stepOverButton;
 @property (nonatomic, weak) IBOutlet NSButton *stepIntoButton;
@@ -14,10 +14,13 @@
 @property (nonatomic, weak) IBOutlet NSButton *reverseContinueButton;
 @property (nonatomic, weak) IBOutlet NSButton *stopButton;
 @property (nonatomic, weak) IBOutlet NSTextField *statusLabel;
+@property (nonatomic, weak) IBOutlet NSPopUpButton *processPopUp;
+@property (nonatomic, strong) IBOutlet NSMenu *stopMenu;
 @end
 
 @implementation UDDebugBarViewController {
-    CGFloat _stopX, _statusX;      // where the XIB has them, the step back buttons showing
+    CGFloat _stopX, _processX, _statusX;   // where the XIB has them, the step back buttons showing
+    NSMenuItem *_stopItem;                 // the XIB's Stop “%@”, copied for each session
 }
 
 - (instancetype)init {
@@ -31,8 +34,27 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     _stopX = NSMinX(_stopButton.frame);
+    _processX = NSMinX(_processPopUp.frame);
     _statusX = NSMinX(_statusLabel.frame);
+    _stopItem = _stopMenu.itemArray.firstObject;
+    [_stopMenu removeAllItems];
     [self _update];
+}
+
+- (void)setBreakpoints:(UDBreakpointStore *)breakpoints {
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    if (_breakpoints) [center removeObserver:self name:UDBreakpointStoreDidChangeSessionsNotification object:_breakpoints];
+    _breakpoints = breakpoints;
+    if (breakpoints) {
+        [center addObserver:self selector:@selector(_sessionsDidChange:)
+                       name:UDBreakpointStoreDidChangeSessionsNotification object:breakpoints];
+    }
+    self.session = breakpoints.focusedSession;
+}
+
+- (void)_sessionsDidChange:(NSNotification *)note {
+    if (_breakpoints.focusedSession != _session) self.session = _breakpoints.focusedSession;
+    else [self _update];
 }
 
 - (void)setSession:(UDDebugSession *)session {
@@ -66,7 +88,36 @@
     _stepOutButton.enabled = session.canStep;
     _stopButton.enabled = session.canStop;
     _statusLabel.stringValue = [self _status];
+    [self _listProcesses];
     [self _showStepBack:session.client.supportsStepBack && session.state != UDDebugSessionStateEnded];
+}
+
+/// The running sessions in the pop-up, the focused one chosen.
+- (void)_listProcesses {
+    NSArray<UDDebugSession *> *sessions = _breakpoints.sessions ?: @[];
+    if (_session && ![sessions containsObject:_session]) sessions = [sessions arrayByAddingObject:_session];
+    [_processPopUp removeAllItems];
+    for (UDDebugSession *session in sessions) {
+        [_processPopUp addItemWithTitle:@""];
+        NSMenuItem *item = _processPopUp.lastItem;
+        item.title = session.name;
+        item.representedObject = session;
+    }
+    NSInteger chosen = _session ? [_processPopUp indexOfItemWithRepresentedObject:_session] : -1;
+    if (chosen >= 0) [_processPopUp selectItemAtIndex:chosen];
+    _processPopUp.hidden = sessions.count == 0;
+}
+
+/// Stop's menu, as it opens: a Stop for each running session.
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    if (menu != _stopMenu) return;
+    [menu removeAllItems];
+    for (UDDebugSession *session in _breakpoints.sessions ?: (_session.canStop ? @[ _session ] : @[])) {
+        NSMenuItem *item = [_stopItem copy];
+        item.title = [NSString stringWithFormat:_stopItem.title, session.name];
+        item.representedObject = session;
+        [menu addItem:item];
+    }
 }
 
 /// Step back and reverse continue, between step out and stop, or not
@@ -76,14 +127,16 @@
     _reverseContinueButton.hidden = !shown;
     _stepBackButton.enabled = _session.canStepBack;
     _reverseContinueButton.enabled = _session.canStepBack;
-    // Stop where step back is.
+    // Stop where step back is, the process and the status after it.
     CGFloat shift = shown ? 0.0 : _stopX - NSMinX(_stepBackButton.frame);
-    NSRect stop = _stopButton.frame, status = _statusLabel.frame;
+    NSRect stop = _stopButton.frame, process = _processPopUp.frame, status = _statusLabel.frame;
     stop.origin.x = _stopX - shift;
+    process.origin.x = _processX - shift;
     CGFloat right = NSMaxX(status);
-    status.origin.x = _statusX - shift;
+    status.origin.x = (_processPopUp.hidden ? _processX : _statusX) - shift;
     status.size.width = right - status.origin.x;
     _stopButton.frame = stop;
+    _processPopUp.frame = process;
     _statusLabel.frame = status;
 }
 
@@ -133,5 +186,17 @@
 - (IBAction)stepBack:(id)sender { [_session stepBack]; }
 - (IBAction)reverseContinue:(id)sender { [_session reverseContinue]; }
 - (IBAction)stop:(id)sender     { [_session stop]; }
+
+- (IBAction)chooseProcess:(id)sender {
+    UDDebugSession *session = [sender respondsToSelector:@selector(selectedItem)] ? [[sender selectedItem] representedObject] : nil;
+    if (![session isKindOfClass:[UDDebugSession class]]) return;
+    if (_breakpoints) _breakpoints.focusedSession = session;
+    else self.session = session;
+}
+
+- (IBAction)stopProcess:(id)sender {
+    UDDebugSession *session = [sender respondsToSelector:@selector(representedObject)] ? [sender representedObject] : nil;
+    if ([session isKindOfClass:[UDDebugSession class]]) [session stop];
+}
 
 @end

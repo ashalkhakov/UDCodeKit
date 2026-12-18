@@ -23,6 +23,7 @@
 #import "UDXCTestSources.h"
 #import "UDGNUstepMakeBuildSystem.h"
 #import "UDXcodeBuildSystem.h"
+#import <XCode/XCScheme.h>
 #import "UDXcodeGroups.h"
 #import "UDXcodeGroupsNavigator.h"
 #import "UDCMakeBuildSystem.h"
@@ -212,11 +213,14 @@ static Class UDPluginClass(NSString *name) {
                          @"Build settings for action build and target CalculatorTests:\n"
                          @"    FULL_PRODUCT_NAME = CalculatorTests.xctest\n"
                          @"    PRODUCT_TYPE = com.apple.product-type.bundle.unit-test\n";
-    XCTAssertEqualObjects([UDPlugin(UDXcodeBuildSystem) productOfBuildSettings:settings], @"/tmp/p/build/Debug/Calculator.app");
+    XCTAssertEqualObjects([UDPlugin(UDXcodeBuildSystem) productOfBuildSettings:settings target:nil], @"/tmp/p/build/Debug/Calculator.app");
+    XCTAssertEqualObjects([UDPlugin(UDXcodeBuildSystem) productOfBuildSettings:settings target:@"Calculator"], @"/tmp/p/build/Debug/Calculator.app",
+                          @"the scheme's runnable's");
+    XCTAssertNil([UDPlugin(UDXcodeBuildSystem) productOfBuildSettings:settings target:@"Kit"], @"a framework runs nothing");
     XCTAssertNil([UDPlugin(UDXcodeBuildSystem) productOfBuildSettings:@"Build settings for action build and target Kit:\n"
                                                             @"    FULL_PRODUCT_NAME = Kit.framework\n"
                                                    @"    PRODUCT_TYPE = com.apple.product-type.framework\n"
-                                                   @"    TARGET_BUILD_DIR = /tmp\n"], @"nothing to run");
+                                                   @"    TARGET_BUILD_DIR = /tmp\n" target:nil], @"nothing to run");
     XCTAssertEqualObjects([UDProject quotedArgument:@"My App.xcodeproj"], @"'My App.xcodeproj'");
     [[NSFileManager defaultManager] createDirectoryAtPath:[_folder stringByAppendingPathComponent:@"Calculator.xcodeproj"]
                               withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -224,22 +228,137 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertNotEqualObjects(self.project.buildSystem.name, @"Xcode", @"buildtool cannot build on Windows");
 #else
 #ifdef GNUSTEP
-    NSString *tool = @"buildtool";
+    NSString *tool = @"buildtool", *destination = @"";
 #else
     NSString *tool = @"xcodebuild";
+    NSString *destination = [@" -destination " stringByAppendingString:[UDPlugin(UDXcodeBuildSystem) destination]];
 #endif
     XCTAssertEqualObjects(self.project.buildSystem.name, @"Xcode");
-    XCTAssertEqualObjects(self.project.buildCommand, ([tool stringByAppendingString:@" -configuration Debug build"]), @"Debug, as Xcode's Run");
-    XCTAssertEqualObjects(self.project.cleanCommand, ([tool stringByAppendingString:@" -configuration Debug clean"]));
+    XCTAssertEqualObjects([self.project.schemes valueForKey:@"name"], @[ @"Calculator" ], @"none read: the project");
+    XCTAssertEqualObjects(self.project.buildCommand, ([NSString stringWithFormat:@"%@ -configuration Debug%@ build", tool, destination]),
+                          @"Debug, as Xcode's Run");
+    XCTAssertEqualObjects(self.project.cleanCommand, ([NSString stringWithFormat:@"%@ -configuration Debug%@ clean", tool, destination]));
     [[NSFileManager defaultManager] createDirectoryAtPath:[_folder stringByAppendingPathComponent:@"Other Thing.xcodeproj"]
                               withIntermediateDirectories:YES attributes:nil error:NULL];
     XCTAssertEqualObjects(self.project.buildCommand,
-                          ([tool stringByAppendingString:@" -configuration Debug -project Calculator.xcodeproj build"]),
+                          ([NSString stringWithFormat:@"%@ -configuration Debug -project Calculator.xcodeproj%@ build", tool, destination]),
                           @"which, when there are two");
 #endif
     [self write:@"include $(GNUSTEP_MAKEFILES)/common.make\n" to:@"GNUmakefile"];
 #ifdef GNUSTEP
     XCTAssertEqualObjects(self.project.buildSystem.name, [UDPluginClass(@"UDGNUstepMakeBuildSystem") name], @"its GNUmakefile first");
+#endif
+}
+
+/// An Xcode project's schemes, as their files say (libs-xcode's XCScheme),
+/// those for this Mac: the one chosen built, cleaned and tested with
+/// -scheme, run with its arguments and environment; its targets' settings
+/// where the scheme builds them, the other targets' built there too; the
+/// products' folder searched as Xcode does.
+- (void)testAnXcodeProjectBuildsItsScheme {
+    XCTAssertTrue([UDPlugin(UDXcodeBuildSystem) settingsBuildForThisMachine:@{ @"SDKROOT": @"macosx" }]);
+    XCTAssertTrue([UDPlugin(UDXcodeBuildSystem) settingsBuildForThisMachine:@{}], @"none said: macOS");
+    XCTAssertFalse([UDPlugin(UDXcodeBuildSystem) settingsBuildForThisMachine:@{ @"SDKROOT": @"iphoneos" }], @"iOS's");
+    XCTAssertTrue(([UDPlugin(UDXcodeBuildSystem) settingsBuildForThisMachine:@{ @"SDKROOT": @"auto", @"SUPPORTED_PLATFORMS": @"iphoneos macosx" }]));
+    XCTAssertFalse(([UDPlugin(UDXcodeBuildSystem) settingsBuildForThisMachine:@{ @"SDKROOT": @"auto", @"SUPPORTED_PLATFORMS": @"iphoneos iphonesimulator" }]));
+
+    NSString *scheme = @"Build settings for action build and target Notes:\n"
+                       @"    BUILT_PRODUCTS_DIR = /d/Build/Products/Debug\n"
+                       @"    FRAMEWORK_SEARCH_PATHS = /d/Build/Products/Debug\n\n"
+                       @"Build settings for action build and target Kit:\n"
+                       @"    BUILT_PRODUCTS_DIR = /d/Build/Products/Debug\n";
+    NSString *all = @"Build settings for action build and target Notes:\n"
+                    @"    BUILT_PRODUCTS_DIR = /p/build/Debug\n"
+                    @"    FRAMEWORK_SEARCH_PATHS = /p/build/Debug\n\n"
+                    @"Build settings for action build and target Notes-iOS:\n"
+                    @"    BUILT_PRODUCTS_DIR = /p/build/Debug-iphoneos\n";
+    NSArray<NSDictionary *> *targets = [UDPlugin(UDXcodeBuildSystem) targetsOfSchemeSettings:scheme allTargetsSettings:all];
+    XCTAssertEqualObjects([targets valueForKey:@"TARGET_NAME"], (@[ @"Notes", @"Kit", @"Notes-iOS" ]));
+    XCTAssertEqualObjects(targets[0][@"FRAMEWORK_SEARCH_PATHS"], @"/d/Build/Products/Debug", @"the scheme's");
+    XCTAssertEqualObjects(targets[2][@"BUILT_PRODUCTS_DIR"], @"/d/Build/Products/Debug", @"built where the scheme builds");
+    XCTAssertEqualObjects([[UDPlugin(UDXcodeBuildSystem) targetsOfSchemeSettings:@"" allTargetsSettings:all] valueForKey:@"TARGET_NAME"],
+                          (@[ @"Notes", @"Notes-iOS" ]), @"no scheme: every target's");
+
+    NSString *products = UDRealPath(_folder);
+    NSArray *flags = [UDPlugin(UDXcodeBuildSystem) flagsOfTarget:@{ @"BUILT_PRODUCTS_DIR": products } headerFolders:@[]
+                                                       baseFlags:@[] folder:products];
+    XCTAssertEqualObjects(flags, (@[ [@"-I" stringByAppendingString:[products stringByAppendingPathComponent:@"include"]],
+                                     [@"-F" stringByAppendingString:products] ]), @"as Xcode adds them");
+#if !(defined(GNUSTEP) && defined(_WIN32))
+    [self writeXcodeProjectOfAppAndTests];
+    UDProject *project = self.project;
+    UDXcodeBuildSystem *xcode = (UDXcodeBuildSystem *)project.buildSystem;
+    XCTAssertEqualObjects([project.schemes valueForKey:@"name"], @[ @"CalcApp" ], @"its shared scheme");
+    XCTAssertEqualObjects(xcode.scheme, @"CalcApp");
+    XCTAssertEqualObjects(project.runArguments, (@[ @"--mode", @"two words" ]), @"the launch action's enabled arguments");
+    XCTAssertEqualObjects(project.runEnvironment[@"CALC_HOME"], [UDRealPath(_folder) stringByAppendingPathComponent:@"App"],
+                          @"its variables, the project's folder put in");
+    XCTAssertEqualObjects(xcode.currentScheme.xcodeScheme.testTargetNames, (@[ @"CalcTests", @"AppTests" ]));
+#endif
+#ifdef __APPLE__
+    if (![UDToolLocator pathOfTool:@"xcodebuild"]) return;
+    NSString *destination = [UDPlugin(UDXcodeBuildSystem) destination];
+    XCTAssertEqualObjects(project.buildCommand, ([NSString stringWithFormat:@"xcodebuild -configuration Debug -scheme CalcApp -destination %@ build", destination]));
+    XCTAssertEqualObjects(project.cleanCommand, ([NSString stringWithFormat:@"xcodebuild -configuration Debug -scheme CalcApp -destination %@ clean", destination]));
+    XCTAssertEqualObjects(project.testCommand, ([NSString stringWithFormat:@"xcodebuild -configuration Debug -scheme CalcApp -destination %@ test", destination]));
+    UDWorkspace *workspace = nil;
+    UDDocumentWindowController *controller = [self openProject:&workspace];
+    XCTAssertEqualObjects(controller.schemePopUp.itemTitles, @[ @"CalcApp" ]);
+    [controller build:nil];
+    UDRunUntil(!controller.buildRunner.running, 300);
+    XCTAssertTrue(controller.buildRunner.succeeded, @"%@", controller.buildRunner.output);
+    NSString *product = project.scheme.program;
+    XCTAssertEqualObjects(product.lastPathComponent, @"CalcApp.app");
+    XCTAssertTrue([[NSFileManager defaultManager] fileExistsAtPath:product], @"where the scheme's build put it: %@", product);
+    [controller close];
+    [workspace close];
+    NSString *derived = product.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent
+                               .stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
+    if ([derived.lastPathComponent hasPrefix:@"Calc-"]) [[NSFileManager defaultManager] removeItemAtPath:derived error:NULL];
+#endif
+}
+
+/// A folder two build systems build (SimpleNotes': Makefile.apple and an
+/// Xcode project): the toolbar lists the schemes of both, a name both give
+/// followed by its build system's; the first that runs something is the
+/// one in effect; the one chosen builds, and is kept with the folder.
+- (void)testEveryBuildSystemGivesItsSchemes {
+#if !(defined(GNUSTEP) && defined(_WIN32))
+    [self writeXcodeProjectOfAppAndTests];
+#ifdef GNUSTEP
+    [self write:@"include $(GNUSTEP_MAKEFILES)/common.make\nAPP_NAME = CalcApp\nCalcApp_OBJC_FILES = App/main.m\n"
+                @"include $(GNUSTEP_MAKEFILES)/application.make\n" to:@"GNUmakefile"];
+    NSArray *identifiers = @[ @"GNUstep make: CalcApp", @"Xcode: CalcApp" ];
+    NSArray *titles = @[ @"CalcApp (GNUstep make)", @"CalcApp (Xcode)" ];
+    NSString *other = @"buildtool -configuration Debug -scheme CalcApp build";
+    NSUInteger running = 0;
+#else
+    [self write:@"all:\n" to:@"Makefile.apple"];
+    NSArray *identifiers = @[ @"Makefile.apple: Makefile.apple", @"Xcode: CalcApp" ];
+    NSArray *titles = @[ @"Makefile.apple", @"CalcApp" ];
+    NSString *other = @"make -f Makefile.apple";
+    NSUInteger running = 1;
+#endif
+    XCTAssertEqualObjects([self.project.schemes valueForKey:@"identifier"], identifiers);
+    UDWorkspace *workspace = nil;
+    UDDocumentWindowController *controller = [self openProject:&workspace];
+    controller.selectedScheme = nil;
+    NSPopUpButton *popUp = controller.schemePopUp;
+    XCTAssertEqualObjects(popUp.itemTitles, titles);
+    XCTAssertEqualObjects(controller.project.scheme.identifier, identifiers[running], @"the first that runs something");
+    XCTAssertEqual(popUp.indexOfSelectedItem, (NSInteger)running);
+    [popUp selectItemAtIndex:1 - running];
+    [controller selectScheme:popUp];
+    XCTAssertEqualObjects(controller.project.scheme.identifier, identifiers[1 - running]);
+    XCTAssertEqualObjects(controller.project.buildCommand, other, @"its build system builds");
+    [controller close];
+    [workspace close];
+    controller = [self openProject:&workspace];
+    XCTAssertEqualObjects(controller.project.scheme.identifier, identifiers[1 - running], @"kept with the folder");
+    XCTAssertEqualObjects(controller.schemePopUp.titleOfSelectedItem, titles[1 - running]);
+    controller.selectedScheme = nil;
+    [controller close];
+    [workspace close];
 #endif
 }
 
@@ -314,16 +433,16 @@ static Class UDPluginClass(NSString *name) {
     [self write:@"APP_NAME = Launcher\n" to:@"Sources/Launcher/GNUmakefile"];
     [self write:@"APP_NAME = Quarry # the editor\n" to:@"Sources/Quarry/GNUmakefile"];
 #ifdef GNUSTEP
-    XCTAssertEqualObjects(self.project.programs, (@[ @"Sources/Launcher/Launcher.app", @"Sources/Quarry/Quarry.app",
-                                                     @"Tools/paktool/obj/paktool" ]));
+    XCTAssertEqualObjects([self.project.schemes valueForKey:@"program"], (@[ @"Sources/Launcher/Launcher.app", @"Sources/Quarry/Quarry.app",
+                                                                           @"Tools/paktool/obj/paktool" ]));
     XCTAssertEqualObjects(self.project.inferredProgram, @"Sources/Launcher/Launcher.app", @"the first application");
     UDWorkspace *workspace = nil;
     UDDocumentWindowController *controller = [self openProject:&workspace];
-    controller.selectedProgram = nil;
+    controller.selectedScheme = nil;
     NSPopUpButton *scheme = controller.schemePopUp;
     XCTAssertEqualObjects(scheme.itemTitles, (@[ @"Launcher", @"Quarry", @"paktool" ]));
     [scheme selectItemAtIndex:1];
-    [controller selectProgram:scheme];
+    [controller selectScheme:scheme];
     XCTAssertEqualObjects(controller.project.runProgram,
                           [_folder stringByAppendingPathComponent:@"Sources/Quarry/Quarry.app/Quarry"], @"the scheme chosen");
     XCTAssertEqualObjects(scheme.titleOfSelectedItem, @"Quarry");
@@ -332,11 +451,11 @@ static Class UDPluginClass(NSString *name) {
     // kept with the project
     controller = [self openProject:&workspace];
     XCTAssertEqualObjects(controller.project.inferredProgram, @"Sources/Quarry/Quarry.app");
-    controller.selectedProgram = nil;
+    controller.selectedScheme = nil;
     [controller close];
     [workspace close];
 #else
-    XCTAssertEqualObjects(self.project.programs, @[], @"GNUstep's, not macOS's");
+    XCTAssertEqualObjects(self.project.schemes, @[], @"GNUstep's, not macOS's");
 #endif
 }
 
@@ -1974,7 +2093,8 @@ static Class UDPluginClass(NSString *name) {
 
 /// An Xcode project as libs-xcode's buildtool builds it on GNUstep: an
 /// application, tests compiled with a source of it, tests run inside it
-/// (TEST_HOST); no scheme.
+/// (TEST_HOST); a shared scheme building and running the application with
+/// an argument and a variable, testing both.
 - (void)writeXcodeProjectOfAppAndTests {
     [self write:@"#import <Foundation/Foundation.h>\nint CalcAdd(int a, int b);\n" to:@"Sources/Calc.h"];
     [self write:@"#import \"Calc.h\"\nint CalcAdd(int a, int b) { return a + b; }\n" to:@"Sources/Calc.m"];
@@ -2036,7 +2156,7 @@ static Class UDPluginClass(NSString *name) {
     NSString *app = product(@"CalcApp.app", @"wrapper.application"), *tests = product(@"CalcTests.xctest", @"wrapper.cfbundle");
     NSString *appTests = product(@"AppTests.xctest", @"wrapper.cfbundle");
     NSString *unitTest = @"com.apple.product-type.bundle.unit-test";
-    NSArray *targets = @[ target(@"CalcApp", @"com.apple.product-type.application", app, @{}, @[ calcM, mainM ]),
+    NSArray *targets = @[ target(@"CalcApp", @"com.apple.product-type.application", app, @{ @"GENERATE_INFOPLIST_FILE": @"YES", @"CLANG_ENABLE_MODULES": @"YES" }, @[ calcM, mainM ]),
                           target(@"CalcTests", unitTest, tests, @{ @"HEADER_SEARCH_PATHS": @"Sources" }, @[ calcM, testsM ]),
                           target(@"AppTests", unitTest, appTests,
                                  @{ @"TEST_HOST": @"$(BUILT_PRODUCTS_DIR)/CalcApp.app/Contents/MacOS/CalcApp",
@@ -2053,6 +2173,39 @@ static Class UDPluginClass(NSString *name) {
                                @"rootObject": root };
     NSData *data = [NSPropertyListSerialization dataWithPropertyList:project format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
     [self write:[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] to:@"Calc.xcodeproj/project.pbxproj"];
+
+    NSXMLElement *(^element)(NSString *, NSDictionary *, NSArray *) = ^(NSString *name, NSDictionary *attributes, NSArray *children) {
+        NSXMLElement *made = [NSXMLElement elementWithName:name];
+        for (NSString *key in attributes) [made addAttribute:[NSXMLNode attributeWithName:key stringValue:attributes[key]]];
+        for (NSXMLNode *child in children) [made addChild:child];
+        return made;
+    };
+    NSXMLElement *(^reference)(NSUInteger) = ^(NSUInteger index) {
+        NSString *name = @[ @"CalcApp", @"CalcTests", @"AppTests" ][index];
+        return element(@"BuildableReference", @{ @"BuildableIdentifier": @"primary", @"BlueprintIdentifier": targets[index],
+                                                 @"BuildableName": @[ @"CalcApp.app", @"CalcTests.xctest", @"AppTests.xctest" ][index],
+                                                 @"BlueprintName": name, @"ReferencedContainer": @"container:Calc.xcodeproj" }, @[]);
+    };
+    NSXMLElement *testable = element(@"TestableReference", @{ @"skipped": @"NO" }, @[ reference(1) ]);
+    NSXMLElement *hosted = element(@"TestableReference", @{ @"skipped": @"NO" }, @[ reference(2) ]);
+    NSXMLElement *scheme = element(@"Scheme", @{ @"LastUpgradeVersion": @"1500", @"version": @"1.7" }, @[
+        element(@"BuildAction", @{ @"parallelizeBuildables": @"YES", @"buildImplicitDependencies": @"YES" }, @[
+            element(@"BuildActionEntries", @{}, @[
+                element(@"BuildActionEntry", @{ @"buildForTesting": @"YES", @"buildForRunning": @"YES" }, @[ reference(0) ]) ]) ]),
+        element(@"TestAction", @{ @"buildConfiguration": @"Debug", @"shouldUseLaunchSchemeArgsEnv": @"YES" }, @[
+            element(@"Testables", @{}, @[ testable, hosted ]) ]),
+        element(@"LaunchAction", @{ @"buildConfiguration": @"Debug", @"useCustomWorkingDirectory": @"NO" }, @[
+            element(@"BuildableProductRunnable", @{ @"runnableDebuggingMode": @"0" }, @[ reference(0) ]),
+            element(@"CommandLineArguments", @{}, @[
+                element(@"CommandLineArgument", @{ @"argument": @"--mode \"two words\"", @"isEnabled": @"YES" }, @[]),
+                element(@"CommandLineArgument", @{ @"argument": @"--off", @"isEnabled": @"NO" }, @[]) ]),
+            element(@"EnvironmentVariables", @{}, @[
+                element(@"EnvironmentVariable", @{ @"key": @"CALC_HOME", @"value": @"$(PROJECT_DIR)/App", @"isEnabled": @"YES" }, @[]) ]) ]) ]);
+    NSXMLDocument *document = [[NSXMLDocument alloc] initWithRootElement:scheme];
+    document.characterEncoding = @"UTF-8";
+    document.version = @"1.0";
+    [self write:[[NSString alloc] initWithData:[document XMLDataWithOptions:NSXMLNodePrettyPrint] encoding:NSUTF8StringEncoding]
+             to:@"Calc.xcodeproj/xcshareddata/xcschemes/CalcApp.xcscheme"];
 }
 
 /// An Xcode project whose groups are each kind Xcode writes: groups with
@@ -2409,8 +2562,8 @@ static Class UDPluginClass(NSString *name) {
     UDXcodeBuildSystem *xcode = (UDXcodeBuildSystem *)project.buildSystem;
     XCTAssertEqualObjects(xcode.name, @"Xcode");
     XCTAssertEqualObjects(xcode.tool, @"buildtool");
-    XCTAssertNil(xcode.scheme, @"no scheme files");
-    XCTAssertEqualObjects(project.testCommand, @"buildtool -configuration Debug test", @"every unit-test target");
+    XCTAssertEqualObjects(xcode.scheme, @"CalcApp", @"its shared scheme");
+    XCTAssertEqualObjects(project.testCommand, @"buildtool -configuration Debug -scheme CalcApp test", @"the scheme's test targets");
     XCTAssertEqualObjects([xcode.testTargets valueForKey:@"name"], (@[ @"CalcTests", @"AppTests" ]));
     XCTAssertTrue([xcode.testTargets.lastObject[@"testHost"] hasSuffix:@"/CalcApp.app/CalcApp"], @"%@", xcode.testTargets);
     XCTAssertEqualObjects(project.buildEnvironment[@"XCTEST_FLAGS"], @"-output-format apple", @"the output the catalog reads");

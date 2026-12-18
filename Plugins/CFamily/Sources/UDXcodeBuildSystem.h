@@ -1,46 +1,95 @@
 /*---------------------------------------------------------------------------------------------
  *  UDXcodeBuildSystem.h
  *
- *  An Xcode project's build, by xcodebuild, or on GNUstep libs-xcode's
- *  buildtool (xcodebuild's options): Debug, as Xcode's Run builds it (what a
- *  debugger can follow), -project when the folder has more than one. What
- *  runs, its scheme and its test targets are what the tool says, asked once
- *  (-showBuildSettings; -list; the test action's settings). buildtool lists
- *  only the schemes a project has files for; without one, its test action
- *  runs every unit-test target. How each source file compiles, for clangd,
- *  is its target's Debug settings (-showBuildSettings of every target).
+ *  An Xcode project's or workspace's build, by xcodebuild, or on GNUstep
+ *  libs-xcode's buildtool (xcodebuild's options), as SweetPad's VS Code
+ *  extension does it: a workspace in the folder over a project; its schemes
+ *  as their .xcscheme files say (libs-xcode's XCScheme: the ones Xcode
+ *  creates when there are none), read again when those files change,
+ *  those that build for this Mac (iOS's left out); one named after the
+ *  project when none can be read. Each builds, cleans and tests with -scheme, in its launch
+ *  action's configuration (its test action's for tests), into DerivedData,
+ *  for this Mac (-destination); it runs its launch action's runnable, which
+ *  the scheme's -showBuildSettings place, with its arguments, environment
+ *  and working directory. Its test targets are what the test action's
+ *  settings say. How each source file compiles, for clangd, is its
+ *  target's Debug settings: the first scheme that runs's, else
+ *  -showBuildSettings of every target's.
  *--------------------------------------------------------------------------------------------*/
 
 #import <UDCodeKit/UDCodeKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
+@class XCScheme, UDXcodeBuildSystem;
+
+/// One of an Xcode project's schemes.
+@interface UDXcodeScheme : UDScheme
+
+- (instancetype)initWithScheme:(XCScheme *)scheme buildSystem:(UDXcodeBuildSystem *)buildSystem settings:(NSDictionary *)settings;
+/// Its .xcscheme, as libs-xcode reads it.
+@property (nonatomic, readonly) XCScheme *xcodeScheme;
+
+@end
+
 @interface UDXcodeBuildSystem : UDBuildSystem
 
-/// The .xcodeproj in @a project's folder that builds: by name, the first;
-/// nil when it has none.
+/// The .xcodeproj in @a project's folder: by name, the first; nil when it has none.
 + (nullable NSURL *)projectURLOfProject:(UDProject *)project;
+/// The .xcworkspace in @a project's folder: by name, the first; nil when it has none.
++ (nullable NSURL *)workspaceURLOfProject:(UDProject *)project;
+/// What builds: the workspace, else the project; nil: neither is there.
++ (nullable NSURL *)containerURLOfProject:(UDProject *)project;
 
 /// What builds: xcodebuild; on GNUstep buildtool.
 @property (nonatomic, readonly, copy) NSString *tool;
 /// Whether the test action needs a scheme: xcodebuild's does.
 @property (nonatomic, readonly) BOOL testsNeedScheme;
-/// The scheme: -list's first.
+/// xcodebuild's -destination: this Mac, its architecture.
++ (NSString *)destination;
+/// The tool's arguments for @a scheme (nil: none) in @a configuration (nil:
+/// Debug): -configuration, -workspace (else -project when the folder has
+/// more than one), -scheme, xcodebuild's -destination.
+- (NSArray<NSString *> *)argumentsOfScheme:(nullable XCScheme *)scheme configuration:(nullable NSString *)configuration;
+/// Whether a target of @a settings builds for this machine: its SDKROOT
+/// is macOS's or says none, or (auto) its SUPPORTED_PLATFORMS have macOS's.
++ (BOOL)settingsBuildForThisMachine:(NSDictionary *)settings;
+/// What @a scheme says as the settings would: @a build, @a clean and @a test;
+/// "run": its launch action's arguments (each split as a shell splits
+/// words), environment and working directory, the macros for the project's
+/// folder put in.
++ (NSDictionary *)settingsOfScheme:(XCScheme *)scheme build:(NSString *)build clean:(NSString *)clean test:(NSString *)test;
+/// The scheme in effect: the project's when it is one of these, else the
+/// first that runs, else the first; nil: none.
+@property (nonatomic, readonly, nullable) UDXcodeScheme *currentScheme;
+/// Its name.
 @property (nonatomic, readonly, copy, nullable) NSString *scheme;
+/// What @a scheme runs: its PathRunnable's program, else where its
+/// -showBuildSettings place its runnable's product; nil: nothing.
+- (nullable NSString *)productOfScheme:(UDXcodeScheme *)scheme;
 /// Its test targets: {name, bundle: where its .xctest is built, testHost: the app it runs in, if it does}.
 @property (nonatomic, readonly, copy) NSArray<NSDictionary *> *testTargets;
+/// The sources of the scheme's test targets (their real paths), as the
+/// projects it builds name them; nil: not known (a test target none of
+/// them has).
+@property (nonatomic, readonly, copy, nullable) NSSet<NSString *> *testSources;
 /// The test target a test source at @a path is in: the one a folder of its
 /// path is named after (Xcode's layout: CalcTests/CalcTests.m), else the
 /// first; nil when there is none.
 - (nullable NSDictionary *)testTargetOfSource:(nullable NSString *)path;
-/// The tool, Debug, with the project and the scheme (when there is one).
+/// The tool with the scheme's arguments (argumentsOfScheme:…), in its test
+/// configuration: what its test actions follow.
 @property (nonatomic, readonly, copy) NSString *toolCommand;
 
-/// The product -showBuildSettings' output names: the first application's or
-/// tool's TARGET_BUILD_DIR/FULL_PRODUCT_NAME.
-+ (nullable NSString *)productOfBuildSettings:(NSString *)output;
+/// The product -showBuildSettings' output names: target @a name's (nil:
+/// the first application's or tool's) TARGET_BUILD_DIR/FULL_PRODUCT_NAME.
++ (nullable NSString *)productOfBuildSettings:(NSString *)output target:(nullable NSString *)name;
 /// Each target's settings in -showBuildSettings' output (TARGET_NAME its name).
 + (NSArray<NSDictionary *> *)targetsOfBuildSettings:(NSString *)output;
+/// Each target's settings: the scheme's (@a scheme, its -showBuildSettings'
+/// output), then the other targets' in @a all (-alltargets'), built where the
+/// scheme builds (its first target's BUILT_PRODUCTS_DIR).
++ (NSArray<NSDictionary *> *)targetsOfSchemeSettings:(NSString *)scheme allTargetsSettings:(NSString *)all;
 
 /// How each source file and header of the project compiles, as its
 /// target's Debug settings say (a header, the project's or one in its
@@ -58,7 +107,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// flags}}) by @a targets' settings (targetsOfBuildSettings:), the first
 /// target's for a file in several: the compiler, @a baseFlags, then the
 /// settings' (the SDK, the language standards, ARC, modules, definitions,
-/// header and framework search paths, the prefix header, other flags), each
+/// header and framework search paths, the products' folder's include and
+/// frameworks as Xcode adds them, the prefix header, other flags), each
 /// of @a headerFolders searched as Xcode's header map finds headers by name,
 /// and the file's own flags. Every path is its real path, as the editor
 /// names its files: a header reached by two paths is two headers to a

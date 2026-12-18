@@ -5,6 +5,7 @@
 #import "UDBuildSystem.h"
 #import "UDLanguageModeRegistry.h"
 #import "UDExtension.h"
+#import "UDScheme.h"
 
 static NSMutableArray<Class> *UDRegisteredBuildSystems;
 
@@ -28,11 +29,12 @@ static NSMutableArray<Class> *UDRegisteredBuildSystems;
     }
 }
 
-+ (Class)classBuilding:(UDProject *)project {
++ (NSArray<Class> *)classesBuilding:(UDProject *)project {
+    NSMutableArray<Class> *building = [NSMutableArray array];
     for (Class kind in [self classes]) {
-        if ([kind buildsProject:project]) return kind;
+        if ([kind buildsProject:project]) [building addObject:kind];
     }
-    return Nil;
+    return building;
 }
 
 + (BOOL)buildsProject:(UDProject *)project {
@@ -60,10 +62,19 @@ static NSMutableArray<Class> *UDRegisteredBuildSystems;
     return @[];
 }
 
-- (NSString *)product {
-    NSDictionary *run = [self inferredSettings][@"run"];
-    id program = [run isKindOfClass:[NSDictionary class]] ? run[@"program"] : nil;
-    return [program isKindOfClass:[NSString class]] && [program length] ? program : nil;
+- (NSArray<UDScheme *> *)schemes {
+    NSDictionary *settings = [self inferredSettings] ?: @{};
+    NSArray<NSString *> *programs = self.programs;
+    if (!programs.count) return @[ [[UDScheme alloc] initWithName:self.name buildSystem:self settings:settings] ];
+    NSMutableArray<UDScheme *> *schemes = [NSMutableArray array];
+    for (NSString *program in programs) {
+        NSMutableDictionary *its = [settings mutableCopy];
+        NSMutableDictionary *run = [settings[@"run"] isKindOfClass:[NSDictionary class]] ? [settings[@"run"] mutableCopy] : [NSMutableDictionary dictionary];
+        run[@"program"] = program;
+        its[@"run"] = run;
+        [schemes addObject:[[UDScheme alloc] initWithName:program.lastPathComponent.stringByDeletingPathExtension buildSystem:self settings:its]];
+    }
+    return schemes;
 }
 
 - (NSString *)testCommand {

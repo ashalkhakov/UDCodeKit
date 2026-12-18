@@ -2,10 +2,11 @@
  *  UDBuildSystem.h
  *
  *  What a project's build system knows of it, as VS Code's extensions
- *  contribute task providers: whether it builds the folder; the commands that
- *  build and clean it; what the build makes that runs; how its tests are found
- *  and run (its UDTestRunners). UDProject asks the first that builds its
- *  folder and knows none of them: a bundle names its subclasses (UDExtension
+ *  contribute task providers: whether it builds the folder; its schemes
+ *  (UDScheme: what it builds and runs, each with its build and clean
+ *  commands); how its tests are found and run (its UDTestRunners). Every
+ *  one that builds the folder gives its schemes to the project, which
+ *  knows none of them: a bundle names its subclasses (UDExtension
  *  -buildSystemClasses: UDCode's CFamily, GNUstep make, Makefile.apple,
  *  Xcode, make, CMake), or an application registers them. Each runs the tool
  *  it is about, never reimplements it.
@@ -16,7 +17,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@class UDTestRunner, UDDiagnosticItem;
+@class UDTestRunner, UDDiagnosticItem, UDScheme;
 
 @interface UDBuildSystem : NSObject
 
@@ -25,8 +26,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSArray<Class> *)classes;
 /// Adds @a buildSystemClass (a subclass) before the extensions'.
 + (void)registerClass:(Class)buildSystemClass;
-/// The class of the first of them that builds @a project; Nil: none does.
-+ (nullable Class)classBuilding:(UDProject *)project;
+/// The classes of those that build @a project, in that order.
++ (NSArray<Class> *)classesBuilding:(UDProject *)project;
 
 // Each says (subclasses):
 
@@ -42,15 +43,15 @@ NS_ASSUME_NONNULL_BEGIN
 /// The class's name.
 @property (nonatomic, readonly, copy) NSString *name;
 
+/// Its schemes: one for each of -programs (named after it, running it),
+/// else one named as it is; each saying -inferredSettings. A subclass
+/// whose tool names them says its own (an Xcode project's).
+- (NSArray<UDScheme *> *)schemes;
 /// Its build and clean commands, and what runs ("run": {"program"}), as
-/// the settings would say them: what the folder doesn't say otherwise.
+/// the settings would say them.
 - (NSDictionary *)inferredSettings;
-/// What it builds that runs (relative to the folder), the schemes of the
-/// toolbar; empty: it doesn't say.
+/// What it builds that runs (relative to the folder); empty: it doesn't say.
 @property (nonatomic, readonly, copy) NSArray<NSString *> *programs;
-/// What runs when the settings don't say: inferredSettings' program, else
-/// what the build asks its tool for (an Xcode project's); nil: nothing.
-@property (nonatomic, readonly, copy, nullable) NSString *product;
 /// What runs all its tests in one (make check, ctest, xcodebuild test).
 @property (nonatomic, readonly, copy, nullable) NSString *testCommand;
 /// One line of its build's output, which it may understand, of a tool whose

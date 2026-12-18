@@ -272,12 +272,7 @@ static NSString *UDNativePathOnce(NSString *path, NSString *shell, NSMutableDict
     NSString *make = folder.length ? [@"make -C " stringByAppendingString:[UDProject quotedArgument:folder]] : @"make";
     NSString *build = [make stringByAppendingString:@" debug=yes"];
     NSString *clean = [make stringByAppendingString:@" debug=yes clean"];
-    // what runs: the program chosen among the project's, else its first
-    NSArray<NSString *> *programs = self.programs;
-    NSString *preferred = self.project.preferredProgram;
-    NSString *product = preferred && [programs containsObject:preferred] ? preferred : programs.firstObject;
-    if (!product) return @{ @"build": build, @"clean": clean };
-    return @{ @"build": build, @"clean": clean, @"run": @{ @"program": product } };
+    return @{ @"build": build, @"clean": clean };
 }
 
 - (NSArray<UDTestRunner *> *)testRunners {

@@ -8,6 +8,7 @@
 #import "UDTasks.h"
 #import "UDTests.h"
 #import "UDBuildSystem.h"
+#import "UDScheme.h"
 #import "UDTestRunner.h"
 #import "UDCommandTestRunner.h"
 #import "UDLanguageModeRegistry.h"
@@ -29,7 +30,7 @@ NSString * const UDProjectPlatformKey = @"macos";
 
 @implementation UDProject {
     NSDictionary *_settings;
-    UDBuildSystem *_buildSystem;
+    NSArray<UDBuildSystem *> *_buildSystems;
 }
 
 - (instancetype)initWithFolderURL:(NSURL *)folderURL {
@@ -124,25 +125,51 @@ static NSString *UDStringOrNil(id value);
     return [path hasPrefix:folder] ? [path substringFromIndex:folder.length] : path;
 }
 
+- (NSArray<UDBuildSystem *> *)buildSystems {
+    // what the folder has now: each made before while it still builds it
+    // (what it asked its tool is kept); a build system's thread asks too
+    @synchronized (self) {
+        NSMutableArray<UDBuildSystem *> *systems = [NSMutableArray array];
+        for (Class kind in [UDBuildSystem classesBuilding:self]) {
+            UDBuildSystem *made = nil;
+            for (UDBuildSystem *system in _buildSystems) {
+                if ([system isMemberOfClass:kind]) made = system;
+            }
+            [systems addObject:made ?: [[kind alloc] initWithProject:self]];
+        }
+        _buildSystems = systems;
+        return systems;
+    }
+}
+
+- (NSArray<UDScheme *> *)schemes {
+    NSMutableArray<UDScheme *> *schemes = [NSMutableArray array];
+    for (UDBuildSystem *system in self.buildSystems) [schemes addObjectsFromArray:system.schemes ?: @[]];
+    return schemes;
+}
+
+- (UDScheme *)scheme {
+    NSArray<UDScheme *> *schemes = self.schemes;
+    for (UDScheme *scheme in schemes) {
+        if ([scheme.identifier isEqualToString:_preferredSchemeIdentifier]) return scheme;
+    }
+    for (UDScheme *scheme in schemes) {
+        if (scheme.runs) return scheme;
+    }
+    return schemes.firstObject;
+}
+
 - (UDBuildSystem *)buildSystem {
-    // what the folder has now: the one made before while it still builds it
-    // (what it asked its tool is kept)
-    Class kind = [UDBuildSystem classBuilding:self];
-    if (![_buildSystem isMemberOfClass:kind]) _buildSystem = kind ? [[kind alloc] initWithProject:self] : nil;
-    return _buildSystem;
+    return self.scheme.buildSystem;
 }
 
 - (NSDictionary *)inferredSettings {
-    return self.buildSystem.inferredSettings ?: @{};
-}
-
-- (NSArray<NSString *> *)programs {
-    return self.buildSystem.programs ?: @[];
+    return self.scheme.settings ?: @{};
 }
 
 - (NSString *)inferredProgram {
     // shown as the settings would say it: relative to the folder when in it
-    NSString *program = self.buildSystem.product;
+    NSString *program = self.scheme.program;
     return program ? [self relativePath:program] : nil;
 }
 
@@ -223,8 +250,8 @@ static NSString *UDStringOrNil(id value) {
 }
 
 - (NSString *)runProgram {
-    // the settings', else what the build makes (an Xcode project's Debug build's)
-    NSString *program = UDStringOrNil(self._run[@"program"]) ?: self.buildSystem.product;
+    // the settings', else what the scheme's build makes (an Xcode scheme's)
+    NSString *program = UDStringOrNil(self._run[@"program"]) ?: self.scheme.program;
     if (!program) return nil;
     program = [self _absolutePath:program];
     // an application: its executable, which a debugger runs

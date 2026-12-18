@@ -17,10 +17,14 @@
 }
 
 - (void)addTestsToCatalog:(UDTestCatalog *)catalog {
-    // the sources' test cases (read once for the catalog), those it runs
+    // the sources' test cases (read once for the catalog), those it runs:
+    // the scheme's test targets', as Xcode's test navigator shows them
     [UDXCTestSources addTestsOfProject:self.project toCatalog:catalog];
+    NSSet<NSString *> *sources = _buildSystem.testSources;
     for (UDTestSuite *suite in catalog.suites) {
-        if (!suite.runner && [self runsSuite:suite]) suite.runner = self;
+        if (suite.runner || ![self runsSuite:suite]) continue;
+        if (sources && suite.path && ![sources containsObject:UDRealPath(suite.path)]) [catalog removeSuite:suite];
+        else suite.runner = self;
     }
 }
 

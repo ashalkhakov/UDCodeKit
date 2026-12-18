@@ -19,7 +19,7 @@ Xcode's, so that whoever knows Xcode knows where everything is:
 - **The toolbar**:
   - the Navigator's button;
   - Run (⌘R) and Stop (⌘.);
-  - the scheme: launch.json's configurations, or the project;
+  - the scheme: launch.json's configurations, or the project's schemes;
   - the activity view, saying what goes on: "hello | Building hello…", "hello | Build Succeeded | 2 warnings", "hello | Running hello";
   - the Inspector's button.
 - **The navigator**: on the left, its bar of icons (Files, Find, Issues, Debug, Breakpoints, Build log, ⌘1–⌘9). Issues lists the files that have issues, each message whole, wrapped to the navigator's width.
@@ -76,17 +76,22 @@ opens as in VS Code: in a tab of the project window whose folder holds it
 (the innermost), else of the frontmost window; with no window, in one of its
 own.
 
-UDCode guesses how the project is built from what is in the folder, for the
-system it runs on:
+Every build system that builds the folder, for the system UDCode runs on,
+gives its schemes, as VS Code's extensions each contribute their tasks. The
+toolbar's scheme pop-up lists them all (a name two of them give is followed
+by its build system's), and Build, Clean, Run and Test follow the one
+chosen, which is kept with the folder. Until one is chosen, the first that
+runs something is in effect: in SimpleNotes, its Xcode scheme, not its
+`Makefile.apple`. The folder's settings (below) override what a scheme says.
 
-| The folder has | On | Build | Run |
-|---|---|---|---|
-| `GNUmakefile` (or one in a folder of its own, as ProjectCenter's beside an Xcode project) | GNUstep | `make debug=yes` (unoptimized, as Xcode's Run builds Debug), in GNUstep's environment | its applications and tools, its `SUBPROJECTS`' too: each a scheme in the toolbar, the first application unless another is chosen |
-| `Makefile.apple` | macOS | `make -f Makefile.apple` | asked |
-| an `.xcodeproj` | macOS | `xcodebuild -configuration Debug build` (Debug, as Xcode's Run) | its first application or tool, where the Debug build puts it (`xcodebuild -showBuildSettings`) |
-| an `.xcodeproj`, and no `GNUmakefile` | GNUstep, not Windows (buildtool runs its commands through cmd.exe, which its quoting isn't for) | `buildtool -configuration Debug build` (libs-xcode's, in the stack) | as on macOS, from `buildtool -showBuildSettings` |
-| `Makefile` | both | `make` | asked |
-| `CMakeLists.txt` | both | `cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build` (`-G Ninja` where there is no make) | asked |
+| The folder has | On | Its schemes | Build | Run |
+|---|---|---|---|---|
+| `GNUmakefile` (or one in a folder of its own, as ProjectCenter's beside an Xcode project) | GNUstep | one for each application and tool, its `SUBPROJECTS`' too, applications first | `make debug=yes` (unoptimized, as Xcode's Run builds Debug), in GNUstep's environment | the scheme's application or tool |
+| `Makefile.apple` | macOS | one | `make -f Makefile.apple` | asked |
+| an `.xcworkspace` or an `.xcodeproj` (a workspace first) | macOS | the schemes their `.xcscheme` files describe (shared ones and every user's; a workspace's own and those of its projects), read with libs-xcode's `XCScheme` and again when the files change; when there are none, the ones Xcode creates (one for each target that isn't a test bundle, testing the test targets that depend on it or that it hosts, and one for each test target no other scheme tests). Only schemes that build for the Mac are listed: an iOS scheme is left out | `xcodebuild -configuration <its launch configuration> [-workspace <it>] -scheme <it> -destination platform=macOS,arch=<this Mac's> build`, into DerivedData as Xcode builds | its launch action's runnable, where the scheme's `-showBuildSettings` puts it, with the launch action's arguments, environment and working directory (`$(PROJECT_DIR)` and `$(SRCROOT)` put in) |
+| an `.xcodeproj` | GNUstep, not Windows (buildtool runs its commands through cmd.exe, which its quoting isn't for) | as on macOS | `buildtool -configuration <its launch configuration> -scheme <it> build` (libs-xcode's, in the stack: the targets the scheme builds for running) | as on macOS, from `buildtool -showBuildSettings` |
+| `Makefile` | both | one | `make` | asked |
+| `CMakeLists.txt` | both | one | `cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build` (`-G Ninja` where there is no make) | asked |
 
 "Asked": the first Run opens Debug › Project Settings…, where the program is
 named once.
@@ -132,7 +137,7 @@ each kind by the tool that runs it:
 | Tests | Found | Run | One alone | Debugged |
 |---|---|---|---|---|
 | a GNUstep project's XCTest bundles (a GNUmakefile's `BUNDLE_NAME` that links XCTest, in its folder or one of its own, as UDCalc's `CalculatorTests/`) | the sources' `XCTestCase`s | `make debug=yes`, then `xctest` | `xctest -XCTest Suite.test` | `xctest` under the debugger |
-| an Xcode project's (its first scheme's test targets; with `buildtool`, which lists only the schemes a project has files for, every unit-test target when there is none) | the sources' `XCTestCase`s | `xcodebuild test` (`buildtool test`) | `-only-testing:Target/Suite/test`, the target the one a folder of the test's path is named after (Xcode's layout), else the first | built for testing, the debugger waiting for the test host (or `xctest`), then `test-without-building`; with `buildtool`, `build`, then `xctest` under the debugger; for a test host, the debugger waiting for it and `xctest -host-debuggable -host` (the stack's), which lets it attach where Linux lets a debugger trace only what it started |
+| an Xcode project's (its scheme's test targets: the Test navigator shows theirs, as Xcode's does) | the sources' `XCTestCase`s | `xcodebuild -scheme <it> test`, in its test action's configuration (`buildtool test`) | `-only-testing:Target/Suite/test`, the target the one a folder of the test's path is named after (Xcode's layout), else the first | built for testing, the debugger waiting for the test host (or `xctest`), then `test-without-building`; with `buildtool`, `build`, then `xctest` under the debugger; for a test host, the debugger waiting for it and `xctest -host-debuggable -host` (the stack's), which lets it attach where Linux lets a debugger trace only what it started |
 | CMake's (`add_test`, GoogleTest's discovered ones among them) | `ctest --show-only=json-v1`, in the build folder (CMake Tools' `cmake.buildDirectory`, else `build/`) | `ctest` | `ctest -R '^(a\|b)$'` | one test's command, in its folder |
 | GoogleTest executables, found as C++ TestMate finds them (its `testMate.cpp.test.executables` glob, else its default, `{build,out}/**/*test*`) | each asked (`--help`, `--gtest_list_tests`) | each, in its folder | `--gtest_filter=Suite.Test` | the executable, as TestMate's `testMate.cpp.debug.configTemplate` says if there is one |
 
@@ -257,9 +262,11 @@ compiles:
 
 - A GNUstep make project: each file's command from a dry run of make.
 - An Xcode project: each source file's command from its target's Debug
-  settings (`xcodebuild -showBuildSettings`, buildtool's on GNUstep): the SDK,
-  the language standards, ARC, modules, definitions, header and framework
-  search paths, the prefix header, other flags, the file's own flags, and the
+  settings (`xcodebuild -showBuildSettings`, buildtool's on GNUstep; the
+  targets of the first scheme that runs something, as it builds them, the
+  other targets' built where it builds): the SDK, the language standards, ARC, modules, definitions,
+  header and framework search paths, the products' folder's `include` and
+  frameworks (as Xcode adds them), the prefix header, other flags, the file's own flags, and the
   folders of the project's headers, as Xcode's header map finds a header by
   its name. The headers (the project's, and those in its folder), and a file
   no target compiles, get the flags of the first target that compiles any; a

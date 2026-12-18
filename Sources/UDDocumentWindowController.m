@@ -283,7 +283,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         _projectHost.hidden = NO;
         _filesTable.enclosingScrollView.hidden = YES;
         _breakpoints.autosaveName = [@"UDCode Debugger " stringByAppendingString:_project.folderURL.path];
-        _project.preferredProgram = [[NSUserDefaults standardUserDefaults] stringForKey:[self _programDefaultsKey]];
+        _project.preferredSchemeIdentifier = [[NSUserDefaults standardUserDefaults] stringForKey:[self _schemeDefaultsKey]];
         _buildRunner = [[UDBuildRunner alloc] initWithProject:_project];
         _fileWatcher = [[UDFileWatcher alloc] initWithFolderURL:_project.folderURL ignoredNames:nil];
         _fileWatcher.delegate = self;
@@ -487,27 +487,27 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [self _updateSchemePopUp];
 }
 
-- (NSString *)_programDefaultsKey {
-    return [@"UDCode Program " stringByAppendingString:_project.folderURL.path ?: @""];
+- (NSString *)_schemeDefaultsKey {
+    return [@"UDCode Scheme " stringByAppendingString:_project.folderURL.path ?: @""];
 }
 
-/// The program the scheme pop-up chose, among the project's (UDQuakeTools'
-/// apps and tools), kept with the project.
-- (void)setSelectedProgram:(nullable NSString *)program {
-    _project.preferredProgram = program;
-    if (program) [[NSUserDefaults standardUserDefaults] setObject:program forKey:[self _programDefaultsKey]];
-    else [[NSUserDefaults standardUserDefaults] removeObjectForKey:[self _programDefaultsKey]];
+- (void)setSelectedScheme:(nullable NSString *)identifier {
+    _project.preferredSchemeIdentifier = identifier;
+    if (identifier) [[NSUserDefaults standardUserDefaults] setObject:identifier forKey:[self _schemeDefaultsKey]];
+    else [[NSUserDefaults standardUserDefaults] removeObjectForKey:[self _schemeDefaultsKey]];
     [self _updateSchemePopUp];
+    // another build system's scheme finds its tests its own way
+    if (_testCatalogStore) [self reloadTests];
 }
 
-- (nullable NSString *)selectedProgram {
-    return _project.inferredProgram;
+- (nullable NSString *)selectedScheme {
+    return _project.scheme.identifier;
 }
 
-- (IBAction)selectProgram:(nullable id)sender {
+- (IBAction)selectScheme:(nullable id)sender {
     if ([sender isKindOfClass:[NSPopUpButton class]]) sender = [sender selectedItem];
-    id program = [sender respondsToSelector:@selector(representedObject)] ? [sender representedObject] : nil;
-    if ([program isKindOfClass:[NSString class]]) self.selectedProgram = program;
+    id identifier = [sender respondsToSelector:@selector(representedObject)] ? [sender representedObject] : nil;
+    if ([identifier isKindOfClass:[NSString class]]) self.selectedScheme = identifier;
 }
 
 // ---------------------------------------------------------------------------
@@ -632,7 +632,8 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 // ---------------------------------------------------------------------------
 
 /// The scheme pop-up: launch.json's configurations, the chosen one shown;
-/// without them, the project; without a project, the window's documents.
+/// without them, the project's schemes (a name two build systems give
+/// followed by its build system's); without a project, the window's documents.
 - (void)_updateSchemePopUp {
     if (!_schemePopUp) return;
     [_schemePopUp removeAllItems];
@@ -645,17 +646,20 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         [_schemePopUp selectItemWithTitle:self.selectedLaunchConfiguration];
         _schemePopUp.enabled = configurations.count > 1;
         _schemePopUp.action = @selector(selectLaunchConfiguration:);
-    } else if (_project.programs.count > 1) {
-        // what the project builds that runs: Xcode's schemes, as it were
-        for (NSString *program in _project.programs) {
-            [_schemePopUp addItemWithTitle:program.lastPathComponent.stringByDeletingPathExtension];
-            _schemePopUp.lastItem.representedObject = program;
-            _schemePopUp.lastItem.toolTip = program;
+    } else if (_project.schemes.count) {
+        NSArray<UDScheme *> *schemes = _project.schemes;
+        NSCountedSet<NSString *> *names = [[NSCountedSet alloc] initWithArray:[schemes valueForKey:@"name"]];
+        for (UDScheme *scheme in schemes) {
+            NSString *title = [names countForObject:scheme.name] > 1
+                            ? [NSString stringWithFormat:@"%@ (%@)", scheme.name, scheme.buildSystem.name] : scheme.name;
+            [_schemePopUp addItemWithTitle:title];
+            _schemePopUp.lastItem.representedObject = scheme.identifier;
+            _schemePopUp.lastItem.toolTip = scheme.identifier;
         }
-        NSInteger chosen = [_schemePopUp indexOfItemWithRepresentedObject:_project.inferredProgram];
+        NSInteger chosen = [_schemePopUp indexOfItemWithRepresentedObject:_project.scheme.identifier];
         if (chosen >= 0) [_schemePopUp selectItemAtIndex:chosen];
-        _schemePopUp.enabled = YES;
-        _schemePopUp.action = @selector(selectProgram:);
+        _schemePopUp.enabled = schemes.count > 1;
+        _schemePopUp.action = @selector(selectScheme:);
     } else {
         [_schemePopUp addItemWithTitle:_project ? _project.name : self.window.title];
         _schemePopUp.enabled = NO;

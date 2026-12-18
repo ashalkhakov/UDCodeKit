@@ -89,6 +89,7 @@
 #import <UDCodeKit/UDTestRunner.h>
 #import <UDCodeKit/UDCommandTestRunner.h>
 #import <UDCodeKit/UDBuildSystem.h>
+#import <UDCodeKit/UDScheme.h>
 #import <UDCodeKit/UDTestNavigatorViewController.h>
 #import <UDCodeKit/UDTests.h>
 #import <UDCodeKit/UDSemanticTokensHighlighter.h>

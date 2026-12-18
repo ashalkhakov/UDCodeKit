@@ -11,12 +11,12 @@ do not work it out again.
 
 | Role | Here |
 |---|---|
-| **Information holder** knows facts and answers questions about them | `UDTextModel` (the text), `UDLanguageMode` (a language), `UDSyntaxNode` (a parse), `UDPlistItem` (a property list), `UDSettingsFile` (a settings.json) |
-| **Structurer** keeps objects and the links between them | `UDLanguageModeRegistry`, `UDCodeDocument` (a file's text, mode and custom document) |
+| **Information holder** knows facts and answers questions about them | `UDTextModel` (the text), `UDLanguageMode` (a language), `UDSyntaxNode` (a parse), `UDPlistItem` (a property list), `UDSettingsFile` (a settings.json), `UDScheme` (what a folder builds and runs) |
+| **Structurer** keeps objects and the links between them | `UDLanguageModeRegistry`, `UDCodeDocument` (a file's text, mode and custom document), `UDProject` (a folder's settings, build systems and schemes) |
 | **Service provider** does one kind of work on request | `UDPlistKeyInfo` |
 | **Coordinator** turns a request into others' work, deciding little | `UDPlistTextDocument`, `UDPlistBinaryDocument` |
 | **Controller** decides how a view answers the user | `UDDocumentWindowController`, `UDQuickPickController`, `UDPlistEditorViewController` |
-| **Interfacer** connects UDCodeKit to what is outside it | the extensions' principal classes (`UDExtension`: `UDPlistPlugin`, the grammar bundles') |
+| **Interfacer** connects UDCodeKit to what is outside it | the extensions' principal classes (`UDExtension`: `UDPlistPlugin`, the grammar bundles'), the build systems (`UDBuildSystem`: `UDXcodeBuildSystem`, `UDGNUstepMakeBuildSystem`, …: each a build tool) |
 
 ## Where a responsibility goes
 
@@ -89,6 +89,52 @@ do not work it out again.
   new mode.
 - **Collaborates with:** `UDQuickPickController`, `UDCodeDocument`,
   `UDSettingsFile`, `UDLanguageModeRegistry`.
+
+### Project (`UDProject`)
+- **Knows:** its folder, its settings (`.udcode/settings.json`, a section for
+  each system), every build system that builds the folder (each made once and
+  kept while it still does), their schemes, and the scheme chosen.
+- **Decides:** the scheme in effect: the one chosen, else the first that runs
+  something, else the first; what is in effect on this system: the scheme's
+  settings under the folder's, under its section for this system; what Run
+  runs (the settings' program, else the scheme's).
+- **Collaborates with:** `UDBuildSystem`, `UDScheme`, the extensions (their
+  environment, test runners, language server options).
+
+### Build system (`UDBuildSystem`)
+- **Knows:** whether it builds a folder (its class), its build and clean
+  commands, what it builds that runs, how its tests are found and run.
+- **Does:** gives its schemes (one for each program, else one), as a VS Code
+  extension contributes tasks; reads its tool's lines of output that are not
+  a compiler's.
+- **Collaborates with:** `UDProject`, `UDScheme`, its `UDTestRunner`s.
+
+### Scheme (`UDScheme`)
+- **Knows:** its name, its build system, its identifier (both names, as it is
+  remembered), what the settings would say for it (build, clean, test; run's
+  arguments, environment and directory), what it runs, and whether it runs
+  anything without asking a tool.
+- **Collaborates with:** its build system, which made it.
+
+### Xcode build system (`UDXcodeBuildSystem`, `UDXcodeScheme`)
+- **Knows:** the folder's workspace or project; its schemes, as libs-xcode's
+  `XCScheme` reads the `.xcscheme` files (the ones Xcode creates when there
+  are none), read again when those files change; the tool (xcodebuild, or
+  buildtool on GNUstep) and its arguments for a scheme.
+- **Decides:** which schemes build for this machine (a target's SDKROOT);
+  the scheme in effect among its own; the sources of its test targets, which
+  the Test navigator shows.
+- **Does:** asks the tool where a scheme's runnable is built
+  (`-showBuildSettings`), its test targets, and how each file compiles.
+- **Collaborates with:** `XCScheme`, `PBXCoder`, `UDXcodeGroups`,
+  `UDXcodeTestRunner`.
+
+### Document window (`UDDocumentWindowController`), the scheme pop-up
+- **Does:** lists launch.json's configurations, else the project's schemes
+  (a name two build systems give followed by its build system's), shows the
+  one in effect, and tells the project the one chosen, keeping it with the
+  folder; Build, Clean, Run and Test then use what the project says.
+- **Collaborates with:** `UDProject`, `UDScheme`.
 
 ### Language mode (`UDLanguageMode`)
 - **Knows:** its language's identifier, extensions, comments, brackets,

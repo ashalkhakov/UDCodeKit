@@ -26,9 +26,9 @@
  *  rest on that system ("run" key by key), as VS Code's launch.json has
  *  "osx" and "linux".
  *
- *  What the folder doesn't say is its build system's to say (UDBuildSystem,
- *  the first that builds the folder), and its tests its test runners'
- *  (UDTestRunner). UDCodeKit knows none of them: extension bundles bring
+ *  What the folder doesn't say is its scheme's to say (UDScheme: the one
+ *  chosen among its build systems', UDBuildSystem, every one that builds
+ *  the folder), and its tests its test runners' (UDTestRunner). UDCodeKit knows none of them: extension bundles bring
  *  them (UDExtension's projects part), as VS Code's extensions bring task
  *  providers, debuggers and test controllers — UDCode's CFamily: GNUstep
  *  make, Makefile.apple, Xcode, make, CMake; XCTest, CTest, GoogleTest;
@@ -49,7 +49,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// Posted when a project's settings change (set, or read again).
 UDCODEKIT_EXPORT NSNotificationName const UDProjectSettingsDidChangeNotification;
 
-@class UDBuildSystem, UDTestCatalog;
+@class UDBuildSystem, UDScheme, UDTestCatalog;
 
 /// The system's key in the settings: "macos" or "gnustep".
 UDCODEKIT_EXPORT NSString * const UDProjectPlatformKey;
@@ -71,8 +71,17 @@ UDCODEKIT_EXPORT NSString * const UDShellDefaultsKey;
 /// .udcode/settings.json in the folder.
 @property (nonatomic, readonly, copy) NSURL *settingsURL;
 
-/// What builds the folder: the first UDBuildSystem that recognises it, as
-/// it is now (the same object while it still does); nil: none does.
+/// What builds the folder: every UDBuildSystem that recognises it, as it is
+/// now (each the same object while it still does), in their order.
+@property (nonatomic, readonly, copy) NSArray<UDBuildSystem *> *buildSystems;
+/// Their schemes, in their order.
+@property (nonatomic, readonly, copy) NSArray<UDScheme *> *schemes;
+/// The identifier of the scheme chosen (UDScheme -identifier); nil: none is.
+@property (nonatomic, copy, nullable) NSString *preferredSchemeIdentifier;
+/// The scheme in effect: the one chosen, else the first that runs
+/// something, else the first; nil: nothing builds the folder.
+@property (nonatomic, readonly, nullable) UDScheme *scheme;
+/// The scheme's build system; nil: nothing builds the folder.
 @property (nonatomic, readonly, nullable) UDBuildSystem *buildSystem;
 /// Whether this machine has the tool @a name (UDToolLocator): what a build
 /// system asks (with a Makefile and a CMakeLists.txt both, CFamily's builds
@@ -90,19 +99,14 @@ UDCODEKIT_EXPORT NSString * const UDShellDefaultsKey;
 /// Reads them from the folder again (after another program changed them).
 - (void)reloadSettings;
 
-/// What the folder's build system suggests: its build and clean commands,
-/// what runs.
+/// What the scheme says: its build and clean commands, what runs and how.
 - (NSDictionary *)inferredSettings;
-/// What is guessed to run, as the settings would name it (relative to the
-/// folder when in it): the build system's product. Nil when nothing is.
+/// What the scheme runs, as the settings would name it (relative to the
+/// folder when in it). Nil when nothing is.
 @property (nonatomic, readonly, copy, nullable) NSString *inferredProgram;
-/// What the project builds that runs, as its build names them (relative to
-/// the folder): Xcode's schemes, as it were; empty where the build doesn't say.
-@property (nonatomic, readonly, copy) NSArray<NSString *> *programs;
-/// The one of -programs to run (the scheme chosen); nil: the first.
-@property (nonatomic, copy, nullable) NSString *preferredProgram;
-/// What runs all the tests at once: the settings' "test", else the build
-/// system's (make check, ctest, xcodebuild test); nil when nothing says.
+/// What runs all the tests at once: the settings' "test", else the
+/// scheme's, else its build system's (make check, ctest, xcodebuild test);
+/// nil when nothing says.
 @property (nonatomic, readonly, copy, nullable) NSString *testCommand;
 
 /// Its tests: what its build system's runners and the extensions' find,
@@ -122,7 +126,8 @@ UDCODEKIT_EXPORT NSString * const UDShellDefaultsKey;
 /// The shell commands that build and clean it; nil when there is none.
 @property (nonatomic, readonly, copy, nullable) NSString *buildCommand;
 @property (nonatomic, readonly, copy, nullable) NSString *cleanCommand;
-/// The program Run runs (an absolute path), nil when none is set.
+/// The program Run runs (an absolute path): the settings', else the
+/// scheme's; nil when there is none.
 @property (nonatomic, readonly, copy, nullable) NSString *runProgram;
 /// Its arguments, split as a shell splits words ("two words" kept whole).
 @property (nonatomic, readonly, copy) NSArray<NSString *> *runArguments;

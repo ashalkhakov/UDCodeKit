@@ -100,6 +100,11 @@
     return suite;
 }
 
+- (void)removeSuite:(UDTestSuite *)suite {
+    if (_suitesByName[suite.name] == suite) [_suitesByName removeObjectForKey:suite.name];
+    [_suites removeObject:suite];
+}
+
 - (UDTest *)_test:(NSString *)name inSuite:(UDTestSuite *)suite create:(BOOL)create {
     for (UDTest *test in suite.mutableTests) {
         if ([test.name isEqualToString:name]) return test;

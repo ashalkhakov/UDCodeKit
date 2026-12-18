@@ -550,6 +550,23 @@ static NSString * const UDProgram =
     XCTAssertEqual(_controller.debugSession.state, UDDebugSessionStateStopped);
 }
 
+/// The button a person clicks in the window's sheet: on GNUstep an alert's
+/// buttons are the templates of its panel's.
+- (NSButton *)buttonTitled:(NSString *)title inSheetOf:(NSWindow *)window {
+    UDRunUntil(window.attachedSheet != nil, 5);
+    NSMutableArray<NSView *> *views = [NSMutableArray array];
+    if (window.attachedSheet.contentView) [views addObject:window.attachedSheet.contentView];
+    while (views.count) {
+        NSView *view = views.lastObject;
+        [views removeLastObject];
+        if ([view isKindOfClass:[NSButton class]] && [[(NSButton *)view title] isEqualToString:title])
+            return (NSButton *)view;
+        [views addObjectsFromArray:view.subviews];
+    }
+    XCTFail(@"no %@ in the sheet", title);
+    return nil;
+}
+
 - (void)stopDebugging {
     [_controller.debugSession stop];
     UDRunUntil(_controller.debugSession.state == UDDebugSessionStateEnded, 10);
@@ -1037,7 +1054,7 @@ static NSString * const UDProgram =
     XCTAssertFalse([_controller validateMenuItem:run], @"not while it asks");
 
     // Add: both run, the new one focused.
-    [alert.buttons[1] performClick:nil];
+    [[self buttonTitled:@"Add" inSheetOf:_controller.window] performClick:nil];
     UDRunUntil(_controller.breakpoints.sessions.count == 2 && _controller.debugSession.selectedFrame, 20);
     UDDebugSession *second = _controller.debugSession;
     XCTAssertNotEqual(second, first);
@@ -1083,7 +1100,7 @@ static NSString * const UDProgram =
     // Stop: the first ends before the new one runs, which takes its name.
     [_controller startDebugging:nil];
     alert = [_controller valueForKey:@"stopOrAdd"];
-    [alert.buttons[0] performClick:nil];
+    [[self buttonTitled:@"Stop" inSheetOf:_controller.window] performClick:nil];
     UDRunUntil(first.state == UDDebugSessionStateEnded && _controller.breakpoints.sessions.count == 1
                && _controller.debugSession.selectedFrame, 20);
     XCTAssertEqual(first.state, UDDebugSessionStateEnded);
@@ -1095,7 +1112,7 @@ static NSString * const UDProgram =
     // Cancel: nothing runs.
     [_controller startDebugging:nil];
     alert = [_controller valueForKey:@"stopOrAdd"];
-    [alert.buttons[2] performClick:nil];
+    [[self buttonTitled:@"Cancel" inSheetOf:_controller.window] performClick:nil];
     UDRunUntil(NO, 0.2);
     XCTAssertEqualObjects(_controller.breakpoints.sessions, @[ third ]);
     XCTAssertNil([_controller valueForKey:@"stopOrAdd"]);

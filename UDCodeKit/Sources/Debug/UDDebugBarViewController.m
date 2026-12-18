@@ -99,7 +99,7 @@
     [_processPopUp removeAllItems];
     for (UDDebugSession *session in sessions) {
         [_processPopUp addItemWithTitle:@""];
-        NSMenuItem *item = _processPopUp.lastItem;
+        NSMenuItem *item = (NSMenuItem *)[_processPopUp lastItem];
         item.title = session.name;
         item.representedObject = session;
     }
@@ -133,7 +133,7 @@
     stop.origin.x = _stopX - shift;
     process.origin.x = _processX - shift;
     CGFloat right = NSMaxX(status);
-    status.origin.x = (_processPopUp.hidden ? _processX : _statusX) - shift;
+    status.origin.x = ([_processPopUp isHidden] ? _processX : _statusX) - shift;
     status.size.width = right - status.origin.x;
     _stopButton.frame = stop;
     _processPopUp.frame = process;

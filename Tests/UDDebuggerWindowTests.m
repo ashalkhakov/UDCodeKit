@@ -1054,7 +1054,7 @@ static NSString * const UDProgram =
     XCTAssertEqual(outline.selectedRow, 6, @"the focused one's frame");
 
     // The bar's process pop-up: choosing the first focuses it.
-    XCTAssertFalse(bar.processPopUp.isHidden);
+    XCTAssertFalse([bar.processPopUp isHidden]);
     XCTAssertEqualObjects(bar.processPopUp.itemTitles, (@[ @"debugged.demo", @"debugged.demo 2" ]));
     XCTAssertEqualObjects(bar.processPopUp.titleOfSelectedItem, @"debugged.demo 2");
     [bar.processPopUp selectItemAtIndex:0];

@@ -90,11 +90,11 @@ NSString * const UDInstructionPointerDecorationOwner = @"debug.instructionPointe
 - (BOOL)_forgetSession:(UDDebugSession *)session {
     BOOL wasVerified = self.verified;
     NSString *oldMessage = self.message;
-    NSMutableIndexSet *gone = [NSMutableIndexSet indexSet];
-    [_sessionData enumerateObjectsUsingBlock:^(UDBreakpointSessionData *data, NSUInteger i, BOOL *stop) {
-        if (data.session == session || !data.session) [gone addIndex:i];
-    }];
-    [_sessionData removeObjectsAtIndexes:gone];
+    NSMutableArray<UDBreakpointSessionData *> *gone = [NSMutableArray array];
+    for (UDBreakpointSessionData *data in _sessionData) {
+        if (data.session == session || !data.session) [gone addObject:data];
+    }
+    [_sessionData removeObjectsInArray:gone];
     return wasVerified != self.verified || !(oldMessage == self.message || [oldMessage isEqual:self.message]);
 }
 
@@ -316,11 +316,11 @@ static BOOL UDSame(NSString *a, NSString *b) {
 
 - (void)addSession:(UDDebugSession *)session {
     if ([_allSessions containsObject:session]) return;
-    NSMutableIndexSet *gone = [NSMutableIndexSet indexSet];
-    [_allSessions enumerateObjectsUsingBlock:^(UDDebugSession *each, NSUInteger i, BOOL *stop) {
-        if (each.state == UDDebugSessionStateEnded && [each.name isEqualToString:session.name]) [gone addIndex:i];
-    }];
-    [_allSessions removeObjectsAtIndexes:gone];
+    NSMutableArray<UDDebugSession *> *gone = [NSMutableArray array];
+    for (UDDebugSession *each in _allSessions) {
+        if (each.state == UDDebugSessionStateEnded && [each.name isEqualToString:session.name]) [gone addObject:each];
+    }
+    [_allSessions removeObjectsInArray:gone];
     // VS Code's DebugModel.addSession: a name no running one has
     NSArray<NSString *> *names = [self.sessions valueForKey:@"name"];
     NSString *base = session.name;

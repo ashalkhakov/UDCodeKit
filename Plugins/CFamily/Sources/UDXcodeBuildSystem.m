@@ -13,7 +13,9 @@
 #import <XCode/PBXTarget.h>
 #import <XCode/XCConfigurationList.h>
 #import <XCode/XCBuildConfiguration.h>
+#if __has_include(<sys/utsname.h>)
 #include <sys/utsname.h>
+#endif
 
 @implementation UDXcodeScheme {
     NSString *_program;
@@ -116,8 +118,11 @@
 }
 
 + (NSString *)destination {
+    NSString *architecture = @"";
+#if __has_include(<sys/utsname.h>)
     struct utsname machine;
-    NSString *architecture = uname(&machine) == 0 ? @(machine.machine) : @"";
+    if (uname(&machine) == 0) architecture = @(machine.machine);
+#endif
     return architecture.length ? [@"platform=macOS,arch=" stringByAppendingString:architecture] : @"platform=macOS";
 }
 

@@ -4,6 +4,7 @@
 
 #import "UDTests.h"
 #import "UDTestRunner.h"
+#import "UDPaths.h"
 
 @interface UDTest ()
 @property (nonatomic, readwrite, copy) NSString *name;
@@ -20,6 +21,12 @@
 - (instancetype)init {
     if ((self = [super init])) _failures = [NSMutableArray array];
     return self;
+}
+
+- (void)setStatus:(UDTestStatus)status {
+    _status = status;
+    _outdated = NO;
+    if (status == UDTestStatusPassed || status == UDTestStatusFailed) _resultDate = [NSDate date];
 }
 
 @end
@@ -47,6 +54,13 @@
     }
     if (_failures.count) return UDTestStatusFailed;
     return running ? UDTestStatusRunning : allPassed ? UDTestStatusPassed : UDTestStatusNotRun;
+}
+
+- (BOOL)outdated {
+    for (UDTest *test in _mutableTests) {
+        if (test.outdated) return YES;
+    }
+    return NO;
 }
 
 @end
@@ -77,6 +91,33 @@
         _paths = [NSMutableArray array];
     }
     return self;
+}
+
+- (id)copyWithZone:(NSZone *)zone {
+    UDTestCatalog *copy = [[UDTestCatalog alloc] init];
+    for (UDTestSuite *suite in _suites) {
+        UDTestSuite *its = [copy addSuiteNamed:suite.name];
+        its.path = suite.path;
+        its.line = suite.line;
+        its.kind = suite.kind;
+        its.executable = suite.executable;
+        its.runner = suite.runner;
+        [its.failures addObjectsFromArray:suite.failures];
+        for (UDTest *test in suite.mutableTests) {
+            UDTest *same = [copy addTest:test.name toSuite:its];
+            same.path = test.path;
+            same.line = test.line;
+            same.command = test.command;
+            same.directory = test.directory;
+            same.status = test.status;
+            same.outdated = test.outdated;
+            same.resultDate = test.resultDate;
+            [same.failures addObjectsFromArray:test.failures];
+        }
+    }
+    [copy addSourcePaths:_paths];
+    copy.runners = _runners;
+    return copy;
 }
 
 - (NSArray<UDTestSuite *> *)suites {
@@ -207,6 +248,72 @@
     if (!tests) {
         for (UDTestSuite *suite in _suites) [suite.failures removeAllObjects];
     }
+}
+
+- (void)takeResultsOfCatalog:(UDTestCatalog *)catalog {
+    if (!catalog) return;
+    for (UDTest *test in self.allTests) {
+        UDTest *before = [catalog testNamed:test.name inSuite:test.suite.name];
+        if (!before) continue;
+        test.status = before.status;
+        test.outdated = before.outdated;
+        test.resultDate = before.resultDate;
+        [test.failures setArray:before.failures];
+    }
+    for (UDTestSuite *suite in _suites) {
+        UDTestSuite *before = [catalog suiteNamed:suite.name];
+        if (before) [suite.failures setArray:before.failures];
+    }
+}
+
+/// @a paths as files are compared: real (UDRealPath; standardized, /private/var would be /var again).
+static NSSet<NSString *> *UDRealPaths(NSSet<NSString *> *paths) {
+    NSMutableSet<NSString *> *real = [NSMutableSet set];
+    for (NSString *path in paths) [real addObject:UDRealPath(path)];
+    return real;
+}
+
+- (NSArray<UDTest *> *)markResultsOutdatedByChangesAtPaths:(NSSet<NSString *> *)paths {
+    NSSet<NSString *> *changed = UDRealPaths(paths);
+    // when they changed, as the files there say (a save's temporary file
+    // gone says nothing); only files gone, now
+    NSDate *latest = nil;
+    for (NSString *path in changed) {
+        NSDate *date = [[NSFileManager defaultManager] attributesOfItemAtPath:path error:NULL].fileModificationDate;
+        if (date && (!latest || [date compare:latest] == NSOrderedDescending)) latest = date;
+    }
+    if (!latest) latest = [NSDate date];
+    NSMutableArray<UDTest *> *marked = [NSMutableArray array];
+    for (UDTestRunner *runner in _runners) {
+        NSMutableArray<UDTest *> *its = [NSMutableArray array];
+        for (UDTest *test in self.allTests) {
+            if (test.suite && [self runnerOfSuite:test.suite] == runner) [its addObject:test];
+        }
+        if (!its.count) continue;
+        for (UDTest *test in [runner testsOf:its outdatedByChangesAtPaths:changed]) {
+            if (test.outdated || (test.status != UDTestStatusPassed && test.status != UDTestStatusFailed)) continue;
+            if (test.resultDate && [latest compare:test.resultDate] != NSOrderedDescending) continue;
+            test.outdated = YES;
+            [marked addObject:test];
+        }
+    }
+    return marked;
+}
+
+- (BOOL)testsMayChangeWithPaths:(NSSet<NSString *> *)paths {
+    NSSet<NSString *> *changed = UDRealPaths(paths);
+    for (UDTestSuite *suite in _suites) {
+        if (suite.path && [changed containsObject:UDRealPath(suite.path)]) return YES;
+        for (UDTest *test in suite.mutableTests) {
+            if (test.path && [changed containsObject:UDRealPath(test.path)]) return YES;
+        }
+    }
+    for (UDTestRunner *runner in _runners) {
+        for (NSString *path in changed) {
+            if ([runner findsTestsInFile:path]) return YES;
+        }
+    }
+    return NO;
 }
 
 - (NSUInteger)passedCount {

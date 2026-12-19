@@ -87,6 +87,8 @@ typedef NS_ENUM(NSInteger, UDGutterTest) {
     UDGutterTestPassed,
     UDGutterTestFailed,
 };
+/// Or'ed with a UDGutterTest: the result is outdated (drawn dimmed).
+static const NSInteger UDGutterTestOutdated = 1 << 8;
 
 /// What the gutter asks about tests, for the lines it draws.
 @protocol UDLineNumberGutterTestSource <NSObject>

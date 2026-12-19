@@ -5,6 +5,7 @@
 #import "UDTestRunner.h"
 #import "UDProject.h"
 #import "UDTasks.h"
+#import "UDPaths.h"
 
 @implementation UDTestDebugPlan
 
@@ -25,6 +26,19 @@
 }
 
 - (void)addTestsToCatalog:(UDTestCatalog *)catalog {
+}
+
+- (BOOL)findsTestsInFile:(NSString *)path {
+    return NO;
+}
+
+- (NSArray<UDTest *> *)testsOf:(NSArray<UDTest *> *)tests outdatedByChangesAtPaths:(NSSet<NSString *> *)paths {
+    NSMutableArray<UDTest *> *outdated = [NSMutableArray array];
+    for (UDTest *test in tests) {
+        NSString *path = test.path ?: test.suite.path;
+        if (path && [paths containsObject:UDRealPath(path)]) [outdated addObject:test];
+    }
+    return outdated;
 }
 
 - (BOOL)runsSuite:(UDTestSuite *)suite {

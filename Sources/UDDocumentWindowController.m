@@ -117,6 +117,12 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 @property (nonatomic, weak) IBOutlet NSView             *testsHost;
 @property (nonatomic, strong, readwrite) UDTestNavigatorViewController *testNavigator;
 @property (nonatomic, strong, nullable) UDTestCatalog *testCatalogStore;
+/// Which finding of the tests is the latest: an earlier one's catalog is dropped.
+@property (nonatomic) NSUInteger testsFinding;
+/// The finding whose catalog is shown whole: when it is the latest, all are found.
+@property (nonatomic) NSUInteger testsFound;
+/// Tests found while a test run went on, taken when it ends (its output marks the catalog it began with).
+@property (nonatomic, strong, nullable) UDTestCatalog *testsFoundWhileTesting;
 /// A test run is what the build runner runs: its output read for its tests.
 @property (nonatomic) BOOL testing;
 /// The last the runner ran was tests (the activity view says how they went).
@@ -311,6 +317,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     _testNavigator = [[UDTestNavigatorViewController alloc] init];
     _testNavigator.delegate = self;
     [self _putView:_testNavigator.view inHost:_testsHost];
+    [self _findTests];
     _searchResults = [[UDSearchResultsViewController alloc] init];
     _searchResults.delegate = self;
     _searchResults.folderURL = _project.folderURL;
@@ -511,7 +518,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     else [[NSUserDefaults standardUserDefaults] removeObjectForKey:[self _schemeDefaultsKey]];
     [self _updateSchemePopUp];
     // another build system's scheme finds its tests its own way
-    if (_testCatalogStore) [self reloadTests];
+    if (_testNavigator) [self _findTests];
 }
 
 - (nullable NSString *)selectedScheme {
@@ -529,21 +536,50 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 // ---------------------------------------------------------------------------
 
 /// The project's tests, as its sources have them; what the last runs left
-/// marked stays marked.
+/// marked stays marked. Asked before they are all found, they are found here.
 - (UDTestCatalog *)testCatalog {
-    if (!_testCatalogStore) [self reloadTests];
+    if (!_testCatalogStore || _testsFound != _testsFinding) [self reloadTests];
     return _testCatalogStore;
 }
 
 - (void)reloadTests {
     if (!_project) return;
-    UDTestCatalog *catalog = [_project testCatalog];
-    for (UDTest *test in catalog.allTests) {
-        UDTest *before = [_testCatalogStore testNamed:test.name inSuite:test.suite.name];
-        if (!before) continue;
-        test.status = before.status;
-        [test.failures addObjectsFromArray:before.failures];
+    _testsFound = ++_testsFinding;
+    [self _takeTestCatalog:[_project testCatalog]];
+}
+
+/// The tests found again in the background, from the window's opening on, the
+/// Test navigator and the gutters showing each runner's as it comes (as
+/// Xcode's Test navigator fills while it indexes).
+- (void)_findTests {
+    if (!_project) return;
+    NSUInteger finding = ++_testsFinding;
+    UDProject *project = _project;
+    __weak UDDocumentWindowController *weakSelf = self;
+    void (^take)(UDTestCatalog *, BOOL) = ^(UDTestCatalog *catalog, BOOL all) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            UDDocumentWindowController *controller = weakSelf;
+            if (!controller || controller.testsFinding != finding) return;
+            if (all) controller.testsFound = finding;
+            [controller _takeTestCatalog:catalog];
+        });
+    };
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        @autoreleasepool {
+            UDTestCatalog *catalog = [project testCatalogAsFound:^(UDTestCatalog *soFar) { take(soFar, NO); }];
+            take(catalog, YES);
+        }
+    });
+}
+
+/// @a catalog the one shown, what the last runs left marked still marked;
+/// while tests run, kept until they end.
+- (void)_takeTestCatalog:(UDTestCatalog *)catalog {
+    if (_testing) {
+        _testsFoundWhileTesting = catalog;
+        return;
     }
+    [catalog takeResultsOfCatalog:_testCatalogStore];
     _testCatalogStore = catalog;
     _testNavigator.catalog = catalog;
     for (UDCodeDocument *document in _workspaceModel.documents) {
@@ -553,6 +589,14 @@ static const NSInteger UDAfterBuildDebugTests = 3;
             [editor testsDidChange];
         }
     }
+}
+
+/// A test run over: what was found while it went on, taken.
+- (void)_testingEnded {
+    _testing = NO;
+    UDTestCatalog *found = _testsFoundWhileTesting;
+    _testsFoundWhileTesting = nil;
+    if (found) [self _takeTestCatalog:found];
 }
 
 /// The tests' marks again, in the Test navigator and the editors' gutters.
@@ -610,7 +654,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     _testing = YES;
     _testsRan = YES;
     if (![_buildRunner runCommand:command]) {
-        _testing = NO;
+        [self _testingEnded];
         NSBeep();
         return;
     }
@@ -864,7 +908,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 - (void)buildRunnerDidFinish:(UDBuildRunner *)runner {
     if (_testing) {
         // the tests' end: their marks, what failed, how it went
-        _testing = NO;
+        [self _testingEnded];
         [self _showBuildIssues];
         [self _testsDidChange];
         [self _updateActivity];
@@ -918,7 +962,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     if (!command || self.debugSession.state == UDDebugSessionStateEnded) return;
     _testing = YES;
     _testsRan = YES;
-    if (![_buildRunner runCommand:command]) _testing = NO;
+    if (![_buildRunner runCommand:command]) [self _testingEnded];
     [self _updateActivity];
 }
 
@@ -959,10 +1003,12 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [self _projectFilesDidChange];
     [_sourceControl filesDidChangeAtPaths:paths];
     [self _updateSchemePopUp];      // launch.json may have changed
-    // the tests again when their sources changed (not what a build made)
-    BOOL sources = NO;
-    for (NSString *path in paths) sources = sources || [@[ @"m", @"mm", @"h" ] containsObject:path.pathExtension];
-    if (sources && _testCatalogStore && !_buildRunner.running) [self reloadTests];
+    // not what a build made: what changed outdates the results it touches,
+    // and the tests are found again when it may have changed which there are
+    if (_testCatalogStore && !_buildRunner.running) {
+        if ([_testCatalogStore markResultsOutdatedByChangesAtPaths:paths].count) [self _testsDidChange];
+        if ([_testCatalogStore testsMayChangeWithPaths:paths]) [self _findTests];
+    }
     NSMutableSet<NSString *> *changed = [NSMutableSet set];
     for (NSString *path in paths) [changed addObject:path.stringByStandardizingPath];
     for (UDCodeDocument *document in _workspaceModel.documents) {
@@ -1616,7 +1662,6 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [_paneSplit setPane:UDNavigatorPane visible:YES];
     _navigatorControl.selectedSegment = UDTestNavigatorSegment;
     [self navigatorChanged:nil];
-    if (!_testCatalogStore) [self reloadTests];
 }
 
 - (IBAction)showDebugNavigator:(nullable id)sender {
@@ -1902,7 +1947,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     editor.testDelegate = self;
     editor.textView.delegate = self;
     [self _updateQuickDiffOfDocument:document];
-    if (_project && document.fileURL) [editor showTestsOfCatalog:self.testCatalog forFile:document.fileURL.path];
+    if (_testCatalogStore && document.fileURL) [editor showTestsOfCatalog:_testCatalogStore forFile:document.fileURL.path];
     // a file's by its path, a provider's document's by its URL
     if (document.URL) [editor showBreakpointsOfStore:_breakpoints forFile:UDLocationOfURL(document.URL)];
 }

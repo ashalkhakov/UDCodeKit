@@ -37,6 +37,14 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Its tests, in @a catalog: the suites it finds, given it as their runner.
 - (void)addTestsToCatalog:(UDTestCatalog *)catalog;
+/// Whether the file at @a path (real) changing may change which tests it
+/// finds (a new test file): the catalog is found again. NO by default.
+- (BOOL)findsTestsInFile:(NSString *)path;
+/// Which of @a tests (its own) the files at @a paths (real) changing makes
+/// the results of outdated, as a VS Code test controller invalidates them:
+/// by default those in one of the files; a runner whose tests are built with
+/// other sources says more.
+- (NSArray<UDTest *> *)testsOf:(NSArray<UDTest *> *)tests outdatedByChangesAtPaths:(NSSet<NSString *> *)paths;
 /// Whether it runs @a suite, one no runner gave itself (one a run named).
 - (BOOL)runsSuite:(UDTestSuite *)suite;
 /// Run only when no runner before it runs anything (a command running them all).

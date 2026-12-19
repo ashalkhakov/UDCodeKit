@@ -20,6 +20,19 @@ NSString * const UDTestKindGoogleTest = @"gtest";
 
 @implementation UDCFamilyTestRunner
 
+- (BOOL)findsTestsInFile:(NSString *)path {
+    return [@[ @"m", @"mm", @"h" ] containsObject:path.pathExtension];
+}
+
+- (NSArray<UDTest *> *)testsOf:(NSArray<UDTest *> *)tests outdatedByChangesAtPaths:(NSSet<NSString *> *)paths {
+    NSArray<NSString *> *compiled = @[ @"c", @"cc", @"cpp", @"cxx", @"m", @"mm", @"h", @"hh", @"hpp", @"hxx", @"inc", @"swift" ];
+    NSString *folder = [UDRealPath(self.project.folderURL.path) stringByAppendingString:@"/"];
+    for (NSString *path in paths) {
+        if ([path hasPrefix:folder] && [compiled containsObject:path.pathExtension.lowercaseString]) return tests;
+    }
+    return [super testsOf:tests outdatedByChangesAtPaths:paths];
+}
+
 - (BOOL)readLine:(NSString *)line inCatalog:(UDTestCatalog *)catalog failure:(UDTestFailure **)failure {
     return [[UDCFamilyTestOutput readerOfCatalog:catalog] readLine:line failure:failure];
 }

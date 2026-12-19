@@ -256,10 +256,10 @@ static NSBezierPath *UDTagPath(NSRect rect) {
             CGFloat  numX     = numberColumnRight - strSize.width;
             CGFloat  numY     = NSMinY(fragInGutter) +
                                 (NSHeight(fragInContainer) - strSize.height) * 0.5;
-            UDGutterTest test = [tests[@(lineNumber)] integerValue];
+            NSInteger test = [tests[@(lineNumber)] integerValue];
             if (test) {
-                [self _drawTest:test inRect:[self _testRectOfLineIn:fragInGutter height:NSHeight(fragInContainer)
-                                                           rightEdge:numberColumnRight]];
+                [self _drawTest:test & ~UDGutterTestOutdated outdated:(test & UDGutterTestOutdated) != 0
+                         inRect:[self _testRectOfLineIn:fragInGutter height:NSHeight(fragInContainer) rightEdge:numberColumnRight]];
             } else {
                 [lineStr drawAtPoint:NSMakePoint(numX, numY) withAttributes:numberAttrs];
             }
@@ -341,8 +341,10 @@ static NSBezierPath *UDTagPath(NSRect rect) {
 }
 
 /// Xcode's test diamond: hollow before a run, blue while it runs, green
-/// with a check when it passed, red with a cross when it failed.
-- (void)_drawTest:(UDGutterTest)test inRect:(NSRect)rect {
+/// with a check when it passed, red with a cross when it failed; dimmed when
+/// the result is outdated.
+- (void)_drawTest:(UDGutterTest)test outdated:(BOOL)outdated inRect:(NSRect)rect {
+    CGFloat alpha = outdated ? 0.4 : 1.0;
     NSBezierPath *diamond = [NSBezierPath bezierPath];
     [diamond moveToPoint:NSMakePoint(NSMinX(rect), NSMidY(rect))];
     [diamond lineToPoint:NSMakePoint(NSMidX(rect), NSMinY(rect))];
@@ -352,6 +354,7 @@ static NSBezierPath *UDTagPath(NSRect rect) {
     NSColor *color = test == UDGutterTestPassed ? [NSColor colorWithCalibratedRed:0.15 green:0.6 blue:0.2 alpha:1]
                    : test == UDGutterTestFailed ? [NSColor systemRedColor]
                    : test == UDGutterTestRunning ? [NSColor systemBlueColor] : [NSColor secondaryLabelColor];
+    color = [color colorWithAlphaComponent:alpha];
     if (test == UDGutterTestNotRun) {
         [color setStroke];
         [diamond setLineWidth:1.2];
@@ -374,7 +377,7 @@ static NSBezierPath *UDTagPath(NSRect rect) {
         [mark moveToPoint:NSMakePoint(NSMaxX(inner), NSMinY(inner))];
         [mark lineToPoint:NSMakePoint(NSMinX(inner), NSMaxY(inner))];
     }
-    [[NSColor whiteColor] setStroke];
+    [[[NSColor whiteColor] colorWithAlphaComponent:alpha] setStroke];
     [mark setLineWidth:1.5];
     [mark stroke];
 }

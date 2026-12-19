@@ -167,16 +167,20 @@ When none of these runs anything, tasks.json's default `"test"` task, the
 settings' own `"test"` command, or a Makefile's `check` (or `test`) target
 runs them all.
 
-The Test navigator (⌘6, the ◇ tab) lists the tests before any run, and marks
+The Test navigator (⌘6, the ◇ tab) lists the tests before any run: they
+are found as the window opens, in the background, each kind's shown as it
+is found, and found again when a test file is added or changed. It marks
 each as its last run left it: ◇ not run, ✓ passed, ✗ failed (a failure's
-message in its tool tip). A failed assertion is an issue at its line, in
+message in its tool tip). A result is outdated, its mark dimmed, when what
+the test tests changed after it ran (a test file, or for compiled tests any
+source of the project); the next run of the test makes it current. A failed assertion is an issue at its line, in
 Issues and in its file's editor. Run (▶) and Debug (the bug) do the tests
 selected — a suite's all — or every one; so does the row's menu. A debugged
 test's breakpoints stop, in the tests and in what they test.
 
 In the editor, each test method and each test class has Xcode's diamond in
 place of its line number (VS Code's glyph): hollow until it runs, then green
-with a check or red with a cross. A click on it runs the test (the class's:
+with a check or red with a cross, dimmed when the result is outdated. A click on it runs the test (the class's:
 all its tests); its menu runs it, debugs it, or reveals it in the Test
 navigator.
 

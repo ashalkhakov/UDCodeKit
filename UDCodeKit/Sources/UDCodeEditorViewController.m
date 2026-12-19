@@ -467,7 +467,8 @@ static UDGutterTest UDGutterTestOfStatus(UDTestStatus status) {
         if (!NSLocationInRange(line.unsignedIntegerValue, lines)) continue;
         id item = items[line];
         UDTestStatus status = [item isKindOfClass:[UDTestSuite class]] ? ((UDTestSuite *)item).status : ((UDTest *)item).status;
-        found[line] = @(UDGutterTestOfStatus(status));
+        BOOL outdated = [item isKindOfClass:[UDTestSuite class]] ? ((UDTestSuite *)item).outdated : ((UDTest *)item).outdated;
+        found[line] = @(UDGutterTestOfStatus(status) | (outdated ? UDGutterTestOutdated : 0));
     }
     return found;
 }

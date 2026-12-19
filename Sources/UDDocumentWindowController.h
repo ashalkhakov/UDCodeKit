@@ -189,8 +189,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)showTestNavigator:(nullable id)sender;
 /// Runs (or debugs) @a tests; nil: all of them.
 - (void)runTests:(nullable NSArray<UDTest *> *)tests debugging:(BOOL)debugging;
-/// The project's tests, as its sources have them (found when first asked).
+/// The project's tests, as its sources have them: found in the background
+/// from the window's opening on; asked before they are all found, found here.
 @property (nonatomic, readonly, nullable) UDTestCatalog *testCatalog;
+/// The tests found again now.
 - (void)reloadTests;
 @property (nonatomic, strong, readonly) UDTestNavigatorViewController *testNavigator;
 /// The bottom area's switch, Debug | Terminal.

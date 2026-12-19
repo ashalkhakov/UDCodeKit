@@ -190,6 +190,10 @@ static NSString *UDStringOrNil(id value);
 }
 
 - (UDTestCatalog *)testCatalog {
+    return [self testCatalogAsFound:nil];
+}
+
+- (UDTestCatalog *)testCatalogAsFound:(void (^)(UDTestCatalog *))found {
     UDTestCatalog *catalog = [[UDTestCatalog alloc] init];
     NSMutableArray<UDTestRunner *> *runners = [NSMutableArray array];
     // every build system's of its schemes, as VS Code's test controllers are all there
@@ -211,8 +215,12 @@ static NSString *UDStringOrNil(id value);
     [runners removeObjectsAtIndexes:listing];
     [runners addObjectsFromArray:listers];
     [runners addObject:[[UDCommandTestRunner alloc] initWithProject:self]];
-    for (UDTestRunner *runner in runners) [runner addTestsToCatalog:catalog];
     catalog.runners = runners;
+    for (UDTestRunner *runner in runners) {
+        NSUInteger before = catalog.allTests.count;
+        [runner addTestsToCatalog:catalog];
+        if (found && catalog.allTests.count != before) found([catalog copy]);
+    }
     return catalog;
 }
 

@@ -126,6 +126,10 @@ UDCODEKIT_EXPORT NSString * const UDShellDefaultsKey;
 /// find, each suite with its runner; and the project's test command
 /// (UDCommandTestRunner), run when no runner runs anything.
 - (UDTestCatalog *)testCatalog;
+/// The same, @a found told a copy of it each time a runner has added its
+/// suites (on the thread this runs on: a window finds them in the background
+/// and shows them as they come, as Xcode's Test navigator fills).
+- (UDTestCatalog *)testCatalogAsFound:(nullable void (^)(UDTestCatalog *soFar))found;
 
 /// @a argument as a shell reads it back, quoted when it has to be.
 + (NSString *)quotedArgument:(NSString *)argument;

@@ -1975,7 +1975,8 @@ static Class UDPluginClass(NSString *name) {
     id<UDLineNumberGutterViewDelegate> marks = (id<UDLineNumberGutterViewDelegate>)editor;
     NSRange all = NSMakeRange(1, 20);
     NSDictionary *notRun = @{ @5: @(UDGutterTestNotRun), @7: @(UDGutterTestNotRun), @11: @(UDGutterTestNotRun) };
-    XCTAssertEqualObjects([gutter.testSource testsInLines:all], notRun, @"the class's line and each test's");
+    UDRunUntil([gutter.testSource testsInLines:all].count == 3, 30);
+    XCTAssertEqualObjects([gutter.testSource testsInLines:all], notRun, @"the class's line and each test's, once found");
 
 
     // the menus: a test's, a class's
@@ -2006,6 +2007,25 @@ static Class UDPluginClass(NSString *name) {
     NSDictionary *ran = @{ @5: @(UDGutterTestFailed), @7: @(UDGutterTestPassed), @11: @(UDGutterTestFailed) };
     XCTAssertEqualObjects([gutter.testSource testsInLines:all], ran, @"%@", controller.buildRunner.output);
 
+    // a source changed: the results outdated, marked so, until the next run
+    NSString *source = [_folder stringByAppendingPathComponent:@"Calc.m"];
+    [self write:@"int calc(void) { return 2; }\n" to:@"Calc.m"];
+    [controller performSelector:@selector(fileWatcher:didSeeChangesAtPaths:) withObject:nil withObject:[NSSet setWithObject:source]];
+    NSDictionary *outdated = @{ @5: @(UDGutterTestFailed | UDGutterTestOutdated), @7: @(UDGutterTestPassed | UDGutterTestOutdated),
+                                @11: @(UDGutterTestFailed | UDGutterTestOutdated) };
+    XCTAssertEqualObjects([gutter.testSource testsInLines:all], outdated);
+    UDTest *adds = [controller.testCatalog testNamed:@"testAdds" inSuite:@"CalcTests"];
+    XCTAssertTrue(adds.outdated, @"found again, still outdated");
+    NSOutlineView *navigator = controller.testNavigator.outlineView;
+    NSString *tip = [controller.testNavigator outlineView:navigator toolTipForCell:[[NSCell alloc] init] rect:NULL tableColumn:nil
+                                                     item:adds mouseLocation:NSZeroPoint];
+    XCTAssertTrue([tip hasPrefix:@"Outdated:"], @"%@", tip);
+    [controller test:nil];
+    UDRunUntil(!controller.buildRunner.running, 120);
+    UDRunUntil(NO, 0.3);
+    XCTAssertFalse(adds.outdated, @"run again");
+    XCTAssertEqualObjects([gutter.testSource testsInLines:all], ran, @"run again: current");
+
 
 
     // revealed in the Test navigator
@@ -2015,6 +2035,79 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects([controller.testNavigator textOfRow:outline.selectedRow], @"✗ testDivides");
     [controller close];
     [workspace close];
+}
+
+/// The tests are found as the window opens, without the Test navigator
+/// asked, shown as each runner finds them; a new test file's are found again.
+- (void)testTheTestsAreFoundAsTheWindowOpens {
+    [self write:@"all:\n\ncheck:\n\t@true\n" to:@"Makefile"];
+    [self write:@"#import <XCTest/XCTest.h>\n@interface CalcTests : XCTestCase\n@end\n\n@implementation CalcTests\n\n"
+                @"- (void)testAdds {\n}\n\n@end\n" to:@"CalcTests/CalcTests.m"];
+    UDWorkspace *workspace = nil;
+    UDDocumentWindowController *controller = [self openProject:&workspace];
+    UDRunUntil(controller.testNavigator.catalog.allTests.count == 1, 30);
+    XCTAssertEqualObjects([controller.testNavigator.catalog.allTests valueForKey:@"name"], @[ @"testAdds" ]);
+    XCTAssertEqualObjects(controller.testNavigator.summaryLabel.stringValue, @"1 test");
+    [controller.testNavigator revealItem:controller.testNavigator.catalog.allTests.firstObject];
+
+    NSString *more = [_folder stringByAppendingPathComponent:@"CalcTests/MoreTests.m"];
+    [self write:@"#import <XCTest/XCTest.h>\n@interface MoreTests : XCTestCase\n@end\n\n@implementation MoreTests\n\n"
+                @"- (void)testMore {\n}\n\n@end\n" to:@"CalcTests/MoreTests.m"];
+    [controller performSelector:@selector(fileWatcher:didSeeChangesAtPaths:) withObject:nil withObject:[NSSet setWithObject:more]];
+    UDRunUntil(controller.testNavigator.catalog.allTests.count == 2, 30);
+    XCTAssertEqualObjects([[controller.testNavigator.catalog.allTests valueForKey:@"name"] sortedArrayUsingSelector:@selector(compare:)],
+                          (@[ @"testAdds", @"testMore" ]));
+    NSOutlineView *outline = controller.testNavigator.outlineView;
+    XCTAssertEqualObjects([controller.testNavigator textOfRow:outline.selectedRow], @"◇ testAdds", @"still chosen");
+    [controller close];
+    [workspace close];
+}
+
+/// A catalog's results: copied with it, taken by the catalog found again;
+/// outdated by a change to their file, once they ran; run again, current.
+- (void)testATestsResultIsOutdatedByAChangeToWhatItTests {
+    UDTestCatalog *catalog = [[UDTestCatalog alloc] init];
+    UDTestRunner *runner = [[UDCommandTestRunner alloc] initWithProject:self.project];
+    catalog.runners = @[ runner ];
+    UDTestSuite *suite = [catalog addSuiteNamed:@"CalcTests"];
+    suite.runner = runner;
+    NSString *file = [_folder stringByAppendingPathComponent:@"CalcTests.m"];
+    [self write:@"" to:@"CalcTests.m"];
+    UDRunUntil(NO, 0.01);
+    UDTest *adds = [catalog addTest:@"testAdds" toSuite:suite];
+    UDTest *divides = [catalog addTest:@"testDivides" toSuite:suite];
+    UDTest *elsewhere = [catalog addTest:@"testElsewhere" toSuite:suite];
+    adds.path = divides.path = suite.path = file;
+    elsewhere.path = [_folder stringByAppendingPathComponent:@"Other.m"];
+    adds.status = elsewhere.status = UDTestStatusPassed;
+    XCTAssertEqualObjects([catalog markResultsOutdatedByChangesAtPaths:[NSSet setWithObject:file]], @[],
+                          @"a change before they ran (seen late): none");
+    UDRunUntil(NO, 0.01);
+    [self write:@"// changed\n" to:@"CalcTests.m"];
+
+    XCTAssertTrue([catalog testsMayChangeWithPaths:[NSSet setWithObject:file]], @"a test's file");
+    XCTAssertFalse([catalog testsMayChangeWithPaths:[NSSet setWithObject:[_folder stringByAppendingPathComponent:@"README"]]]);
+    XCTAssertEqualObjects([catalog markResultsOutdatedByChangesAtPaths:[NSSet setWithObject:file]], @[ adds ],
+                          @"its file's tests that ran");
+    XCTAssertTrue(adds.outdated);
+    XCTAssertTrue(suite.outdated);
+    XCTAssertFalse(divides.outdated, @"not run: nothing to outdate");
+    XCTAssertFalse(elsewhere.outdated);
+
+    UDTestCatalog *copy = [catalog copy];
+    XCTAssertTrue([copy testNamed:@"testAdds" inSuite:@"CalcTests"].outdated);
+    XCTAssertEqual([copy testNamed:@"testElsewhere" inSuite:@"CalcTests"].status, UDTestStatusPassed);
+    XCTAssertEqualObjects(copy.runners, catalog.runners);
+    XCTAssertNotEqual([copy testNamed:@"testAdds" inSuite:@"CalcTests"], adds, @"its own tests");
+
+    UDTestCatalog *again = [[UDTestCatalog alloc] init];
+    [again addTest:@"testAdds" toSuite:[again addSuiteNamed:@"CalcTests"]];
+    [again takeResultsOfCatalog:catalog];
+    XCTAssertTrue([again testNamed:@"testAdds" inSuite:@"CalcTests"].outdated, @"found again, still outdated");
+
+    adds.status = UDTestStatusFailed;
+    XCTAssertFalse(adds.outdated, @"run again");
+    XCTAssertFalse(suite.outdated);
 }
 
 /// The Test navigator's rows in a narrow pane: a long test's name cut short

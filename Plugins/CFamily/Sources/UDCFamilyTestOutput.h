@@ -29,7 +29,11 @@ extern NSString * const UDTestKindGoogleTest;   // "gtest"
 
 @end
 
-/// CFamily's runners: what their runs print read by their catalog's reader.
+/// CFamily's runners: what their runs print read by their catalog's reader;
+/// test cases found in the sources' Objective-C files (.m, .mm, .h); their
+/// tests compiled with the project's other sources, so a change to any C,
+/// C++, Objective-C or Swift file of the project's makes all their results
+/// outdated.
 @interface UDCFamilyTestRunner : UDTestRunner
 @end
 

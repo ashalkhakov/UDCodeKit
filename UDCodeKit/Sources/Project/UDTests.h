@@ -30,7 +30,14 @@ typedef NS_ENUM(NSInteger, UDTestStatus) {
 @property (nonatomic, copy, nullable) NSString *path;
 /// 1-based; 0: not known.
 @property (nonatomic) NSInteger line;
+/// How it last ran; set, it is no longer outdated.
 @property (nonatomic) UDTestStatus status;
+/// Its last result is outdated: what it tests changed since (VS Code's
+/// retired result, TestController.invalidateTestResults).
+@property (nonatomic) BOOL outdated;
+/// When its status was last set passed or failed: a change older than
+/// that (seen late) outdates nothing.
+@property (nonatomic, strong, nullable) NSDate *resultDate;
 /// What its failures said, in order.
 @property (nonatomic, readonly) NSMutableArray<NSString *> *failures;
 /// What runs it alone, for the debugger (CTest's: its command, in its folder).
@@ -46,6 +53,8 @@ typedef NS_ENUM(NSInteger, UDTestStatus) {
 @property (nonatomic, readonly, copy) NSArray<UDTest *> *tests;
 /// Failed with any failed; passed with all passed; running with any running.
 @property (nonatomic, readonly) UDTestStatus status;
+/// Any of its tests' results is outdated.
+@property (nonatomic, readonly) BOOL outdated;
 /// What went wrong outside its tests (its setUp threw).
 @property (nonatomic, readonly) NSMutableArray<NSString *> *failures;
 /// Its runner's word for what kind of tests they are ("xctest", "ctest").
@@ -71,7 +80,9 @@ typedef NS_ENUM(NSInteger, UDTestStatus) {
 @property (nonatomic) BOOL compilerStyle;
 @end
 
-@interface UDTestCatalog : NSObject
+/// Copied (-copy), it has suites and tests of its own, their results too,
+/// and the same runners: a catalog still being found, shown as it grows.
+@interface UDTestCatalog : NSObject <NSCopying>
 
 @property (nonatomic, readonly, copy) NSArray<UDTestSuite *> *suites;
 @property (nonatomic, readonly, copy) NSArray<UDTest *> *allTests;
@@ -108,6 +119,17 @@ typedef NS_ENUM(NSInteger, UDTestStatus) {
 
 /// Every test not run (a run of all of them begins), or @a tests.
 - (void)resetTests:(nullable NSArray<UDTest *> *)tests;
+/// What @a tests last showed (their status, failures and whether it is
+/// outdated), from @a catalog's of the same names: a catalog found again.
+- (void)takeResultsOfCatalog:(nullable UDTestCatalog *)catalog;
+
+/// The results the files at @a paths changing makes outdated, as each
+/// suite's runner says, marked so (not those come since the files changed):
+/// those newly marked.
+- (NSArray<UDTest *> *)markResultsOutdatedByChangesAtPaths:(NSSet<NSString *> *)paths;
+/// Whether the files at @a paths changing may change which tests there are:
+/// one is a test's or a suite's file, or a runner finds tests in it.
+- (BOOL)testsMayChangeWithPaths:(NSSet<NSString *> *)paths;
 /// One line of a run's output, as the runners read it (the first that
 /// understands it): the tests it says passed or failed marked so; a failure
 /// it reports, returned.

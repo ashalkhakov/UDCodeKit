@@ -215,23 +215,33 @@ do not work it out again.
 
 ### Test catalog (`UDTestCatalog`, `UDTestSuite`, `UDTest`)
 - **Knows:** a project's test suites and their tests, where each is (file
-  and line), how each last ran and what its failures said; its runners.
+  and line), how each last ran, when, and what its failures said, and
+  whether that result is outdated (VS Code's retired result); its runners.
 - **Decides:** which runner runs a suite; which tests and suites are in a
   file, by line (`-testsByLineInFile:`); what a run's line says of them
-  (its runners read it).
+  (its runners read it); which results files changing outdates (each
+  runner says which of its tests; a change older than a result, seen late,
+  outdates nothing), and whether it may change which tests there are.
 - **Does:** makes the command running some tests, or the plan debugging
-  them, out of their runners'.
+  them, out of their runners'; copies itself (a catalog shown while it is
+  still found); takes the results of the catalog it is found again after.
 - **Collaborates with:** `UDTestRunner`s, which `UDProject` gives it: those
   of every build system its schemes have (the chosen scheme's first, as
   VS Code's test controllers are all there whatever is launched), then the
   extensions', those that only list tests (`listsOnly`) after those that
   run them. CFamily's find XCTest cases in the sources, `.h` included for a
-  superclass between, and read xcodebuild's and xctest's output.
+  superclass between, and read xcodebuild's and xctest's output; any C,
+  C++, Objective-C or Swift file of the project changing outdates all
+  their results (the tests are built with it). `UDProject` finds them
+  runner by runner (`-testCatalogAsFound:`); the window controller does it
+  in the background from its opening, after a scheme is chosen, and when a
+  file a runner finds tests in changes, showing each runner's as it comes
+  and taking a catalog found during a test run when the run ends.
 
 ### Editor test marks (`UDCodeEditorViewController`, `UDLineNumberGutterView`)
 - **Know:** the catalog whose tests of its file the gutter marks.
 - **Decide:** nothing of the tests: a mark shows the status the catalog
-  has; a click on one, or its menu (Run, Debug, Reveal in Test Navigator),
+  has, dimmed when its result is outdated; a click on one, or its menu (Run, Debug, Reveal in Test Navigator),
   asks the test delegate.
 - **Collaborate with:** `UDTestCatalog`, the window (`UDCodeEditorTestDelegate`:
   runs the tests, reveals them in `UDTestNavigatorViewController`).

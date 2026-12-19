@@ -98,27 +98,13 @@
 }
 
 - (IBAction)newProject:(id)sender {
-    NSArray<UDTemplate *> *templates = [UDTemplate projectTemplatesOfExtensions:[UDLanguageModeRegistry sharedRegistry].extensions];
-    UDTemplateChooserController *chooser = [[UDTemplateChooserController alloc] initWithTemplates:templates
-                                                                                           prompt:@"Choose a template for your new project:"];
     id main = NSApp.mainWindow.windowController;
-    NSURL *project = [main isKindOfClass:[UDDocumentWindowController class]] ? [(UDDocumentWindowController *)main project].folderURL : nil;
-    [self _open:[[chooser runModal] makeInFolderURL:project.URLByDeletingLastPathComponent]];
+    [UDTemplateChooserController runMenu:UDMenuNewProject prompt:@"Choose a template for your new project:"
+                               workbench:[main isKindOfClass:[UDDocumentWindowController class]] ? main : nil];
 }
 
 - (IBAction)newFileFromTemplate:(id)sender {
-    UDTemplateChooserController *chooser = [[UDTemplateChooserController alloc] initWithTemplates:[UDTemplate fileTemplatesOfExtensions:@[] workbench:nil]
-                                                                                           prompt:@"Choose a template for your new file:"];
-    [self _open:[[chooser runModal] makeInFolderURL:nil]];
-}
-
-/// What a template made: a folder as a project, a file as a document.
-- (void)_open:(nullable NSURL *)made {
-    if (!made) return;
-    [[UDDocumentController sharedController] openDocumentWithContentsOfURL:made display:YES
-                                                         completionHandler:^(NSDocument *document, BOOL alreadyOpen, NSError *error) {
-        if (!document && error) [NSApp presentError:error];
-    }];
+    [UDTemplateChooserController runMenu:UDMenuNewFile prompt:@"Choose a template for your new file:" workbench:nil];
 }
 
 /// The project window of the folder at @a url (opened, or the one it has).

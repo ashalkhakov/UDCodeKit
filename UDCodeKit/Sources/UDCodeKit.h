@@ -37,7 +37,7 @@
 #import <UDCodeKit/UDFileSystemProvider.h>
 #import <UDCodeKit/UDCustomDocument.h>
 #import <UDCodeKit/UDTreeView.h>
-#import <UDCodeKit/UDTemplate.h>
+#import <UDCodeKit/UDCommands.h>
 #import <UDCodeKit/UDTemplateChooserController.h>
 #import <UDCodeKit/UDCredentialStore.h>
 #import <UDCodeKit/UDLanguageConfiguration.h>

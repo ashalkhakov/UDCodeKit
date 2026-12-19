@@ -17,6 +17,70 @@ NSNotificationName const UDDocumentControllerDidAddDocumentNotification = @"UDDo
     return shared;
 }
 
+- (instancetype)init {
+    if (!(self = [super init])) return nil;
+    [self _registerCommands];
+    return self;
+}
+
+/// VS Code's commands UDCode has (vscode.open, vscode.openFolder, New
+/// File…'s Text File) and its own Empty project, with their entries in
+/// File › New's menus.
+- (void)_registerCommands {
+    UDCommandRegistry *commands = [UDCommandRegistry sharedRegistry];
+    __weak UDDocumentController *weakSelf = self;
+    [commands registerCommand:@"vscode.open" handler:^id(id<UDWorkbench> workbench, NSArray *arguments) {
+        NSURL *url = [arguments.firstObject isKindOfClass:[NSURL class]] ? arguments.firstObject : nil;
+        if (!url) return nil;
+        if (workbench) [workbench showURL:url];
+        else [weakSelf _openURL:url];
+        return nil;
+    }];
+    [commands registerCommand:@"vscode.openFolder" handler:^id(id<UDWorkbench> workbench, NSArray *arguments) {
+        NSURL *url = [arguments.firstObject isKindOfClass:[NSURL class]] ? arguments.firstObject : nil;
+        if (url) [weakSelf _openURL:url];
+        return nil;
+    }];
+    [commands registerCommand:@"workbench.action.files.newUntitledFile" handler:^id(id<UDWorkbench> workbench, NSArray *arguments) {
+        if (workbench) [workbench openUntitledDocumentWithText:@"" languageMode:@"plaintext"];
+        else [weakSelf newDocument:nil];
+        return nil;
+    }];
+    [commands registerCommand:@"udcode.newEmptyProject" handler:^id(id<UDWorkbench> workbench, NSArray *arguments) {
+        NSURL *folder = [weakSelf _makeEmptyProjectBeside:workbench.project.folderURL];
+        if (folder) [[UDCommandRegistry sharedRegistry] executeCommand:@"vscode.openFolder" workbench:workbench arguments:@[ folder ]];
+        return folder;
+    }];
+    [commands appendMenuItemToMenu:UDMenuNewFile command:@"workbench.action.files.newUntitledFile" title:@"Text File" group:@"file" order:1];
+    [commands appendMenuItemToMenu:UDMenuNewProject command:@"udcode.newEmptyProject" title:@"Empty" group:@"project" order:1];
+}
+
+- (void)_openURL:(NSURL *)url {
+    [self openDocumentWithContentsOfURL:url display:YES completionHandler:^(NSDocument *document, BOOL alreadyOpen, NSError *error) {
+        if (!document && error) [NSApp presentError:error];
+    }];
+}
+
+/// An empty folder where the save panel says (beside @a project, else in
+/// the user's documents).
+- (nullable NSURL *)_makeEmptyProjectBeside:(nullable NSURL *)project {
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.title = @"New Project";
+    panel.prompt = @"Create";
+    panel.nameFieldStringValue = @"Untitled";
+    panel.canCreateDirectories = YES;
+    NSString *documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+    NSURL *place = project.URLByDeletingLastPathComponent ?: (documents ? [NSURL fileURLWithPath:documents isDirectory:YES] : nil);
+    if (place) panel.directoryURL = place;
+    if ([panel runModal] != NSModalResponseOK || !panel.URL) return nil;
+    NSError *error = nil;
+    if (![[NSFileManager defaultManager] createDirectoryAtURL:panel.URL withIntermediateDirectories:YES attributes:nil error:&error]) {
+        [NSApp presentError:error];
+        return nil;
+    }
+    return panel.URL;
+}
+
 - (void)addDocument:(NSDocument *)document {
     [super addDocument:document];
     [[NSNotificationCenter defaultCenter] postNotificationName:UDDocumentControllerDidAddDocumentNotification object:self];

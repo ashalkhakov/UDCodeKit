@@ -1901,25 +1901,8 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [_editorTabs closeSelectedTab:sender];
 }
 
-- (NSArray<UDTemplate *> *)fileTemplates {
-    return [UDTemplate fileTemplatesOfExtensions:_project ? _activeExtensions : @[] workbench:_project ? self : nil];
-}
-
-/// Where a new file goes: the navigator's selected folder (a file's own),
-/// else the project's.
-- (nullable NSURL *)_newFileFolder {
-    NSURL *selected = _fileNavigator ? [_fileNavigator URLOfRow:_fileNavigator.outlineView.selectedRow] : nil;
-    BOOL folder = NO;
-    if (selected && [[NSFileManager defaultManager] fileExistsAtPath:selected.path isDirectory:&folder])
-        return folder ? selected : selected.URLByDeletingLastPathComponent;
-    return _project.folderURL;
-}
-
 - (IBAction)newFileFromTemplate:(nullable id)sender {
-    UDTemplateChooserController *chooser = [[UDTemplateChooserController alloc] initWithTemplates:self.fileTemplates
-                                                                                           prompt:@"Choose a template for your new file:"];
-    NSURL *made = [[chooser runModal] makeInFolderURL:[self _newFileFolder]];
-    if (made) [self openURLInNewTab:made];
+    [UDTemplateChooserController runMenu:UDMenuNewFile prompt:@"Choose a template for your new file:" workbench:self];
 }
 
 - (IBAction)closeOtherEditorTabs:(nullable id)sender {

@@ -106,19 +106,19 @@ do not work it out again.
 - **Collaborates with:** `UDWorkspace`, `UDProject`, `UDLanguageModeRegistry`
   (packages); `AppDelegate` hands it what the system asks to open.
 
-### Template (`UDTemplate`), template chooser (`UDTemplateChooserController`)
-- **Knows:** its name, its section, what it makes (the template); the
-  templates offered and the one selected (the chooser).
-- **Decides:** which templates File › New › Project… and File from
-  Template… offer: the extensions' (`-projectTemplates`,
-  `-fileTemplatesForWorkbench:`, the latter only for a project), its own empty
-  ones last (the template's class); the sections' order, Other last (the
-  chooser).
-- **Does:** makes a project or file, asking what it must (a subclass, the
-  extension's: the template); shows them by section, the selected one's
-  summary under them, and gives the one chosen (the chooser).
-- **Collaborates with:** the extensions; `AppDelegate` and the window
-  controller, which open what was made (`UDDocumentController`, a tab).
+### Command registry (`UDCommandRegistry`), template chooser (`UDTemplateChooserController`)
+- **Knows:** the commands' handlers, their titles and the contributed menus'
+  entries (VS Code's `vscode.commands` and `MenuRegistry`: the registry);
+  the entries it shows and the one selected (the chooser).
+- **Decides:** an entry's title (the command's `shortTitle`, else its
+  `title`) and group (`group@order`); the entries' order, VS Code's New
+  File…'s, and their sections, a group's (the chooser).
+- **Does:** registers and runs commands for a window; reads a manifest's
+  `contributes`; runs a menu: one entry's command at once, else the one
+  chosen (the chooser).
+- **Collaborates with:** `UDLanguageModeRegistry` (manifests),
+  `UDDocumentController` (UDCode's own commands), the extensions (theirs);
+  `AppDelegate` and the window controller, which run File › New's menus.
 
 ### Welcome window (`UDWelcomeWindowController`)
 - **Knows:** the recent projects it lists; whether it shows at launch (the

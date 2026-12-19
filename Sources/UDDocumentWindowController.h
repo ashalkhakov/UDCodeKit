@@ -19,7 +19,7 @@
 #import <Cocoa/Cocoa.h>
 
 @class UDDebugSession, UDBreakpointStore, UDProject, UDFileNavigatorViewController, UDBuildRunner, UDProjectSettingsController, UDSchemeEditorController,
-       UDTasks, UDSearchResultsViewController, UDOpenQuicklyController, UDQuickPickController, UDLinkedEditing, UDIssuePopupController, UDTerminalViewController, UDTest, UDTestCatalog, UDTestNavigatorViewController, UDTemplate;
+       UDTasks, UDSearchResultsViewController, UDOpenQuicklyController, UDQuickPickController, UDLinkedEditing, UDIssuePopupController, UDTerminalViewController, UDTest, UDTestCatalog, UDTestNavigatorViewController;
 @protocol UDSourceControl;
 
 NS_ASSUME_NONNULL_BEGIN
@@ -122,13 +122,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, readonly, nullable) UDSchemeEditorController *schemeEditor;
 /// File > Save in a project: the selected tab's file (and every edited one, Save All).
 - (IBAction)saveDocument:(nullable id)sender;
-/// File › New › File from Template… (⌘N): Xcode's chooser of the file
-/// templates the window's extensions give its project, and the empty file;
-/// the file made in the selected folder of the navigator (else the
-/// project's), opened in a tab.
+/// File › New › File from Template… (⌘N): VS Code's New File… in Xcode's
+/// chooser: the file/newFile menu's entries (UDCommands.h), the one chosen
+/// run for this window.
 - (IBAction)newFileFromTemplate:(nullable id)sender;
-/// The templates File from Template… offers here.
-@property (nonatomic, readonly, copy) NSArray<UDTemplate *> *fileTemplates;
 /// File › Close Other Tabs (⌥⌘W): every editor tab but the selected one,
 /// each edited file asked about as its tab closes.
 - (IBAction)closeOtherEditorTabs:(nullable id)sender;

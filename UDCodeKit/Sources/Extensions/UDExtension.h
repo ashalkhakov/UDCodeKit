@@ -59,7 +59,7 @@
 #endif
 
 // Forward declarations for types used in optional factory methods.
-@class UDDiagnosticStore, UDProject, UDTestRunner, UDCodeDocument, NSMenuItem, NSViewController, NSImage, UDTemplate;
+@class UDDiagnosticStore, UDProject, UDTestRunner, UDCodeDocument, NSMenuItem, NSViewController, NSImage;
 @protocol UDSourceControl, UDSourceControlHost, UDWorkbench, UDFileSystemProvider, UDCustomDocument;
 
 /// Posted by an extension when a language server that was previously unavailable
@@ -280,13 +280,6 @@ static NSString * const UDLinkURLKey = @"url";
 /// They come after UDCode's own, and a key UDCode's take is not theirs: the
 /// first item with a key equivalent takes it, enabled or not.
 - (NSArray<NSMenuItem *> *)editorMenuItemsForWorkbench:(id<UDWorkbench>)workbench;
-
-/// File › New › Project…'s templates (⇧⌘N, Xcode's chooser): the projects
-/// it makes (UDTemplate subclasses), asked with a window open or none.
-- (NSArray<UDTemplate *> *)projectTemplates;
-/// File › New › File from Template…'s (⌘N): the files it makes in
-/// @a workbench's project.
-- (NSArray<UDTemplate *> *)fileTemplatesForWorkbench:(id<UDWorkbench>)workbench;
 
 /// Editor > Run (⌘↩) and Run All (⇧⌘↩): whether @a document, in front as
 /// text or in the extension's own editor, is the extension's to run now (a

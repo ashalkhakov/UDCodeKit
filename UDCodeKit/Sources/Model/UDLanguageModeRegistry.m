@@ -6,6 +6,7 @@
 #import "UDExtension.h"
 #import "UDInstalledExtensions.h"
 #import "UDExtensionUpdates.h"
+#import "UDCommands.h"
 #import "UDPaths.h"
 
 NSNotificationName const UDLanguageModeAssociationsDidChangeNotification = @"UDLanguageModeAssociationsDidChangeNotification";
@@ -210,7 +211,7 @@ static NSDictionary<NSString *, NSString *> *sDefaultTexts(void) {
         searched = SetDllDirectoryW((const wchar_t *)UDWideString(folder).bytes);
     }
 #endif
-    info.problem = [self _loadBundleAtPath:info.bundlePath];
+    info.problem = [self _loadBundleAtPath:info.bundlePath name:info.displayName];
 #ifdef _WIN32
     if (searched) SetDllDirectoryW(NULL);
 #endif
@@ -234,7 +235,7 @@ static NSDictionary<NSString *, NSString *> *sDefaultTexts(void) {
 ///
 /// Extensions that provide zero language modes (e.g. theme bundles) are still
 /// loaded and their lifecycle methods are called, but no modes are registered.
-- (nullable NSString *)_loadBundleAtPath:(NSString *)bundlePath {
+- (nullable NSString *)_loadBundleAtPath:(NSString *)bundlePath name:(NSString *)name {
     NSBundle *bundle = [NSBundle bundleWithPath:bundlePath];
     if (!bundle) {
         NSLog(@"UDLanguageModeRegistry: bundle not found: %@", bundlePath);
@@ -296,6 +297,8 @@ static NSDictionary<NSString *, NSString *> *sDefaultTexts(void) {
     if ([events isKindOfClass:[NSArray class]]) record.activationEvents = events;
     [_loadedExtensions addObject:record];
     [ext extensionDidLoad:bundle];
+    // its commands' titles and its menus' entries (VS Code's contributes)
+    if (rootInfo[@"contributes"]) [[UDCommandRegistry sharedRegistry] addContributions:rootInfo[@"contributes"] source:name];
 
     // ── Step 3: Register each language mode declared in the plist ─────────
     // (a mode borrowing another's grammar once every bundle is loaded)

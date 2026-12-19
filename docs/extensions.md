@@ -323,25 +323,52 @@ extensions' ⌘↩ items would leave one of them unreachable from the keyboard.
 An app that embeds UDCodeKit can register an extension it makes itself,
 with no bundle, using `-[UDLanguageModeRegistry registerExtension:]`.
 
-## Templates
+## Templates: commands in File › New's menus
 
-**File › New › Project…** (⇧⌘N) and **File › New › File from Template…**
-(⌘N) are Xcode's template chooser: the templates by section, the selected
-one's summary under them, Next to make it. UDCode's own, in the Other
-section, are an empty project (a folder) and an empty file. An extension
-adds its own with two methods of `UDExtension`:
+**File › New › File from Template…** (⌘N) is VS Code's New File…, and
+**File › New › Project…** (⇧⌘N) its like for projects, both shown in
+Xcode's template chooser. Each lists a contributed menu's entries:
+`file/newFile` (VS Code's) and `file/newProject` (UDCode's, the same shape;
+VS Code has none). An entry is a command, declared in the bundle's
+LanguageInfo.plist as VS Code's package.json declares it:
 
-- **`-projectTemplates`**: the projects it makes, asked with a project
-  window open or none (the Welcome window's Create New Project…).
-- **`-fileTemplatesForWorkbench:`**: the files it makes in that window's
-  project.
+```
+contributes = {
+    commands = (
+        { command = "objj.newProject"; title = "New Cappuccino Application…"; shortTitle = "Cappuccino Application…"; },
+        { command = "objj.newClass"; title = "New Cappuccino Class…"; shortTitle = "Cappuccino Class…"; }
+    );
+    menus = {
+        "file/newProject" = ( { command = "objj.newProject"; group = "Cappuccino"; } );
+        "file/newFile" = ( { command = "objj.newClass"; group = "Cappuccino"; } );
+    };
+};
+```
 
-Each is a subclass of `UDTemplate` (a name, a section, a summary) whose
-`-makeInFolderURL:` asks what it must in a dialog of its own and makes the
-project or file: a project's folder in the folder it is given (beside the
-main window's project, else the user's documents), a file in the folder
-selected in the navigator (else the project's). It returns what it made,
-which UDCode opens: a folder as a project, a file in a tab. Nil is a cancel.
+The extension registers the command's handler as it loads
+(`vscode.commands.registerCommand`):
+
+```objc
+[[UDCommandRegistry sharedRegistry] registerCommand:@"objj.newClass"
+    handler:^id(id<UDWorkbench> workbench, NSArray *arguments) { … }];
+```
+
+The handler runs for the window it was chosen in (nil: none, the Welcome
+window's), asks what it must in a dialog of its own, makes the file or the
+project, and opens it with UDCode's commands, as a VS Code extension does:
+`vscode.open` (a file, in the window) and `vscode.openFolder` (a project).
+`executeCommand:workbench:arguments:` runs any command.
+
+The chooser shows the entries as VS Code's quick pick does. An entry's
+title is its command's `shortTitle`, else its `title`, and its group is
+its section (`file` is titled File, `project` Project). The `file` group
+(and `project`'s) comes first, then `notebook`, then the others; UDCode's
+own entry first, then by extension, Z to A. The extension's name is shown
+under them. A menu of one entry runs its command at once. UDCode's own are
+Text File (`workbench.action.files.newUntitledFile`, an untitled document)
+and Empty (`udcode.newEmptyProject`, an empty folder). A menu entry's `when`
+is not evaluated: every entry is listed, and a command that can't run in
+the window says so.
 
 ## Project systems
 

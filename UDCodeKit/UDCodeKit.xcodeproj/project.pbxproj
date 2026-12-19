@@ -71,7 +71,7 @@
 				Extensions/UDFileSystemProvider.h,
 				Extensions/UDInstalledExtensions.h,
 				Extensions/UDLanguageKeyHandler.h,
-				Extensions/UDTemplate.h,
+				Extensions/UDCommands.h,
 				Extensions/UDTemplateChooserController.h,
 				Extensions/UDTreeView.h,
 				Extensions/UDWorkbench.h,

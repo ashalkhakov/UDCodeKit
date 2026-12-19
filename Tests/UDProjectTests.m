@@ -1656,6 +1656,21 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertNil([catalog pathOfFile:@"Missing.m"]);
 }
 
+/// A project's files: a test case whose superclass (XCTestCase's) is
+/// declared in a header is a test case too.
+- (void)testATestCasesSuperclassInAHeaderIsRead {
+    [self write:@"#import <XCTest/XCTest.h>\n@interface BaseCase : XCTestCase\n@end\n" to:@"Tests/Support.h"];
+    [self write:@"#import \"Support.h\"\n@implementation BaseCase\n@end\n" to:@"Tests/Support.m"];
+    [self write:@"#import \"Support.h\"\n@interface CanvasTests : BaseCase\n@end\n@implementation CanvasTests\n- (void)testDraws {\n}\n@end\n"
+             to:@"Tests/CanvasTests.m"];
+    UDTestCatalog *catalog = [[UDTestCatalog alloc] init];
+    [UDPlugin(UDXCTestSources) addTestsOfProject:self.project toCatalog:catalog];
+    UDTest *draws = [catalog testNamed:@"testDraws" inSuite:@"CanvasTests"];
+    XCTAssertNotNil(draws, @"%@", [catalog.allTests valueForKey:@"name"]);
+    XCTAssertEqualObjects(draws.path.lastPathComponent, @"CanvasTests.m");
+    XCTAssertEqual(draws.line, 5);
+}
+
 /// A run's output, GNUstep's xctest's and Apple's: each test marked as it
 /// went, a failure where it was said.
 - (void)testARunsOutputMarksTheTests {
@@ -2064,13 +2079,15 @@ static Class UDPluginClass(NSString *name) {
         NSLog(@"UDProjectTests: no UD_TEST_XCODE_PROJECT; its case checks nothing");
         return;
     }
+    NSString *scheme = NSProcessInfo.processInfo.environment[@"UD_TEST_XCODE_SCHEME"];
     UDProject *project = [[UDProject alloc] initWithFolderURL:[NSURL fileURLWithPath:folder]];
+    if (scheme.length) project.preferredSchemeIdentifier = [@"Xcode: " stringByAppendingString:scheme];
     UDXcodeBuildSystem *xcode = (UDXcodeBuildSystem *)project.buildSystem;
     XCTAssertEqualObjects(xcode.name, @"Xcode");
     XCTAssertNotNil(xcode.scheme);
     XCTAssertTrue(xcode.testTargets.count > 0, @"%@", xcode.testTargets);
     XCTAssertTrue([project.testCommand containsString:@" -scheme "], @"%@", project.testCommand);
-    [self checkTestsOfXcodeProjectInFolder:folder];
+    [self checkTestsOfXcodeProjectInFolder:folder scheme:scheme];
 #else
     (void)folder;
 #endif
@@ -2079,11 +2096,17 @@ static Class UDPluginClass(NSString *name) {
 /// An Xcode project's tests from the window: all of them, one alone, one
 /// debugged.
 - (void)checkTestsOfXcodeProjectInFolder:(NSString *)folder {
+    [self checkTestsOfXcodeProjectInFolder:folder scheme:nil];
+}
+
+- (void)checkTestsOfXcodeProjectInFolder:(NSString *)folder scheme:(nullable NSString *)scheme {
     AppDelegate *delegate = [[AppDelegate alloc] init];
     UDWorkspace *workspace = [delegate openFolderAtURL:[NSURL fileURLWithPath:folder]];
     UDDocumentWindowController *controller = workspace.windowControllers.firstObject;
+    if (scheme.length) controller.selectedScheme = [@"Xcode: " stringByAppendingString:scheme];
     UDTestCatalog *catalog = controller.testCatalog;
     XCTAssertTrue(catalog.allTests.count > 0);
+    for (UDTest *test in catalog.allTests) XCTAssertNotNil(test.path, @"%@ is found in the sources", test.identifier);
     [controller test:nil];
     UDRunUntil(!controller.buildRunner.running, 600);
     XCTAssertTrue(catalog.passedCount + catalog.failedCount > 0, @"%@", controller.buildRunner.output);

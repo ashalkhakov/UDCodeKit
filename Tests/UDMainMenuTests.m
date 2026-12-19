@@ -108,6 +108,8 @@ static void UDEachItem(NSMenu *menu, NSArray *path, void (^block)(NSMenuItem *, 
     NSDictionary<NSString *, NSString *> *keys = @{
         @"UDCode/Settings…": @"⌘,",
         @"File/New/Tab": @"⌘t",
+        @"File/New/File from Template…": @"⌘n",
+        @"File/New/Project…": @"⇧⌘n",
         @"File/Open…": @"⌘o",
         @"File/Open Quickly…": @"⇧⌘o",
         @"File/Close Tab": @"⌘w",

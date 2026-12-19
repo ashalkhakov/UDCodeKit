@@ -90,9 +90,21 @@
                                             </connections>
                                         </menuItem>
                                         <menuItem isSeparatorItem="YES" id="UDM-new-sep" />
-                                        <menuItem title="Empty File" id="Was-JA-tGl" keyEquivalent="n">
+                                        <menuItem title="Empty File" id="Was-JA-tGl">
+                                            <modifierMask key="keyEquivalentModifierMask" />
                                             <connections>
                                                 <action selector="newDocument:" target="-1" id="4Si-XN-c54" />
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="File from Template…" id="UDM-newfromtemplate" keyEquivalent="n">
+                                            <connections>
+                                                <action selector="newFileFromTemplate:" target="-1" id="UDM-newfromtemplate-a" />
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem isSeparatorItem="YES" id="UDM-new-sep2" />
+                                        <menuItem title="Project…" id="UDM-newproject" keyEquivalent="N">
+                                            <connections>
+                                                <action selector="newProject:" target="-1" id="UDM-newproject-a" />
                                             </connections>
                                         </menuItem>
                                     </items>

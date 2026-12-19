@@ -108,6 +108,8 @@ UDCodeKit_HEADER_FILES = \
     UDTabBarView.h \
     UDTabItemView.h \
     UDTasks.h \
+    UDTemplate.h \
+    UDTemplateChooserController.h \
     UDTerminalView.h \
     UDTerminalViewController.h \
     UDTestNavigatorViewController.h \

@@ -104,6 +104,20 @@ do not work it out again.
 - **Collaborates with:** `UDWorkspace`, `UDProject`, `UDLanguageModeRegistry`
   (packages); `AppDelegate` hands it what the system asks to open.
 
+### Template (`UDTemplate`), template chooser (`UDTemplateChooserController`)
+- **Knows:** its name, its section, what it makes (the template); the
+  templates offered and the one selected (the chooser).
+- **Decides:** which templates File › New › Project… and File from
+  Template… offer: the extensions' (`-projectTemplates`,
+  `-fileTemplatesForWorkbench:`, the latter only for a project), its own empty
+  ones last (the template's class); the sections' order, Other last (the
+  chooser).
+- **Does:** makes a project or file, asking what it must (a subclass, the
+  extension's: the template); shows them by section, the selected one's
+  summary under them, and gives the one chosen (the chooser).
+- **Collaborates with:** the extensions; `AppDelegate` and the window
+  controller, which open what was made (`UDDocumentController`, a tab).
+
 ### Project (`UDProject`)
 - **Knows:** its folder, its settings (`.udcode/settings.json`, a section for
   each system), every build system that builds the folder (each made once and

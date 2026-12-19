@@ -15,6 +15,13 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)showPreferences:(nullable id)sender;
 /// UDCode > Extensions…: those built in and installed (VS Code's Extensions view).
 - (IBAction)showExtensions:(nullable id)sender;
+/// File › New › Project… (⇧⌘N): Xcode's chooser of the extensions' project
+/// templates and the empty project; what the template makes (beside the
+/// main window's project) opens as a project.
+- (IBAction)newProject:(nullable id)sender;
+/// File › New › File from Template… (⌘N) with no project window: the empty
+/// file, in the user's documents.
+- (IBAction)newFileFromTemplate:(nullable id)sender;
 /// The project window of the folder at @a url (opened, or the one it has).
 - (nullable UDWorkspace *)openFolderAtURL:(NSURL *)url;
 

@@ -323,6 +323,26 @@ extensions' ⌘↩ items would leave one of them unreachable from the keyboard.
 An app that embeds UDCodeKit can register an extension it makes itself,
 with no bundle, using `-[UDLanguageModeRegistry registerExtension:]`.
 
+## Templates
+
+**File › New › Project…** (⇧⌘N) and **File › New › File from Template…**
+(⌘N) are Xcode's template chooser: the templates by section, the selected
+one's summary under them, Next to make it. UDCode's own, in the Other
+section, are an empty project (a folder) and an empty file. An extension
+adds its own with two methods of `UDExtension`:
+
+- **`-projectTemplates`**: the projects it makes, asked with a project
+  window open or none (the Welcome window's Create New Project…).
+- **`-fileTemplatesForWorkbench:`**: the files it makes in that window's
+  project.
+
+Each is a subclass of `UDTemplate` (a name, a section, a summary) whose
+`-makeInFolderURL:` asks what it must in a dialog of its own and makes the
+project or file: a project's folder in the folder it is given (beside the
+main window's project, else the user's documents), a file in the folder
+selected in the navigator (else the project's). It returns what it made,
+which UDCode opens: a folder as a project, a file in a tab. Nil is a cancel.
+
 ## Project systems
 
 UDCode's file navigator shows a project as its folder's files. A project

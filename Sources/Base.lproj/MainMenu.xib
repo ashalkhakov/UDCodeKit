@@ -104,12 +104,6 @@
                                     <action selector="openDocument:" target="-1" id="bVn-NM-KNZ" />
                                 </connections>
                             </menuItem>
-                            <menuItem title="Open Folder…" id="UDM-openfolder">
-                                <modifierMask key="keyEquivalentModifierMask" />
-                                <connections>
-                                    <action selector="openFolder:" target="-1" id="UDM-openfolder-a" />
-                                </connections>
-                            </menuItem>
                             <menuItem title="Open Recent" id="tXI-mr-wws">
                                 <modifierMask key="keyEquivalentModifierMask" />
                                 <menu key="submenu" title="Open Recent" systemMenu="recentDocuments" id="oas-Oc-fiZ">
@@ -132,6 +126,12 @@
                             <menuItem title="Close Tab" id="UDM-closetab" keyEquivalent="w">
                                 <connections>
                                     <action selector="closeEditorTab:" target="-1" id="UDM-closetab-a" />
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Close Other Tabs" id="UDM-closeothertabs" keyEquivalent="w">
+                                <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES" />
+                                <connections>
+                                    <action selector="closeOtherEditorTabs:" target="-1" id="UDM-closeothertabs-a" />
                                 </connections>
                             </menuItem>
                             <menuItem title="Close Window" id="DVo-aG-piG" keyEquivalent="W">
@@ -163,10 +163,22 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="UDM-file-sep-open" />
+                            <menuItem title="Show in Finder" id="UDM-showinfinder">
+                                <modifierMask key="keyEquivalentModifierMask" />
+                                <connections>
+                                    <action selector="showInFinder:" target="-1" id="UDM-showinfinder-a" />
+                                </connections>
+                            </menuItem>
                             <menuItem title="Open in New Tab…" id="UDM-opentab" keyEquivalent="o">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES" />
                                 <connections>
                                     <action selector="openFileInNewTab:" target="-1" id="UDM-opentab-a" />
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Open with External Editor" id="UDM-externaleditor">
+                                <modifierMask key="keyEquivalentModifierMask" />
+                                <connections>
+                                    <action selector="openWithExternalEditor:" target="-1" id="UDM-externaleditor-a" />
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="UDM-file-sep-settings" />
@@ -952,8 +964,14 @@
                                 <modifierMask key="keyEquivalentModifierMask" />
                                 <menu key="submenu" title="Perform Action" id="UDM-perform-menu">
                                     <items>
-                                        <menuItem title="Run Without Debugging" id="UDM-runplain" keyEquivalent="r">
+                                        <menuItem title="Run Without Building" id="UDM-runnobuild" keyEquivalent="r">
                                             <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES" />
+                                            <connections>
+                                                <action selector="runWithoutBuilding:" target="-1" id="UDM-runnobuild-a" />
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Run Without Debugging" id="UDM-runplain">
+                                            <modifierMask key="keyEquivalentModifierMask" />
                                             <connections>
                                                 <action selector="runWithoutDebugging:" target="-1" id="UDM-runplain-a" />
                                             </connections>
@@ -964,6 +982,19 @@
                                                     <outlet property="delegate" destination="Voe-Tx-rLC" id="UDM-runtask-delegate" />
                                                 </connections>
                                             </menu>
+                                        </menuItem>
+                                        <menuItem isSeparatorItem="YES" id="UDM-perform-sep" />
+                                        <menuItem title="Test Selected Items" id="UDM-testselected" keyEquivalent="u">
+                                            <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES" />
+                                            <connections>
+                                                <action selector="testSelectedItems:" target="-1" id="UDM-testselected-a" />
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Test Again" id="UDM-testagain" keyEquivalent="g">
+                                            <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES" />
+                                            <connections>
+                                                <action selector="testAgain:" target="-1" id="UDM-testagain-a" />
+                                            </connections>
                                         </menuItem>
                                     </items>
                                 </menu>
@@ -979,6 +1010,12 @@
                                     <action selector="clean:" target="-1" id="UDM-clean-a" />
                                 </connections>
                             </menuItem>
+                            <menuItem title="Clear Test Results" id="UDM-cleartests" keyEquivalent="k">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES" />
+                                <connections>
+                                    <action selector="clearTestResults:" target="-1" id="UDM-cleartests-a" />
+                                </connections>
+                            </menuItem>
                             <menuItem title="Stop" id="UDM-stop" keyEquivalent=".">
                                 <connections>
                                     <action selector="stopDebugging:" target="-1" id="UDM-stop-a" />
@@ -989,11 +1026,30 @@
                                 <modifierMask key="keyEquivalentModifierMask" />
                                 <menu key="submenu" title="Scheme" id="UDM-scheme-menu">
                                     <items>
+                                        <menuItem title="Choose Scheme" id="UDM-choosescheme" keyEquivalent="0">
+                                            <modifierMask key="keyEquivalentModifierMask" control="YES" />
+                                            <connections>
+                                                <action selector="chooseScheme:" target="-1" id="UDM-choosescheme-a" />
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Select Next Scheme" id="UDM-nextscheme" keyEquivalent="]">
+                                            <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES" />
+                                            <connections>
+                                                <action selector="selectNextScheme:" target="-1" id="UDM-nextscheme-a" />
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Select Previous Scheme" id="UDM-prevscheme" keyEquivalent="[">
+                                            <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES" />
+                                            <connections>
+                                                <action selector="selectPreviousScheme:" target="-1" id="UDM-prevscheme-a" />
+                                            </connections>
+                                        </menuItem>
                                         <menuItem title="Edit Scheme…" id="UDM-editscheme" keyEquivalent="&lt;">
                                             <connections>
                                                 <action selector="editScheme:" target="-1" id="UDM-editscheme-a" />
                                             </connections>
                                         </menuItem>
+                                        <menuItem isSeparatorItem="YES" id="UDM-scheme-sep" />
                                         <menuItem title="Launch Configuration" id="UDM-launchconfig">
                                             <menu key="submenu" title="Launch Configuration" id="UDM-launchconfig-menu">
                                                 <connections>

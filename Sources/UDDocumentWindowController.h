@@ -67,7 +67,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 // MARK: - The project
 
-/// The folder opened as a project (File > Open Folder…), nil for files alone.
+/// The folder opened as a project (File › Open…), nil for files alone.
 @property (nonatomic, strong, readonly, nullable) UDProject *project;
 /// Its files, in the navigator's Files tab (nil without a project).
 @property (nonatomic, strong, readonly, nullable) UDFileNavigatorViewController *fileNavigator;
@@ -78,8 +78,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// edited files saved first; the build's errors in the Issues navigator.
 - (IBAction)build:(nullable id)sender;
 - (IBAction)clean:(nullable id)sender;
-/// Product > Perform Action > Run Without Debugging (⌃⌘R): built, then run, its output in the console.
+/// Product › Perform Action › Run Without Debugging: built, then run, its output in the console.
 - (IBAction)runWithoutDebugging:(nullable id)sender;
+/// Product › Perform Action › Run Without Building (⌃⌘R): Run, its build left
+/// out (and a launch configuration's preLaunchTask).
+- (IBAction)runWithoutBuilding:(nullable id)sender;
 - (IBAction)showBuildNavigator:(nullable id)sender;
 /// The folder's .vscode/tasks.json and launch.json, read now (with the
 /// selected tab's file for ${file}); nil without a project.
@@ -95,6 +98,13 @@ NS_ASSUME_NONNULL_BEGIN
 /// identifier, kept with the project; nil: the project's own choice.
 @property (nonatomic, copy, nullable) NSString *selectedScheme;
 - (IBAction)selectScheme:(nullable id)sender;
+/// Product › Scheme › Choose Scheme (⌃0): the toolbar's scheme pop-up, open.
+- (IBAction)chooseScheme:(nullable id)sender;
+/// Product › Scheme › Select Next Scheme (⌃⌘]) and Select Previous Scheme
+/// (⌃⌘[): the pop-up's next or previous scheme (or launch configuration),
+/// round from the last to the first.
+- (IBAction)selectNextScheme:(nullable id)sender;
+- (IBAction)selectPreviousScheme:(nullable id)sender;
 /// The toolbar's activity view: the project, and what is going on ("Building",
 /// "Running hello", "Build Succeeded | 2 warnings").
 @property (nonatomic, readonly, copy) NSString *activityText;
@@ -112,6 +122,14 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, readonly, nullable) UDSchemeEditorController *schemeEditor;
 /// File > Save in a project: the selected tab's file (and every edited one, Save All).
 - (IBAction)saveDocument:(nullable id)sender;
+/// File › Close Other Tabs (⌥⌘W): every editor tab but the selected one,
+/// each edited file asked about as its tab closes.
+- (IBAction)closeOtherEditorTabs:(nullable id)sender;
+/// File › Show in Finder: the selected tab's file, selected in the file viewer.
+- (IBAction)showInFinder:(nullable id)sender;
+/// File › Open with External Editor: the selected tab's file, in the
+/// application the system opens it with.
+- (IBAction)openWithExternalEditor:(nullable id)sender;
 
 /// Xcode's Code Review: the selected tab's editor, the file as saved beside
 /// it (⌥⇧⌘↩, the button at the tab bar's right). Two files compared: the
@@ -186,6 +204,14 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)showTerminal:(nullable id)sender;
 /// Product › Test (⌘U): the project's tests, run; the Test navigator says how they went.
 - (IBAction)test:(nullable id)sender;
+/// Product › Perform Action › Test Selected Items (⌃⌥⌘U): the Test
+/// navigator's selected tests.
+- (IBAction)testSelectedItems:(nullable id)sender;
+/// Product › Perform Action › Test Again (⌃⌥⌘G): the last run's tests (all
+/// of them, or those chosen), run as they were (or debugged).
+- (IBAction)testAgain:(nullable id)sender;
+/// Product › Clear Test Results (⌃⌥⌘K): every test unmarked.
+- (IBAction)clearTestResults:(nullable id)sender;
 - (IBAction)showTestNavigator:(nullable id)sender;
 /// Runs (or debugs) @a tests; nil: all of them.
 - (void)runTests:(nullable NSArray<UDTest *> *)tests debugging:(BOOL)debugging;

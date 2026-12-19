@@ -5,15 +5,18 @@
 #import <Cocoa/Cocoa.h>
 #import "UDCodeTestCase.h"
 #import "UDDemoDebugAdapter.h"
+#import "UDDocumentController.h"
 #import <UDCodeKit/UDPaths.h>
 
 @implementation UDCodeTestCase
 
 // Per case rather than +setUp, which GNUstep's XCTest does not call.
-// -sharedApplication is idempotent.
+// -sharedApplication is idempotent, and so is the document controller: the
+// app's, as UDCode makes it as it starts.
 - (void)setUp {
     [super setUp];
     [NSApplication sharedApplication];
+    [UDDocumentController sharedDocumentController];
 }
 
 + (DAPClient *)clientOfAdapter:(UDDemoDebugAdapter * __strong *)adapter {

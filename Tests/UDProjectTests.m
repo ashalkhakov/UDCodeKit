@@ -10,10 +10,12 @@
 
 #import <XCTest/XCTest.h>
 #import "UDProjectTests.h"
+#import <objc/runtime.h>
 #import <UDCodeKit/UDCodeKit.h>
 #import "AppDelegate.h"
 #import "UDDocument.h"
 #import "UDDocumentWindowController.h"
+#import "UDDocumentController.h"
 // CFamily's, UDCode's plugin: its classes reached by name once the plugins
 // are loaded (the tests link UDCodeKit, not the bundle); its headers for
 // what they answer to
@@ -42,6 +44,29 @@ static Class UDPluginClass(NSString *name) {
 - (void)_openDocuments:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)reply;
 @end
 #endif
+
+/// The app's document controller (its class, while a test runs), the
+/// recent documents it notes kept here rather than in the user's.
+@interface UDRecentsNotingController : UDDocumentController
+@property (nonatomic, readonly) NSMutableArray<NSURL *> *noted;
+@end
+
+@implementation UDRecentsNotingController
+
+- (NSMutableArray<NSURL *> *)noted {
+    NSMutableArray<NSURL *> *noted = objc_getAssociatedObject(self, @selector(noted));
+    if (!noted) {
+        noted = [NSMutableArray array];
+        objc_setAssociatedObject(self, @selector(noted), noted, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return noted;
+}
+
+- (void)noteNewRecentDocumentURL:(NSURL *)url {
+    [self.noted addObject:url];
+}
+
+@end
 
 @interface UDDocumentWindowController (ProjectTesting)
 @property (nonatomic, strong) UDEditorTabsController *editorTabs;
@@ -404,6 +429,12 @@ static Class UDPluginClass(NSString *name) {
     [controller selectScheme:popUp];
     XCTAssertEqualObjects(controller.project.scheme.identifier, identifiers[1 - running]);
     XCTAssertEqualObjects(controller.project.buildCommand, other, @"its build system builds");
+    // Product › Scheme › Select Next Scheme and Select Previous Scheme, round
+    [controller selectNextScheme:nil];
+    XCTAssertEqualObjects(controller.project.scheme.identifier, identifiers[running]);
+    XCTAssertEqual(popUp.indexOfSelectedItem, (NSInteger)running);
+    [controller selectPreviousScheme:nil];
+    XCTAssertEqualObjects(controller.project.scheme.identifier, identifiers[1 - running]);
     [controller close];
     [workspace close];
     controller = [self openProject:&workspace];
@@ -681,6 +712,67 @@ static Class UDPluginClass(NSString *name) {
 
     // the same folder again: the window it has
     XCTAssertEqual([delegate openFolderAtURL:[NSURL fileURLWithPath:_folder]], workspace);
+    [controller close];
+    [workspace close];
+}
+
+/// File › Open… chooses a folder as well as a file: the folder opens as a
+/// project (its window, the one it has once it is open), noted among the
+/// recent documents for Open Recent; a file is a document's.
+- (void)testOpenOpensAFolderAsAProject {
+    [self write:@"int main(void) { return 0; }\n" to:@"main.c"];
+    UDRecentsNotingController *documents = (UDRecentsNotingController *)[UDDocumentController sharedController];
+    object_setClass(documents, [UDRecentsNotingController class]);
+    NSURL *folder = [NSURL fileURLWithPath:_folder];
+    NSURL *file = [folder URLByAppendingPathComponent:@"main.c"];
+    XCTAssertNil([documents documentURLForURL:folder], @"a project");
+    XCTAssertEqualObjects([documents documentURLForURL:file], file);
+
+    __block NSDocument *opened = nil;
+    __block BOOL wasOpen = YES;
+    [documents openDocumentWithContentsOfURL:folder display:YES completionHandler:^(NSDocument *document, BOOL alreadyOpen, NSError *error) {
+        opened = document;
+        wasOpen = alreadyOpen;
+    }];
+    XCTAssertTrue([opened isKindOfClass:[UDWorkspace class]], @"%@", opened);
+    XCTAssertFalse(wasOpen);
+    NSURL *projectFolder = ((UDWorkspace *)opened).project.folderURL;
+    XCTAssertEqualObjects(projectFolder.path, [[UDProject alloc] initWithFolderURL:folder].folderURL.path);
+    XCTAssertEqualObjects(documents.noted, @[ projectFolder ], @"for Open Recent");
+    XCTAssertEqual([documents workspaceOfFolderURL:folder], opened);
+
+    [documents openDocumentWithContentsOfURL:folder display:YES completionHandler:^(NSDocument *document, BOOL alreadyOpen, NSError *error) {
+        XCTAssertEqual(document, opened, @"the window it has");
+        XCTAssertTrue(alreadyOpen);
+    }];
+    [opened close];
+    XCTAssertNil([documents workspaceOfFolderURL:folder]);
+    objc_setAssociatedObject(documents, @selector(noted), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    object_setClass(documents, [UDDocumentController class]);
+}
+
+/// File › Close Other Tabs: every tab but the selected one. Show in Finder
+/// and Open with External Editor are for a tab's file.
+- (void)testCloseOtherTabsKeepsTheSelectedOne {
+    [self write:@"{}\n" to:@"a.json"];
+    [self write:@"[]\n" to:@"b.json"];
+    UDWorkspace *workspace = nil;
+    UDDocumentWindowController *controller = [self openProject:&workspace];
+    NSMenuItem *closeOthers = [[NSMenuItem alloc] initWithTitle:@"Close Other Tabs" action:NSSelectorFromString(@"closeOtherEditorTabs:") keyEquivalent:@""];
+    NSMenuItem *finder = [[NSMenuItem alloc] initWithTitle:@"Show in Finder" action:NSSelectorFromString(@"showInFinder:") keyEquivalent:@""];
+    XCTAssertFalse([controller validateMenuItem:closeOthers], @"no tabs");
+    XCTAssertFalse([controller validateMenuItem:finder], @"no file");
+    [controller openURLInNewTab:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"a.json"]]];
+    [controller openURLInNewTab:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"b.json"]]];
+    XCTAssertEqual(controller.editorTabs.items.count, 2u);
+    XCTAssertTrue([controller validateMenuItem:closeOthers]);
+    XCTAssertTrue([controller validateMenuItem:finder]);
+    UDCodeDocument *kept = controller.editorTabs.selectedItem.representedObject;
+    [controller closeOtherEditorTabs:nil];
+    XCTAssertEqual(controller.editorTabs.items.count, 1u);
+    XCTAssertEqual(controller.editorTabs.selectedItem.representedObject, kept);
+    XCTAssertEqualObjects(kept.fileURL.lastPathComponent, @"b.json");
+    XCTAssertFalse([controller validateMenuItem:closeOthers], @"no other tab");
     [controller close];
     [workspace close];
 }
@@ -1062,6 +1154,12 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqual(controller.debugSession.state, UDDebugSessionStateEnded, @"ran to its end, its breakpoint not stopping it");
     XCTAssertTrue([controller.debugSession.consoleText containsString:@"plain 3"], @"%@", controller.debugSession.consoleText);
     [controller.breakpoints removeAllBreakpoints];
+
+    // Product › Perform Action › Run Without Building: the program as it is, no build first
+    [controller runWithoutBuilding:nil];
+    XCTAssertFalse(controller.buildRunner.running, @"not built");
+    UDRunUntil(controller.debugSession.state == UDDebugSessionStateEnded && [controller.debugSession.consoleText containsString:@"plain"], 90);
+    XCTAssertEqual(controller.debugSession.state, UDDebugSessionStateEnded);
     [controller close];
     [workspace close];
 }
@@ -1926,6 +2024,19 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqual(issue.line, 12, @"%@", controller.buildRunner.diagnostics);
     XCTAssertEqual(issue.severity, UDDiagnosticSeverityError);
     XCTAssertTrue([issue.message containsString:@"integers"], @"%@", issue.message);
+
+    // Product › Clear Test Results, then Test Again: the same run, marked again
+    NSMenuItem *clear = [[NSMenuItem alloc] initWithTitle:@"Clear Test Results" action:NSSelectorFromString(@"clearTestResults:") keyEquivalent:@""];
+    XCTAssertTrue([controller validateMenuItem:clear]);
+    [controller clearTestResults:nil];
+    XCTAssertEqual(adds.status, UDTestStatusNotRun);
+    XCTAssertEqual(divides.status, UDTestStatusNotRun);
+    XCTAssertEqualObjects(controller.testNavigator.summaryLabel.stringValue, @"2 tests");
+    [controller testAgain:nil];
+    UDRunUntil(!controller.buildRunner.running, 120);
+    UDRunUntil(NO, 0.3);
+    XCTAssertEqual(adds.status, UDTestStatusPassed, @"%@", controller.buildRunner.output);
+    XCTAssertEqual(divides.status, UDTestStatusFailed, @"%@", controller.buildRunner.output);
 
 #ifdef GNUSTEP
     // one test, alone

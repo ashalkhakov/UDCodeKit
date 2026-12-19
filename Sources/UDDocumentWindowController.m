@@ -5,7 +5,7 @@
 #import "UDDemoDebugAdapter.h"
 #import <objc/runtime.h>
 #import <UDCodeKit/UDCodeKit.h>
-#import "AppDelegate.h"
+#import "UDDocumentController.h"
 #ifdef __APPLE__
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #endif
@@ -129,6 +129,10 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 @property (nonatomic) BOOL testsRan;
 /// Tests being debugged: built, then debugged.
 @property (nonatomic, strong, nullable) UDTestDebugPlan *pendingTestPlan;
+/// The last run's tests, for Test Again: each its suite's name and its own;
+/// empty: all of them; nil: none ran yet.
+@property (nonatomic, copy, nullable) NSArray<NSArray<NSString *> *> *lastTestRun;
+@property (nonatomic) BOOL lastTestRunDebugged;
 /// What runs them once the debugger waits for it (an Xcode project's).
 @property (nonatomic, copy, nullable) NSString *pendingAttachedTestCommand;
 @property (nonatomic, weak) IBOutlet NSView             *debugNavigatorHost;
@@ -531,6 +535,35 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     if ([identifier isKindOfClass:[NSString class]]) self.selectedScheme = identifier;
 }
 
+- (IBAction)chooseScheme:(nullable id)sender {
+    [_schemePopUp performClick:sender];
+}
+
+/// The scheme pop-up's schemes (or launch configurations): the items that
+/// stand for one, not what is done with them.
+- (NSArray<NSMenuItem *> *)_schemeItems {
+    NSMutableArray<NSMenuItem *> *items = [NSMutableArray array];
+    for (NSMenuItem *item in _schemePopUp.itemArray)
+        if ([item.representedObject isKindOfClass:[NSString class]]) [items addObject:item];
+    return items;
+}
+
+- (void)_selectSchemeBy:(NSInteger)step {
+    NSArray<NSMenuItem *> *items = [self _schemeItems];
+    if (items.count < 2) {
+        NSBeep();
+        return;
+    }
+    NSInteger index = (NSInteger)[items indexOfObject:_schemePopUp.selectedItem];
+    if (index == NSNotFound) index = step > 0 ? -1 : 0;
+    NSMenuItem *next = items[(NSUInteger)((index + step + (NSInteger)items.count) % (NSInteger)items.count)];
+    [_schemePopUp selectItem:next];
+    [NSApp sendAction:_schemePopUp.action to:_schemePopUp.target from:_schemePopUp];
+}
+
+- (IBAction)selectNextScheme:(nullable id)sender     { [self _selectSchemeBy:1]; }
+- (IBAction)selectPreviousScheme:(nullable id)sender { [self _selectSchemeBy:-1]; }
+
 // ---------------------------------------------------------------------------
 // MARK: - Tests (Product › Test, the Test navigator)
 // ---------------------------------------------------------------------------
@@ -621,6 +654,39 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [self runTests:nil debugging:NO];
 }
 
+- (IBAction)testSelectedItems:(nullable id)sender {
+    NSArray<UDTest *> *tests = _testNavigator.selectedTests;
+    if (!tests.count) {
+        NSBeep();
+        return;
+    }
+    [self runTests:tests debugging:NO];
+}
+
+- (IBAction)testAgain:(nullable id)sender {
+    NSArray<NSArray<NSString *> *> *names = _lastTestRun;
+    if (!names) {
+        NSBeep();
+        return;
+    }
+    NSMutableArray<UDTest *> *tests = [NSMutableArray array];
+    UDTestCatalog *catalog = self.testCatalog;
+    for (NSArray<NSString *> *name in names) {
+        UDTest *test = [catalog testNamed:name[1] inSuite:name[0]];
+        if (test) [tests addObject:test];
+    }
+    if (names.count && !tests.count) {
+        NSBeep();
+        return;
+    }
+    [self runTests:names.count ? tests : nil debugging:_lastTestRunDebugged];
+}
+
+- (IBAction)clearTestResults:(nullable id)sender {
+    [self.testCatalog resetTests:nil];
+    [self _testsDidChange];
+}
+
 - (void)testNavigator:(UDTestNavigatorViewController *)navigator showPath:(NSString *)path line:(NSInteger)line {
     [self _showURL:[NSURL fileURLWithPath:path] line:line column:0 length:0];
 }
@@ -635,6 +701,10 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         return;
     }
     UDTestCatalog *catalog = self.testCatalog;
+    NSMutableArray<NSArray<NSString *> *> *names = [NSMutableArray array];
+    for (UDTest *test in tests) [names addObject:@[ test.suite.name, test.name ]];
+    _lastTestRun = names;
+    _lastTestRunDebugged = debugging;
     [catalog resetTests:tests];
     [self _testsDidChange];
     [self showTestNavigator:nil];
@@ -874,6 +944,23 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 
 - (void)_runWithoutDebugging {
     [self _buildAndRun:UDAfterBuildRun];
+}
+
+- (IBAction)runWithoutBuilding:(nullable id)sender {
+    if (_stopOrAdd || _stopping) {
+        NSBeep();
+        return;
+    }
+    [self _stopOrAddThen:@selector(_runWithoutBuilding)];
+}
+
+- (void)_runWithoutBuilding {
+    if (!_project) {
+        [self _startDebugging];
+        return;
+    }
+    _pendingConfiguration = [self _launchConfiguration];
+    [self _build:nil then:UDAfterBuildDebug];
 }
 
 /// Saved, then built (when there is a build command), then run or debugged
@@ -1720,6 +1807,16 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         return _project != nil;
     } else if (sel_isEqual(action, @selector(test:))) {
         return _buildRunner != nil && !_buildRunner.running && !_breakpoints.sessions.count;
+    } else if (sel_isEqual(action, @selector(testSelectedItems:))) {
+        return _buildRunner != nil && !_buildRunner.running && !_breakpoints.sessions.count && _testNavigator.selectedTests.count;
+    } else if (sel_isEqual(action, @selector(testAgain:))) {
+        return _buildRunner != nil && !_buildRunner.running && !_breakpoints.sessions.count && _lastTestRun != nil;
+    } else if (sel_isEqual(action, @selector(clearTestResults:))) {
+        return _project != nil && !_testing;
+    } else if (sel_isEqual(action, @selector(chooseScheme:))) {
+        return _schemePopUp.enabled;
+    } else if (sel_isEqual(action, @selector(selectNextScheme:)) || sel_isEqual(action, @selector(selectPreviousScheme:))) {
+        return [self _schemeItems].count > 1;
     } else if (sel_isEqual(action, @selector(runTask:))) {
         return _buildRunner != nil && !_buildRunner.running;
     } else if (sel_isEqual(action, @selector(showProjectSettings:))) {
@@ -1729,9 +1826,9 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     } else if (sel_isEqual(action, @selector(saveAllDocuments:))) {
         return _project != nil;
 
-    } else if (sel_isEqual(action, @selector(startDebugging:)) && _project) {
+    } else if ((sel_isEqual(action, @selector(startDebugging:)) || sel_isEqual(action, @selector(runWithoutBuilding:))) && _project) {
         return !_buildRunner.running && !_stopOrAdd && !_stopping;
-    } else if (sel_isEqual(action, @selector(startDebugging:))) {
+    } else if (sel_isEqual(action, @selector(startDebugging:)) || sel_isEqual(action, @selector(runWithoutBuilding:))) {
         UDCodeDocument *document = _editorTabs.selectedItem.representedObject;
         return document.fileURL && !_stopOrAdd && !_stopping;
     } else if (sel_isEqual(action, @selector(stopDebugging:))) {
@@ -1776,6 +1873,10 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         item.title = [_paneSplit isPaneVisible:UDInspectorPane] ? @"Hide Inspector" : @"Show Inspector";
     } else if (sel_isEqual(item.action, @selector(closeEditorTab:))) {
         return _editorTabs.selectedItem != nil;
+    } else if (sel_isEqual(item.action, @selector(closeOtherEditorTabs:))) {
+        return _editorTabs.items.count > 1;
+    } else if (sel_isEqual(item.action, @selector(showInFinder:)) || sel_isEqual(item.action, @selector(openWithExternalEditor:))) {
+        return [self _selectedFileURL] != nil;
     } else if (sel_isEqual(item.action, @selector(selectNextTab:)) || sel_isEqual(item.action, @selector(selectPreviousTab:))) {
         return _editorTabs.items.count > 1;
     }
@@ -1795,6 +1896,29 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 
 - (IBAction)closeEditorTab:(nullable id)sender {
     [_editorTabs closeSelectedTab:sender];
+}
+
+- (IBAction)closeOtherEditorTabs:(nullable id)sender {
+    UDTabBarItem *kept = _editorTabs.selectedItem;
+    for (UDTabBarItem *item in [_editorTabs.items copy])
+        if (item != kept) [_editorTabs closeItem:item];
+}
+
+/// The selected tab's file, nil when it shows none.
+- (nullable NSURL *)_selectedFileURL {
+    id document = _editorTabs.selectedItem.representedObject;
+    NSURL *url = [document respondsToSelector:@selector(fileURL)] ? [document fileURL] : nil;
+    return url.isFileURL ? url : nil;
+}
+
+- (IBAction)showInFinder:(nullable id)sender {
+    NSURL *url = [self _selectedFileURL];
+    if (url) [[NSWorkspace sharedWorkspace] selectFile:url.path inFileViewerRootedAtPath:@""];
+}
+
+- (IBAction)openWithExternalEditor:(nullable id)sender {
+    NSURL *url = [self _selectedFileURL];
+    if (url) [[NSWorkspace sharedWorkspace] openURL:url];
 }
 
 - (IBAction)selectNextTab:(nullable id)sender     { [_editorTabs selectNextTab:sender]; }
@@ -1853,15 +1977,13 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         return;
     }
     // a file package: the file it stands for; any other folder: a project
-    BOOL folder = NO;
-    if (url.isFileURL && [[NSFileManager defaultManager] fileExistsAtPath:url.path isDirectory:&folder] && folder) {
-        NSURL *file = [[UDLanguageModeRegistry sharedRegistry] mainFileOfPackageAtURL:url];
-        if (!file) {
-            [(AppDelegate *)NSApp.delegate openFolderAtURL:url];
-            return;
-        }
-        url = file;
+    UDDocumentController *documents = [UDDocumentController sharedController];
+    NSURL *file = [documents documentURLForURL:url];
+    if (!file) {
+        [documents openFolderAtURL:url];
+        return;
     }
+    url = file;
     // a file an extension opens itself (a database's), not as text
     for (id<UDExtension> extension in _activeExtensions) {
         if ([extension respondsToSelector:@selector(workbench:openURL:)] && [extension workbench:self openURL:url]) return;
@@ -3190,7 +3312,7 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
 }
 
 - (void)sourceControl:(nullable id<UDSourceControl>)sourceControl openFolder:(NSURL *)folder {
-    [(AppDelegate *)NSApp.delegate openFolderAtURL:folder];
+    [[UDDocumentController sharedController] openFolderAtURL:folder];
 }
 
 // MARK: The project navigator's badges

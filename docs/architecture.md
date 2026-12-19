@@ -22,7 +22,7 @@ embedded: UDCode is one app on it, Quarry (UDQuakeTools) another.
 | **Launch configurations** | `launch.json`: named configurations, a dropdown | VS Code's `launch.json` as it is (Product › Scheme › Launch Configuration); without one, `run` in `.udcode/settings.json`, inferred where it can be | same, and less to write |
 | **Build** | `tasks.json`, problem matchers (`$gcc`) | VS Code's `tasks.json` as it is (the default build task, Run Task); without one, the project's build command; gcc/clang diagnostics parsed (`UDBuildRunner`) | same, one matcher |
 | **Settings** | `.vscode/settings.json`, `tasks.json`, `launch.json`, user settings | `tasks.json` and `launch.json` read; `.udcode/settings.json` for what they don't say, with `"macos"`/`"gnustep"` sections; the rest guessed from the folder | VS Code's files, and less to write |
-| **Workspace** | a folder, or several (multi-root), and `.code-workspace` files | a folder (File › Open Folder…), or files in a window (`.udworkspace`) | no multi-root yet |
+| **Workspace** | a folder, or several (multi-root), and `.code-workspace` files | a folder (File › Open…), or files in a window (`.udworkspace`) | no multi-root yet |
 | **Files** | Explorer, file watching | the file navigator; the folder watched (FSEvents, inotify), open files read again | same |
 
 ## Where we follow VS Code, and why

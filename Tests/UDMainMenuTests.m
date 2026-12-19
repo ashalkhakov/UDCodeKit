@@ -85,6 +85,8 @@ static void UDEachItem(NSMenu *menu, NSArray *path, void (^block)(NSMenuItem *, 
     for (NSMenuItem *item in menu.itemArray) [titles addObject:item.title];
     XCTAssertEqualObjects(titles, (@[ @"UDCode", @"File", @"Edit", @"View", @"Find", @"Navigate", @"Editor",
                                       @"Product", @"Debug", @"Integrate", @"Window", @"Help" ]));
+    // a folder is opened by Open…, as Xcode's
+    XCTAssertNil([[menu itemWithTitle:@"File"].submenu itemWithTitle:@"Open Folder…"]);
 }
 
 - (void)testEveryItemDoesSomething {
@@ -109,6 +111,7 @@ static void UDEachItem(NSMenu *menu, NSArray *path, void (^block)(NSMenuItem *, 
         @"File/Open…": @"⌘o",
         @"File/Open Quickly…": @"⇧⌘o",
         @"File/Close Tab": @"⌘w",
+        @"File/Close Other Tabs": @"⌥⌘w",
         @"File/Close Window": @"⇧⌘w",
         @"File/Save": @"⌘s",
         @"File/Save All": @"⌥⌘s",
@@ -133,6 +136,13 @@ static void UDEachItem(NSMenu *menu, NSArray *path, void (^block)(NSMenuItem *, 
         @"Editor/Authors": @"⌃⇧⌘a",
         @"Product/Run": @"⌘r",
         @"Product/Test": @"⌘u",
+        @"Product/Perform Action/Run Without Building": @"⌃⌘r",
+        @"Product/Perform Action/Test Selected Items": @"⌃⌥⌘u",
+        @"Product/Perform Action/Test Again": @"⌃⌥⌘g",
+        @"Product/Clear Test Results": @"⌃⌥⌘k",
+        @"Product/Scheme/Choose Scheme": @"⌃0",
+        @"Product/Scheme/Select Next Scheme": @"⌃⌘]",
+        @"Product/Scheme/Select Previous Scheme": @"⌃⌘[",
         @"Product/Build": @"⌘b",
         @"Product/Clean Build Folder": @"⇧⌘k",
         @"Product/Stop": @"⌘.",

@@ -77,7 +77,8 @@ DAP); the box is privileged, as Distrobox makes them, so lldb launches there.
 
 ## Opening a project
 
-File › Open Folder… opens a folder as a project. Its files are in the
+File › Open… (⌘O) opens a folder as a project, as Xcode's opens one, and a
+file as a document; File › Open Recent lists both. Its files are in the
 navigator's Files tab, folders first, hidden files left out; a click opens one.
 ⌘S saves the tab's file, and Build saves every edited one first.
 
@@ -147,8 +148,11 @@ settings can say otherwise.
 | Product › Build | ⌘B | the build command; its log in the navigator's Build tab, its errors and warnings in Issues (and in the open file's editor) |
 | Product › Clean Build Folder | ⇧⌘K | the clean command |
 | Product › Run | ⌘R | builds, then runs the program under the debugger: breakpoints, stepping, threads, variables, the console |
-| Product › Perform Action › Run Without Debugging | ⌃⌘R | builds, then runs it, its output in the console |
+| Product › Perform Action › Run Without Building | ⌃⌘R | Run, without the build (or launch.json's preLaunchTask) first |
+| Product › Perform Action › Run Without Debugging | | builds, then runs it, its output in the console |
 | Product › Stop | ⌘. | stops the build, or the program |
+| Product › Scheme › Choose Scheme | ⌃0 | the toolbar's scheme pop-up, open |
+| Product › Scheme › Select Next / Previous Scheme | ⌃⌘] / ⌃⌘[ | the next or previous scheme (or launch configuration) |
 
 The debugger is lldb-dap on macOS and gdb on Linux, each falling back on the
 other. lldb can't launch a program where address randomization can't be
@@ -187,6 +191,11 @@ source of the project); the next run of the test makes it current. A failed asse
 Issues and in its file's editor. Run (▶) and Debug (the bug) do the tests
 selected — a suite's all — or every one; so does the row's menu. A debugged
 test's breakpoints stop, in the tests and in what they test.
+
+Product › Perform Action › Test Selected Items (⌃⌥⌘U) runs the Test
+navigator's selected tests, and Test Again (⌃⌥⌘G) the last run's tests, as
+that run did (debugged, if it debugged them). Product › Clear Test Results
+(⌃⌥⌘K) unmarks every test.
 
 In the editor, each test method and each test class has Xcode's diamond in
 place of its line number (VS Code's glyph): hollow until it runs, then green

@@ -93,6 +93,17 @@ do not work it out again.
 - **Collaborates with:** `UDQuickPickController`, `UDCodeDocument`,
   `UDSettingsFile`, `UDLanguageModeRegistry`.
 
+### Document controller (`UDDocumentController`)
+- **Knows:** the app's documents, a project window among them.
+- **Decides:** what a URL opens as: a folder as a project, a file package as
+  the file it stands for, any other file as a document; which project
+  window a folder already has.
+- **Does:** lets File › Open… choose folders too, as Xcode's; opens a
+  folder's window (the one it has, else a new one); notes a folder opened
+  from Open…, Open Recent or the Finder among the recent documents.
+- **Collaborates with:** `UDWorkspace`, `UDProject`, `UDLanguageModeRegistry`
+  (packages); `AppDelegate` hands it what the system asks to open.
+
 ### Project (`UDProject`)
 - **Knows:** its folder, its settings (`.udcode/settings.json`, a section for
   each system), every build system that builds the folder (each made once and
@@ -170,7 +181,9 @@ do not work it out again.
   one in effect, and tells the project the one chosen, keeping it with the
   folder; Build, Clean, Run and Test then use what the project says. Its last
   item, under the schemes, is Edit Scheme… (the XIB's Scheme Actions menu),
-  which opens the scheme editor on the chosen scheme.
+  which opens the scheme editor on the chosen scheme. Product › Scheme opens
+  it (Choose Scheme) or moves the choice to the next or previous scheme,
+  round from the last to the first.
 - **Collaborates with:** `UDProject`, `UDScheme`, `UDSchemeEditorController`.
 
 ### Breakpoint store (`UDBreakpointStore`)
@@ -237,6 +250,14 @@ do not work it out again.
   in the background from its opening, after a scheme is chosen, and when a
   file a runner finds tests in changes, showing each runner's as it comes
   and taking a catalog found during a test run when the run ends.
+
+### Document window (`UDDocumentWindowController`), the Product menu's tests
+- **Knows:** the last test run's tests (their suites' names and their own,
+  or all of them) and whether it debugged them.
+- **Does:** runs them again (Test Again), the Test navigator's selected ones
+  (Test Selected Items); unmarks every test (Clear Test Results).
+- **Collaborates with:** `UDTestCatalog` (finds the tests by name in the
+  catalog found since), `UDTestNavigatorViewController`.
 
 ### Editor test marks (`UDCodeEditorViewController`, `UDLineNumberGutterView`)
 - **Know:** the catalog whose tests of its file the gutter marks.

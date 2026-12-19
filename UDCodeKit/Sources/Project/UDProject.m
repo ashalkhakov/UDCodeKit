@@ -6,6 +6,7 @@
 #import "UDPaths.h"
 #import "UDToolLocator.h"
 #import "UDTasks.h"
+#import "UDSettingsFile.h"
 #import "UDTests.h"
 #import "UDBuildSystem.h"
 #import "UDScheme.h"
@@ -54,9 +55,7 @@ NSString * const UDProjectPlatformKey = @"macos";
 // ---------------------------------------------------------------------------
 
 - (void)_readSettings {
-    NSData *data = [NSData dataWithContentsOfURL:_settingsURL];
-    id read = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
-    _settings = [read isKindOfClass:[NSDictionary class]] ? read : @{};
+    _settings = [[UDSettingsFile alloc] initWithURL:_settingsURL].settings;
 }
 
 - (NSDictionary *)settings {
@@ -69,17 +68,14 @@ NSString * const UDProjectPlatformKey = @"macos";
 }
 
 - (BOOL)setSettings:(NSDictionary *)settings error:(NSError **)error {
-    NSData *data = [NSJSONSerialization dataWithJSONObject:settings ?: @{}
-                                                   options:NSJSONWritingPrettyPrinted error:error];
-    if (!data) return NO;
-    NSURL *folder = _settingsURL.URLByDeletingLastPathComponent;
-    if (![[NSFileManager defaultManager] createDirectoryAtURL:folder withIntermediateDirectories:YES
-                                                   attributes:nil error:error]) {
-        return NO;
-    }
-    if (![data writeToURL:_settingsURL options:NSDataWritingAtomic error:error]) return NO;
-    _settings = [settings copy] ?: @{};
-    [[NSNotificationCenter defaultCenter] postNotificationName:UDProjectSettingsDidChangeNotification object:self];
+    if (![[[UDSettingsFile alloc] initWithURL:_settingsURL] setSettings:settings ?: @{} error:error]) return NO;
+    [self reloadSettings];
+    return YES;
+}
+
+- (BOOL)setSettingsValue:(id)value atPath:(NSArray<NSString *> *)path error:(NSError **)error {
+    if (![[[UDSettingsFile alloc] initWithURL:_settingsURL] setValue:value atPath:path error:error]) return NO;
+    [self reloadSettings];
     return YES;
 }
 
@@ -116,14 +112,10 @@ static NSDictionary *UDMergedSettings(NSDictionary *under, NSDictionary *over) {
 }
 
 - (BOOL)setSettings:(NSDictionary *)settings ofScheme:(UDScheme *)scheme error:(NSError **)error {
-    NSMutableDictionary *all = [_settings mutableCopy] ?: [NSMutableDictionary dictionary];
-    NSMutableDictionary *schemes = [all[UDProjectSchemesKey] isKindOfClass:[NSDictionary class]] ? [all[UDProjectSchemesKey] mutableCopy]
-                                                                                                    : [NSMutableDictionary dictionary];
-    if (settings.count) schemes[scheme.identifier] = settings;
-    else [schemes removeObjectForKey:scheme.identifier];
-    if (schemes.count) all[UDProjectSchemesKey] = schemes;
-    else [all removeObjectForKey:UDProjectSchemesKey];
-    return [self setSettings:all error:error];
+    NSDictionary *schemes = [_settings[UDProjectSchemesKey] isKindOfClass:[NSDictionary class]] ? _settings[UDProjectSchemesKey] : @{};
+    BOOL alone = schemes.count == 0 || (schemes.count == 1 && schemes[scheme.identifier]);
+    if (!settings.count && alone) return [self setSettingsValue:nil atPath:@[ UDProjectSchemesKey ] error:error];
+    return [self setSettingsValue:settings.count ? settings : nil atPath:@[ UDProjectSchemesKey, scheme.identifier ] error:error];
 }
 
 // ---------------------------------------------------------------------------

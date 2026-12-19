@@ -2637,8 +2637,23 @@ static Class UDPluginClass(NSString *name) {
     options.arguments[0].value = @"-Port 8082";
     [options.environment addObject:[UDSchemeOption variable:@"CALC_DEBUG" value:@"1" enabled:NO]];
     NSError *error = nil;
-    XCTAssertTrue([scheme saveRunOptions:options error:&error], @"%@", error);
     NSString *path = [_folder stringByAppendingPathComponent:@"Calc.xcodeproj/xcshareddata/xcschemes/CalcApp.xcscheme"];
+    NSString *original = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
+    XCTAssertTrue([scheme saveRunOptions:options error:&error], @"%@", error);
+    NSString *saved = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
+    NSUInteger listsStart = [original rangeOfString:@"<CommandLineArguments"].location;
+    NSUInteger listsEnd = NSMaxRange([original rangeOfString:@"</EnvironmentVariables>"]);
+    XCTAssertTrue([saved hasPrefix:[original substringToIndex:listsStart]], @"the file before the lists as it was:\n%@", saved);
+    XCTAssertTrue([saved hasSuffix:[original substringFromIndex:listsEnd]], @"and after them:\n%@", saved);
+    NSUInteger line = [original lineRangeForRange:NSMakeRange(listsStart, 0)].location;
+    NSString *indent = [original substringWithRange:NSMakeRange(line, listsStart - line)];
+    NSUInteger launchAt = [original rangeOfString:@"<LaunchAction"].location;
+    NSUInteger launchLine = [original lineRangeForRange:NSMakeRange(launchAt, 0)].location;
+    NSString *step = [indent substringFromIndex:launchAt - launchLine];
+    NSString *argumentLine = [NSString stringWithFormat:@"\n%@%@<CommandLineArgument argument=\"-Port 8082\"", indent, step];
+    NSString *variableLine = [NSString stringWithFormat:@"\n%@%@<EnvironmentVariable key=\"CALC_DEBUG\"", indent, step];
+    XCTAssertTrue([saved containsString:argumentLine], @"each on a line of its own, indented as its siblings:\n%@", saved);
+    XCTAssertTrue([saved containsString:variableLine], @"%@", saved);
     XCScheme *read = [UDPlugin(XCScheme) schemeWithContentsOfFile:path];
     XCTAssertEqualObjects(read.launchArguments, @[ @"-Port 8082" ], @"the enabled ones, as libs-xcode reads them");
     XCTAssertEqualObjects(read.launchEnvironment, @{ @"CALC_HOME": @"$(PROJECT_DIR)/App" });
@@ -2656,8 +2671,11 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertTrue([project.scheme saveRunOptions:options error:&error], @"%@", error);
     read = [UDPlugin(XCScheme) schemeWithContentsOfFile:path];
     XCTAssertEqualObjects(read.launchArguments, @[]);
-    XCTAssertFalse([[NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL] containsString:@"CommandLineArguments"],
-                   @"none: no list, as Xcode writes it");
+    NSRegularExpression *lists = [NSRegularExpression regularExpressionWithPattern:
+        @"^[ \\t]*<(CommandLineArguments|EnvironmentVariables)>[\\s\\S]*?</\\1>[ \\t]*\\n" options:NSRegularExpressionAnchorsMatchLines error:NULL];
+    NSString *without = [lists stringByReplacingMatchesInString:original options:0 range:NSMakeRange(0, original.length) withTemplate:@""];
+    XCTAssertEqualObjects([NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL], without,
+                          @"none: no list, as Xcode writes it, and their lines gone; the rest as it was");
 #endif
 }
 
@@ -2690,6 +2708,18 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertTrue([tool saveRunOptions:options error:&error], @"%@", error);
     XCTAssertEqualObjects(project.settings[UDProjectSchemesKey][tool.identifier][@"run"][@"arguments"], (@[ @"-Port", @"8082" ]));
     XCTAssertNil(project.settings[UDProjectSchemesKey][tool.identifier][@"run"][@"program"], @"what runs anyway is not repeated");
+    NSString *settingsPath = [_folder stringByAppendingPathComponent:@".udcode/settings.json"];
+    NSString *text = [NSString stringWithContentsOfFile:settingsPath encoding:NSUTF8StringEncoding error:NULL];
+    NSString *mine = [@"{\n  // mine\n  \"zeta\": \"a/b\",\n" stringByAppendingString:[text substringFromIndex:2]];
+    [mine writeToFile:settingsPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    [project reloadSettings];
+    options.environment[0].value = @"8083";
+    XCTAssertTrue([tool saveRunOptions:options error:&error], @"%@", error);
+    NSString *edited = [NSString stringWithContentsOfFile:settingsPath encoding:NSUTF8StringEncoding error:NULL];
+    XCTAssertTrue([edited hasPrefix:@"{\n  // mine\n  \"zeta\": \"a/b\",\n"], @"the rest of the file as it was:\n%@", edited);
+    XCTAssertEqualObjects(project.runEnvironment[@"PORT"], @"8083");
+    options.environment[0].value = @"8082";
+    XCTAssertTrue([tool saveRunOptions:options error:&error], @"%@", error);
     XCTAssertEqualObjects(project.runArguments, (@[ @"-Port", @"8082" ]), @"over the folder's own");
     XCTAssertEqualObjects(project.runEnvironment[@"PORT"], @"8082");
     XCTAssertEqualObjects(project.runProgram, [_folder stringByAppendingPathComponent:@"hello"].stringByStandardizingPath,

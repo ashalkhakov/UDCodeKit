@@ -67,10 +67,13 @@ do not work it out again.
 
 ### Settings file (`UDSettingsFile`)
 - **Knows:** where a settings.json is (the user's, a folder's
-  `.vscode/settings.json`), its settings, its `files.associations`.
-- **Does:** sets one association in its text, as VS Code's settings editing
-  does: the entry's value replaced, else the entry added after the last, else
-  the object added; comments and the rest left as they are.
+  `.vscode/settings.json` or `.udcode/settings.json`), its settings, its
+  `files.associations`.
+- **Does:** sets or takes away a value at a path in its text, as VS Code's
+  settings editing (jsonc-parser's `modify`) does: the value replaced, else
+  the entry added after the last (the objects on the path it lacks made),
+  else the entry and its comma taken out; a whole set of settings, only the
+  values that differ; comments, order and the rest left as they are.
 - **Collaborates with:** `UDSyntaxNode` (the JSON parse).
 
 ### Quick pick (`UDQuickPickController`)
@@ -99,7 +102,8 @@ do not work it out again.
   settings under the folder's, under its section for this system, under the
   chosen scheme's own section (`"schemes"`); what Run runs (the settings'
   program, else the scheme's).
-- **Does:** reads and writes a scheme's own section of the settings.
+- **Does:** reads and writes its settings, a value or a scheme's own
+  section at a time, through `UDSettingsFile`, so their text stays as it was.
 - **Collaborates with:** `UDBuildSystem`, `UDScheme`, the extensions (their
   environment, test runners, language server options).
 
@@ -152,8 +156,9 @@ do not work it out again.
   the scheme in effect among its own; the sources of its test targets, which
   the Test navigator shows.
 - **Does:** reads and writes a scheme's Run options in its `.xcscheme`'s
-  launch action, the rest of the file as it was (its runnable's product
-  shown as the Executable);
+  launch action (its runnable's product shown as the Executable): the
+  lists' text replaced, made by the XML library and indented as their
+  siblings, the rest of the file's text as it was;
   asks the tool where a scheme's runnable is built
   (`-showBuildSettings`), its test targets, and how each file compiles.
 - **Collaborates with:** `XCScheme`, `PBXCoder`, `UDXcodeGroups`,

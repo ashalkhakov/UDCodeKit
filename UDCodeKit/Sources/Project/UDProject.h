@@ -95,9 +95,13 @@ UDCODEKIT_EXPORT NSString * const UDShellDefaultsKey;
 - (NSString *)relativePath:(NSString *)path;
 
 /// The settings as the folder has them (empty when it has none), both
-/// systems' sections in them; and set: written to the folder.
+/// systems' sections in them; and set: written to the folder, each value
+/// that changed edited in its text (UDSettingsFile), the rest as it was.
 @property (nonatomic, readonly, copy) NSDictionary *settings;
 - (BOOL)setSettings:(NSDictionary *)settings error:(NSError **)error;
+/// The value at @a path (keys, outermost first) of the folder's settings
+/// set to @a value (nil: taken away), the rest of their text as it was.
+- (BOOL)setSettingsValue:(nullable id)value atPath:(NSArray<NSString *> *)path error:(NSError **)error;
 /// What the folder's settings say for @a scheme alone ("schemes": {
 /// <its identifier>: { … } }), in effect over the rest when it is the scheme
 /// chosen; empty when they say nothing.

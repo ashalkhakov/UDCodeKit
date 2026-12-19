@@ -3565,8 +3565,10 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
     NSMutableDictionary *arguments = nil;
     if (attach) {
         arguments = configuration.waitFor ? [@{ @"waitFor": @YES } mutableCopy]
+                  : configuration.port    ? [@{ @"port": @(configuration.port) } mutableCopy]
                                           : [@{ @"pid": @(configuration.processID) } mutableCopy];
         if (configuration.program) arguments[@"program"] = configuration.program;
+        if (configuration.directory) arguments[@"cwd"] = configuration.directory;
     } else {
         arguments = [[debugger launchArgumentsForProgram:configuration.program arguments:configuration.arguments
                                                directory:configuration.directory ?: _project.folderURL.path

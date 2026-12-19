@@ -1220,6 +1220,7 @@ static Class UDPluginClass(NSString *name) {
                 @"  { \"name\": \"Hello (gdb)\", \"type\": \"cppdbg\", \"request\": \"launch\", \"MIMode\": \"gdb\", \"program\": \"hello\",\n"
                 @"    \"environment\": [ { \"name\": \"B\", \"value\": \"2\" } ] },\n"
                 @"  { \"name\": \"Attach\", \"type\": \"lldb-dap\", \"request\": \"attach\", \"pid\": 42 },\n"
+                @"  { \"name\": \"Node\", \"type\": \"node\", \"request\": \"attach\", \"port\": 9229 },\n"
                 @"]}\n" to:@".vscode/launch.json"];
     UDTasks *tasks = [[UDTasks alloc] initWithFolderURL:[NSURL fileURLWithPath:_folder]
                                          currentFileURL:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"main.c"]]];
@@ -1239,7 +1240,7 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects([tasks taskLabelled:@"test"].commandLine, @"'./run tests'", @"a process's program, quoted");
 
     NSArray<UDLaunchConfiguration *> *configurations = tasks.configurations;
-    XCTAssertEqual(configurations.count, 3u);
+    XCTAssertEqual(configurations.count, 4u);
     XCTAssertEqualObjects(configurations[0].debugger, @"lldb");
     XCTAssertEqualObjects(configurations[0].program, [_folder stringByAppendingPathComponent:@"hello"]);
     XCTAssertEqualObjects(configurations[0].arguments, @[ @"main" ], @"${fileBasenameNoExtension}");
@@ -1249,6 +1250,8 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects(configurations[1].environment, @{ @"B": @"2" }, @"the C/C++ extension's environment");
     XCTAssertEqualObjects(configurations[2].request, @"attach");
     XCTAssertEqual(configurations[2].processID, 42);
+    XCTAssertEqual(configurations[3].port, 9229, @"node's attach, to its inspector");
+    XCTAssertEqual(configurations[3].processID, 0);
 }
 
 /// A project set up for VS Code alone: its launch configuration chosen, its

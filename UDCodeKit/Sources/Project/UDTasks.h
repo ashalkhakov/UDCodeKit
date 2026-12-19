@@ -47,7 +47,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// "launch" or "attach".
 @property (nonatomic, readonly, copy) NSString *request;
 @property (nonatomic, readonly, copy) NSString *type;
-/// The debugger it takes: "lldb", "gdb", or nil when its type is none of ours.
+/// The debugger it takes: "lldb", "gdb", an extension's by its name, or nil
+/// when its type is none of ours.
 @property (nonatomic, readonly, copy, nullable) NSString *debugger;
 /// A debugger's path the configuration names (the C/C++ extension's
 /// miDebuggerPath), nil when it names none.
@@ -59,6 +60,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly, copy, nullable) NSString *preLaunchTask;
 /// An attach's process (its pid), 0 when it names none.
 @property (nonatomic, readonly) NSInteger processID;
+/// An attach's port of this machine, where the process's debugger listens
+/// (Node's inspector, as VS Code's node attach); 0 when it names none.
+@property (nonatomic, readonly) NSInteger port;
 /// A launch of @a program, made here rather than read from launch.json (a
 /// test's xctest, say): its debugger the project's.
 + (instancetype)configurationNamed:(NSString *)name program:(NSString *)program arguments:(NSArray<NSString *> *)arguments
@@ -66,6 +70,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// An attach to @a program's process when it starts (lldb-dap's waitFor):
 /// a test's host, which xcodebuild starts.
 + (instancetype)configurationAttachingTo:(NSString *)program;
+/// An attach by @a debugger (its name) to what listens on @a port, which
+/// is started after it (a test run under Node, by its runner), the project
+/// in @a directory.
++ (instancetype)configurationAttachingToPort:(NSInteger)port debugger:(NSString *)debugger directory:(nullable NSString *)directory;
 /// Attaching: waits for @a program's process to start, rather than a pid.
 @property (nonatomic, readonly) BOOL waitFor;
 @end

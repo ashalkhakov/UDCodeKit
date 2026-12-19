@@ -2357,6 +2357,19 @@ static Class UDPluginClass(NSString *name) {
     NSUInteger quote = [fallback indexOfObject:@"-iquote"];
     XCTAssertTrue(quote != NSNotFound && [fallback[quote + 1] hasSuffix:@"/Sources"], @"the project's headers found by name");
     XCTAssertFalse([fallback containsObject:@"-DONLY_CALC"]);
+
+    // another build system's scheme chosen (a web application beside it): clangd still told as Xcode builds
+    [UDBuildSystem registerClass:[UDToolBuildSystem class]];
+    [self write:@"" to:@"Toolfile"];
+    UDProject *beside = [[UDProject alloc] initWithFolderURL:project.folderURL];
+    for (UDScheme *scheme in beside.schemes) {
+        if ([scheme.buildSystem isKindOfClass:[UDToolBuildSystem class]]) beside.preferredSchemeIdentifier = scheme.identifier;
+    }
+    XCTAssertTrue([beside.buildSystem isKindOfClass:[UDToolBuildSystem class]]);
+    NSDictionary *besideOptions = [beside initializationOptionsForLanguageServer:@[ @"clangd" ]];
+    XCTAssertTrue([besideOptions[@"compilationDatabaseChanges"][source][@"compilationCommand"] containsObject:@"-DONLY_CALC"], @"%@", besideOptions);
+    XCTAssertTrue([besideOptions[@"fallbackFlags"] containsObject:@"-DCALC_DEBUG=1"], @"%@", besideOptions[@"fallbackFlags"]);
+    [[NSFileManager defaultManager] removeItemAtPath:[_folder stringByAppendingPathComponent:@"Toolfile"] error:NULL];
 #endif
 }
 

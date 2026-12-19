@@ -85,21 +85,34 @@
     NSMutableDictionary *options = [NSMutableDictionary dictionary];
     options[@"fallbackFlags"] = [UDCFamilyPlugin fallbackCompileFlagsForProject:project];
     // each file's own, as the build compiles it (-fobjc-arc, its -I's)
-    NSDictionary *commands = nil;
-#ifdef GNUSTEP
-    if ([project.buildSystem isKindOfClass:[UDGNUstepMakeBuildSystem class]])
-        commands = ((UDGNUstepMakeBuildSystem *)project.buildSystem).compileCommands;
-#endif
-    if ([project.buildSystem isKindOfClass:[UDXcodeBuildSystem class]])
-        commands = ((UDXcodeBuildSystem *)project.buildSystem).compileCommands;
+    UDBuildSystem *compiling = [UDCFamilyPlugin compilingBuildSystemOfProject:project];
+    NSDictionary *commands = [compiling respondsToSelector:@selector(compileCommands)]
+                           ? [(UDXcodeBuildSystem *)compiling compileCommands] : nil;
     if (commands.count) options[@"compilationDatabaseChanges"] = commands;
     return options;
 }
 
++ (BOOL)_buildSystemSaysHowFilesCompile:(UDBuildSystem *)system {
+#ifdef GNUSTEP
+    if ([system isKindOfClass:[UDGNUstepMakeBuildSystem class]]) return YES;
+#endif
+    return [system isKindOfClass:[UDXcodeBuildSystem class]];
+}
+
++ (nullable UDBuildSystem *)compilingBuildSystemOfProject:(UDProject *)project {
+    UDBuildSystem *chosen = project.buildSystem;
+    if ([self _buildSystemSaysHowFilesCompile:chosen]) return chosen;
+    for (UDBuildSystem *system in project.buildSystems) {
+        if ([self _buildSystemSaysHowFilesCompile:system]) return system;
+    }
+    return nil;
+}
+
 + (NSArray<NSString *> *)fallbackCompileFlagsForProject:(UDProject *)project {
     NSMutableArray<NSString *> *flags = [NSMutableArray array];
-    NSArray<NSString *> *target = [project.buildSystem isKindOfClass:[UDXcodeBuildSystem class]]
-                                ? ((UDXcodeBuildSystem *)project.buildSystem).fallbackFlags : nil;
+    UDBuildSystem *compiling = [self compilingBuildSystemOfProject:project];
+    NSArray<NSString *> *target = [compiling isKindOfClass:[UDXcodeBuildSystem class]]
+                                ? ((UDXcodeBuildSystem *)compiling).fallbackFlags : nil;
     if (target.count) return target;
 #ifdef GNUSTEP
     [flags addObjectsFromArray:[UDGNUstepMakeBuildSystem compileFlagsForShell:project.shell]];

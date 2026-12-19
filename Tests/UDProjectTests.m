@@ -303,7 +303,7 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects(project.testCommand, ([NSString stringWithFormat:@"xcodebuild -configuration Debug -scheme CalcApp -destination %@ test", destination]));
     UDWorkspace *workspace = nil;
     UDDocumentWindowController *controller = [self openProject:&workspace];
-    XCTAssertEqualObjects(controller.schemePopUp.itemTitles, @[ @"CalcApp" ]);
+    XCTAssertEqualObjects(controller.schemePopUp.itemTitles, (@[ @"CalcApp", @"", @"Edit Scheme…" ]));
     [controller build:nil];
     UDRunUntil(!controller.buildRunner.running, 300);
     XCTAssertTrue(controller.buildRunner.succeeded, @"%@", controller.buildRunner.output);
@@ -344,7 +344,7 @@ static Class UDPluginClass(NSString *name) {
     UDDocumentWindowController *controller = [self openProject:&workspace];
     controller.selectedScheme = nil;
     NSPopUpButton *popUp = controller.schemePopUp;
-    XCTAssertEqualObjects(popUp.itemTitles, titles);
+    XCTAssertEqualObjects(popUp.itemTitles, ([titles arrayByAddingObjectsFromArray:@[ @"", @"Edit Scheme…" ]]), @"the schemes, then Xcode's Edit Scheme…");
     XCTAssertEqualObjects(controller.project.scheme.identifier, identifiers[running], @"the first that runs something");
     XCTAssertEqual(popUp.indexOfSelectedItem, (NSInteger)running);
     [popUp selectItemAtIndex:1 - running];
@@ -440,7 +440,7 @@ static Class UDPluginClass(NSString *name) {
     UDDocumentWindowController *controller = [self openProject:&workspace];
     controller.selectedScheme = nil;
     NSPopUpButton *scheme = controller.schemePopUp;
-    XCTAssertEqualObjects(scheme.itemTitles, (@[ @"Launcher", @"Quarry", @"paktool" ]));
+    XCTAssertEqualObjects(scheme.itemTitles, (@[ @"Launcher", @"Quarry", @"paktool", @"", @"Edit Scheme…" ]));
     [scheme selectItemAtIndex:1];
     [controller selectScheme:scheme];
     XCTAssertEqualObjects(controller.project.runProgram,
@@ -2582,6 +2582,143 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects(project.buildEnvironment[@"XCTEST_FLAGS"], @"-output-format apple", @"the output the catalog reads");
     [self checkTestsOfXcodeProjectInFolder:_folder];
 #endif
+}
+
+
+// ---------------------------------------------------------------------------
+// MARK: - Edit Scheme
+// ---------------------------------------------------------------------------
+
+/// An Xcode scheme's Run options are its .xcscheme's launch action's, as
+/// Xcode's scheme editor shows and writes them: one turned off kept, the
+/// rest of the file as it was, and what runs takes them at once.
+- (void)testAnXcodeSchemesRunOptionsAreItsFiles {
+#if !(defined(GNUSTEP) && defined(_WIN32))
+    [self writeXcodeProjectOfAppAndTests];
+    UDScheme *scheme = self.project.scheme;
+    UDSchemeRunOptions *options = [scheme runOptions];
+    XCTAssertTrue(options.keepsDisabledOptions, @"Xcode's checkboxes");
+    XCTAssertEqualObjects(options.arguments, (@[ [UDSchemeOption argument:@"--mode \"two words\"" enabled:YES],
+                                                 [UDSchemeOption argument:@"--off" enabled:NO] ]));
+    XCTAssertEqualObjects(options.environment, (@[ [UDSchemeOption variable:@"CALC_HOME" value:@"$(PROJECT_DIR)/App" enabled:YES] ]),
+                          @"as written, the folder not put in");
+
+    options.arguments[0].value = @"-Port 8082";
+    [options.environment addObject:[UDSchemeOption variable:@"CALC_DEBUG" value:@"1" enabled:NO]];
+    NSError *error = nil;
+    XCTAssertTrue([scheme saveRunOptions:options error:&error], @"%@", error);
+    NSString *path = [_folder stringByAppendingPathComponent:@"Calc.xcodeproj/xcshareddata/xcschemes/CalcApp.xcscheme"];
+    XCScheme *read = [XCScheme schemeWithContentsOfFile:path];
+    XCTAssertEqualObjects(read.launchArguments, @[ @"-Port 8082" ], @"the enabled ones, as libs-xcode reads them");
+    XCTAssertEqualObjects(read.launchEnvironment, @{ @"CALC_HOME": @"$(PROJECT_DIR)/App" });
+    XCTAssertEqualObjects(read.runnable.blueprintName, @"CalcApp", @"the rest of the file kept");
+    XCTAssertEqualObjects(read.testTargetNames, (@[ @"CalcTests", @"AppTests" ]));
+
+    UDProject *project = self.project;
+    XCTAssertEqualObjects([project.scheme runOptions].arguments, options.arguments, @"the one turned off kept");
+    XCTAssertEqualObjects([project.scheme runOptions].environment, options.environment);
+    XCTAssertEqualObjects(project.runArguments, (@[ @"-Port", @"8082" ]), @"what runs takes them");
+    XCTAssertNil(project.settings[UDProjectSchemesKey], @"nothing in the folder's settings");
+
+    [options.arguments removeAllObjects];
+    [options.environment removeAllObjects];
+    XCTAssertTrue([project.scheme saveRunOptions:options error:&error], @"%@", error);
+    read = [XCScheme schemeWithContentsOfFile:path];
+    XCTAssertEqualObjects(read.launchArguments, @[]);
+    XCTAssertFalse([[NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL] containsString:@"CommandLineArguments"],
+                   @"none: no list, as Xcode writes it");
+#endif
+}
+
+/// A scheme whose build system keeps no file of its own has a section of
+/// the folder's settings, in effect over the folder's own when it is the
+/// scheme chosen, and only then.
+- (void)testASchemesOwnRunOptionsAreInEffectWhenItIsChosen {
+    [UDBuildSystem registerClass:[UDToolBuildSystem class]];
+    [self writeCProjectWith:@"int main(void) { return 0; }\n"];
+    [self write:@"" to:@"Toolfile"];
+    UDProject *project = self.project;
+    UDScheme *tool = nil, *other = nil;
+    for (UDScheme *scheme in project.schemes) {
+        if ([scheme.buildSystem isKindOfClass:[UDToolBuildSystem class]]) tool = scheme;
+        else other = scheme;
+    }
+    XCTAssertNotNil(tool);
+    XCTAssertNotNil(other);
+    project.preferredSchemeIdentifier = tool.identifier;
+    UDSchemeRunOptions *options = [tool runOptions];
+    XCTAssertFalse(options.keepsDisabledOptions, @"only those on are written");
+    XCTAssertEqual(options.arguments.count, 0u);
+
+    [options.arguments addObject:[UDSchemeOption argument:@"-Port 8082" enabled:YES]];
+    [options.environment addObject:[UDSchemeOption variable:@"PORT" value:@"8082" enabled:YES]];
+    NSError *error = nil;
+    XCTAssertTrue([tool saveRunOptions:options error:&error], @"%@", error);
+    XCTAssertEqualObjects(project.settings[UDProjectSchemesKey][tool.identifier][@"run"][@"arguments"], (@[ @"-Port", @"8082" ]));
+    XCTAssertEqualObjects(project.runArguments, (@[ @"-Port", @"8082" ]), @"over the folder's own");
+    XCTAssertEqualObjects(project.runEnvironment[@"PORT"], @"8082");
+    XCTAssertEqualObjects(project.runProgram, [_folder stringByAppendingPathComponent:@"hello"].stringByStandardizingPath,
+                          @"the folder's program kept");
+    XCTAssertEqualObjects([[tool runOptions].arguments valueForKey:@"value"], (@[ @"-Port", @"8082" ]), @"read back, a word each");
+
+    project.preferredSchemeIdentifier = other.identifier;
+    XCTAssertEqualObjects(project.runArguments, (@[ @"one", @"two words" ]), @"another scheme: the folder's own");
+    XCTAssertNil(project.runEnvironment[@"PORT"]);
+
+    [options.arguments removeAllObjects];
+    [options.environment removeAllObjects];
+    XCTAssertTrue([tool saveRunOptions:options error:&error], @"%@", error);
+    XCTAssertNil(project.settings[UDProjectSchemesKey], @"nothing said: no section");
+    [[NSFileManager defaultManager] removeItemAtPath:[_folder stringByAppendingPathComponent:@"Toolfile"] error:NULL];
+}
+
+/// Debug › Edit Scheme…: the chosen scheme's sheet, its XIB's views
+/// connected; an argument and a variable added; Close saves them.
+- (void)testEditSchemeEditsTheChosenScheme {
+    [self writeCProjectWith:@"int main(void) { return 0; }\n"];
+    UDWorkspace *workspace = nil;
+    UDDocumentWindowController *controller = [self openProject:&workspace];
+    NSMenuItem *edit = [[NSMenuItem alloc] initWithTitle:@"" action:@selector(editScheme:) keyEquivalent:@""];
+    XCTAssertTrue([controller validateMenuItem:edit]);
+    NSMenuItem *last = controller.schemePopUp.lastItem;
+    XCTAssertEqualObjects(last.title, @"Edit Scheme…");
+    XCTAssertEqualObjects(NSStringFromSelector(last.action), @"editScheme:", @"the pop-up's, from the XIB's menu");
+
+    [controller editScheme:nil];
+    UDSchemeEditorController *sheet = controller.schemeEditor;
+    XCTAssertNotNil(sheet);
+    XCTAssertFalse([controller validateMenuItem:edit], @"not while it shows");
+    XCTAssertEqualObjects(sheet.titleField.stringValue, ([NSString stringWithFormat:@"Run “%@”", controller.project.scheme.name]));
+    XCTAssertNotNil(sheet.argumentsTable.dataSource);
+    XCTAssertNotNil(sheet.environmentTable.dataSource);
+    XCTAssertNotNil(sheet.removeArgumentButton);
+    XCTAssertNotNil(sheet.removeVariableButton);
+    XCTAssertNotNil([sheet.environmentTable tableColumnWithIdentifier:@"name"]);
+    XCTAssertNil([sheet.argumentsTable tableColumnWithIdentifier:@"enabled"], @"only those on are kept here: no checkbox");
+    XCTAssertEqual(sheet.argumentsTable.numberOfRows, 0, @"the scheme says none of its own");
+
+    [sheet addArgument:nil];
+    [sheet addVariable:nil];
+    [sheet.window makeFirstResponder:nil];
+    XCTAssertEqual(sheet.argumentsTable.numberOfRows, 1);
+    XCTAssertTrue(sheet.removeArgumentButton.isEnabled, @"the one added, selected");
+    [sheet tableView:sheet.argumentsTable setObjectValue:@"-Port 8082"
+      forTableColumn:[sheet.argumentsTable tableColumnWithIdentifier:@"value"] row:0];
+    [sheet tableView:sheet.environmentTable setObjectValue:@"PORT"
+      forTableColumn:[sheet.environmentTable tableColumnWithIdentifier:@"name"] row:0];
+    [sheet tableView:sheet.environmentTable setObjectValue:@"8082"
+      forTableColumn:[sheet.environmentTable tableColumnWithIdentifier:@"value"] row:0];
+    [sheet addArgument:nil];
+    [sheet.window makeFirstResponder:nil];
+    [sheet close:nil];
+    UDRunUntil(controller.schemeEditor == nil, 10);
+    XCTAssertNil(controller.schemeEditor);
+    XCTAssertEqual(sheet.returnCode, NSModalResponseOK);
+    XCTAssertEqualObjects(controller.project.runArguments, (@[ @"-Port", @"8082" ]), @"the one left empty dropped");
+    XCTAssertEqualObjects(controller.project.runEnvironment[@"PORT"], @"8082");
+    XCTAssertTrue([controller validateMenuItem:edit]);
+    [controller close];
+    [workspace close];
 }
 
 @end

@@ -54,6 +54,8 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 @property (nonatomic, strong, readwrite, nullable) id<UDSourceControl> sourceControl;
 @property (nonatomic, strong) UDSourceControlNavigatorViewController *sourceControlNavigator;
 @property (nonatomic, weak) IBOutlet NSPopUpButton      *schemePopUp;
+/// What the scheme pop-up ends with, under its schemes (Edit Scheme…).
+@property (nonatomic, strong) IBOutlet NSMenu           *schemeActionsMenu;
 @property (nonatomic, weak) IBOutlet NSTextField        *activityLabel;
 @property (nonatomic, strong, readwrite) UDSearchResultsViewController *searchResults;
 @property (nonatomic, strong, readwrite, nullable) UDOpenQuicklyController *openQuickly;
@@ -75,6 +77,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 /// The project's files, watched: what changes elsewhere shows here.
 @property (nonatomic, strong, nullable) UDFileWatcher *fileWatcher;
 @property (nonatomic, strong, readwrite, nullable) UDProjectSettingsController *projectSettings;
+@property (nonatomic, strong, readwrite, nullable) UDSchemeEditorController *schemeEditor;
 /// Run waits for the settings sheet that names its program.
 @property (nonatomic) NSInteger afterSettings;
 /// The launch configuration a build is for (launch.json's), nil for the project's own run.
@@ -665,9 +668,11 @@ static const NSInteger UDAfterBuildDebugTests = 3;
             _schemePopUp.lastItem.representedObject = scheme.identifier;
             _schemePopUp.lastItem.toolTip = scheme.identifier;
         }
+        // as Xcode's: the schemes, then what is done with them
+        for (NSMenuItem *item in _schemeActionsMenu.itemArray) [_schemePopUp.menu addItem:[item copy]];
         NSInteger chosen = [_schemePopUp indexOfItemWithRepresentedObject:_project.scheme.identifier];
         if (chosen >= 0) [_schemePopUp selectItemAtIndex:chosen];
-        _schemePopUp.enabled = schemes.count > 1;
+        _schemePopUp.enabled = YES;
         _schemePopUp.action = @selector(selectScheme:);
     } else {
         [_schemePopUp addItemWithTitle:_project ? _project.name : self.window.title];
@@ -1642,6 +1647,8 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         return _buildRunner != nil && !_buildRunner.running;
     } else if (sel_isEqual(action, @selector(showProjectSettings:))) {
         return _project != nil && !_projectSettings;
+    } else if (sel_isEqual(action, @selector(editScheme:))) {
+        return [self _editableScheme] != nil && !_schemeEditor && !_projectSettings;
     } else if (sel_isEqual(action, @selector(saveAllDocuments:))) {
         return _project != nil;
 
@@ -3463,6 +3470,30 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
     }
     _projectSettings = [[UDProjectSettingsController alloc] init];
     [_projectSettings beginSheetForWindow:self.window project:_project target:self action:@selector(_projectSettingsDidEnd:)];
+}
+
+/// The scheme Edit Scheme… edits: the chosen one, where the pop-up lists
+/// the schemes (not launch.json's configurations).
+- (nullable UDScheme *)_editableScheme {
+    return [self tasks].configurations.count ? nil : _project.scheme;
+}
+
+- (IBAction)editScheme:(nullable id)sender {
+    // the pop-up shows the scheme again, not the item chosen
+    [self _updateSchemePopUp];
+    UDScheme *scheme = [self _editableScheme];
+    if (!scheme || _schemeEditor || _projectSettings) {
+        NSBeep();
+        return;
+    }
+    _schemeEditor = [[UDSchemeEditorController alloc] init];
+    [_schemeEditor beginSheetForWindow:self.window scheme:scheme target:self action:@selector(_schemeEditorDidEnd:)];
+}
+
+/// Saved: the schemes as they are now.
+- (void)_schemeEditorDidEnd:(UDSchemeEditorController *)sheet {
+    _schemeEditor = nil;
+    [self _updateSchemePopUp];
 }
 
 /// Saved: what was waiting on it (a Run) goes on.

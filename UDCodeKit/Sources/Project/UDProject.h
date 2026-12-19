@@ -53,6 +53,8 @@ UDCODEKIT_EXPORT NSNotificationName const UDProjectSettingsDidChangeNotification
 
 /// The system's key in the settings: "macos" or "gnustep".
 UDCODEKIT_EXPORT NSString * const UDProjectPlatformKey;
+/// The key of the schemes' own sections in the settings: "schemes".
+UDCODEKIT_EXPORT NSString * const UDProjectSchemesKey;
 
 /// The user defaults' key of the shell the user chose (Preferences): its path.
 UDCODEKIT_EXPORT NSString * const UDShellDefaultsKey;
@@ -96,6 +98,12 @@ UDCODEKIT_EXPORT NSString * const UDShellDefaultsKey;
 /// systems' sections in them; and set: written to the folder.
 @property (nonatomic, readonly, copy) NSDictionary *settings;
 - (BOOL)setSettings:(NSDictionary *)settings error:(NSError **)error;
+/// What the folder's settings say for @a scheme alone ("schemes": {
+/// <its identifier>: { … } }), in effect over the rest when it is the scheme
+/// chosen; empty when they say nothing.
+- (NSDictionary *)settingsOfScheme:(UDScheme *)scheme;
+/// @a settings written as @a scheme's (none: its section taken away).
+- (BOOL)setSettings:(NSDictionary *)settings ofScheme:(UDScheme *)scheme error:(NSError **)error;
 /// Reads them from the folder again (after another program changed them).
 - (void)reloadSettings;
 

@@ -84,6 +84,14 @@ chosen, which is kept with the folder. Until one is chosen, the first that
 runs something is in effect: in SimpleNotes, its Xcode scheme, not its
 `Makefile.apple`. The folder's settings (below) override what a scheme says.
 
+Debug › Edit Scheme… (⌘<, and the scheme pop-up's last item) is Xcode's
+scheme editor for the chosen scheme's Run: the arguments passed on launch
+and the environment variables, each added, edited, turned on or off, or
+removed; Close saves them. An Xcode scheme's are its `.xcscheme`'s launch
+action's, written as Xcode writes them (Xcode sees the change, and one
+turned off is kept). Any other scheme's go in its own section of the
+folder's settings (below), which only that scheme takes.
+
 | The folder has | On | Its schemes | Build | Run |
 |---|---|---|---|---|
 | `GNUmakefile` (or one in a folder of its own, as ProjectCenter's beside an Xcode project) | GNUstep | one for each application and tool, its `SUBPROJECTS`' too, applications first | `make debug=yes` (unoptimized, as Xcode's Run builds Debug), in GNUstep's environment | the scheme's application or tool |
@@ -248,6 +256,9 @@ Changes to either take effect at once.
 }
 ```
 
+- `schemes`: a scheme's own settings, by its identifier (its build system's
+  name and its own: `"Cappuccino: Desk"`), over the rest when it is the scheme
+  chosen; Edit Scheme… writes its `run`'s `arguments` and `environment`.
 - `debugger`: `"lldb"`, `"gdb"`, or any debug adapter's command, as an array.
 - `languageServers`: a language mode's server, in place of its bundle's.
 - Paths are relative to the folder. An application's path runs its executable.
@@ -290,6 +301,8 @@ compiles:
 | `UDBuildRunner` | UDCodeKit `Project/` | the build command, its output, its diagnostics by file |
 | `UDBuildLogViewController` | UDCodeKit `Project/`, `UDBuildLog.xib` | the build's log and how it went |
 | `UDProjectSettingsController` | UDCodeKit `Project/`, `UDProjectSettings.xib` | the settings sheet |
+| `UDSchemeEditorController` | UDCodeKit `Project/`, `UDSchemeEditor.xib` | Edit Scheme…: a scheme's Run arguments and environment |
+| `UDSchemeRunOptions` | UDCodeKit `Project/` | a scheme's Run arguments and environment variables, each on or off |
 | `UDTasks` | UDCodeKit `Project/` | `.vscode/tasks.json` and `launch.json`, as VS Code reads them |
 | `UDFileWatcher` | UDCodeKit `Project/` | the folder watched: FSEvents, inotify |
 | `UDSearchResultsViewController` | UDCodeKit `Project/`, `UDSearchResults.xib` | the Find navigator: workspace search, references |

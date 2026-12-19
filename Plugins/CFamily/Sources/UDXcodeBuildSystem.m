@@ -41,6 +41,95 @@
     return _xcodeScheme.runnable != nil || _xcodeScheme.runnablePath.length > 0;
 }
 
+/// Its file's document and launch action, read; nil when it has no file or
+/// the file has no launch action.
+- (nullable NSXMLElement *)_launchActionIn:(NSXMLDocument *__autoreleasing *)document error:(NSError **)error {
+    NSString *path = _xcodeScheme.filename;
+    NSData *data = path ? [NSData dataWithContentsOfFile:path options:0 error:error] : nil;
+    if (!data) return nil;
+    NSXMLDocument *read = [[NSXMLDocument alloc] initWithData:data options:NSXMLNodePreserveAll error:error];
+    NSXMLElement *launch = [read.rootElement elementsForName:@"LaunchAction"].firstObject;
+    if (!launch) return nil;
+    *document = read;
+    return launch;
+}
+
+static BOOL UDXcodeEnabled(NSXMLElement *element) {
+    return ![[[element attributeForName:@"isEnabled"] stringValue] isEqualToString:@"NO"];
+}
+
+- (UDSchemeRunOptions *)runOptions {
+    NSXMLDocument *document = nil;
+    NSXMLElement *launch = [self _launchActionIn:&document error:NULL];
+    if (!launch) return [super runOptions];
+    UDSchemeRunOptions *options = [[UDSchemeRunOptions alloc] init];
+    options.keepsDisabledOptions = YES;
+    for (NSXMLElement *list in [launch elementsForName:@"CommandLineArguments"]) {
+        for (NSXMLElement *argument in [list elementsForName:@"CommandLineArgument"]) {
+            [options.arguments addObject:[UDSchemeOption argument:[[argument attributeForName:@"argument"] stringValue] ?: @""
+                                                          enabled:UDXcodeEnabled(argument)]];
+        }
+    }
+    for (NSXMLElement *list in [launch elementsForName:@"EnvironmentVariables"]) {
+        for (NSXMLElement *variable in [list elementsForName:@"EnvironmentVariable"]) {
+            [options.environment addObject:[UDSchemeOption variable:[[variable attributeForName:@"key"] stringValue] ?: @""
+                                                              value:[[variable attributeForName:@"value"] stringValue] ?: @""
+                                                            enabled:UDXcodeEnabled(variable)]];
+        }
+    }
+    return options;
+}
+
+/// @a launch's element @a name holding @a children (made after @a after when
+/// it has none, as Xcode orders them), or taken away when they are none.
+static void UDXcodeSetList(NSXMLElement *launch, NSString *name, NSArray<NSXMLElement *> *children, NSArray<NSString *> *after) {
+    NSXMLElement *list = [launch elementsForName:name].firstObject;
+    if (!children.count) {
+        if (list) [launch removeChildAtIndex:list.index];
+        return;
+    }
+    if (!list) {
+        list = [NSXMLElement elementWithName:name];
+        NSUInteger at = 0;
+        for (NSUInteger index = 0; index < launch.childCount; index++) {
+            if ([after containsObject:[launch childAtIndex:index].name ?: @""]) at = index + 1;
+        }
+        [launch insertChild:list atIndex:at];
+    }
+    [list setChildren:children];
+}
+
+- (BOOL)saveRunOptions:(UDSchemeRunOptions *)options error:(NSError **)error {
+    NSXMLDocument *document = nil;
+    NSXMLElement *launch = [self _launchActionIn:&document error:error];
+    if (!launch && !_xcodeScheme.filename) return [super saveRunOptions:options error:error];
+    if (!launch) {
+        if (error && !*error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadCorruptFileError
+                                                       userInfo:@{ NSFilePathErrorKey: _xcodeScheme.filename }];
+        return NO;
+    }
+    NSMutableArray<NSXMLElement *> *arguments = [NSMutableArray array];
+    for (UDSchemeOption *option in options.arguments) {
+        NSXMLElement *argument = [NSXMLElement elementWithName:@"CommandLineArgument"];
+        [argument addAttribute:[NSXMLNode attributeWithName:@"argument" stringValue:option.value]];
+        [argument addAttribute:[NSXMLNode attributeWithName:@"isEnabled" stringValue:option.enabled ? @"YES" : @"NO"]];
+        [arguments addObject:argument];
+    }
+    NSMutableArray<NSXMLElement *> *variables = [NSMutableArray array];
+    for (UDSchemeOption *option in options.environment) {
+        NSXMLElement *variable = [NSXMLElement elementWithName:@"EnvironmentVariable"];
+        [variable addAttribute:[NSXMLNode attributeWithName:@"key" stringValue:option.name ?: @""]];
+        [variable addAttribute:[NSXMLNode attributeWithName:@"value" stringValue:option.value]];
+        [variable addAttribute:[NSXMLNode attributeWithName:@"isEnabled" stringValue:option.enabled ? @"YES" : @"NO"]];
+        [variables addObject:variable];
+    }
+    NSArray<NSString *> *runnables = @[ @"BuildableProductRunnable", @"PathRunnable", @"RemoteRunnable", @"MacroExpansion" ];
+    UDXcodeSetList(launch, @"CommandLineArguments", arguments, runnables);
+    UDXcodeSetList(launch, @"EnvironmentVariables", variables, [runnables arrayByAddingObject:@"CommandLineArguments"]);
+    NSData *data = [document XMLDataWithOptions:NSXMLNodePreserveAll];
+    return [data writeToFile:_xcodeScheme.filename options:NSDataWritingAtomic error:error];
+}
+
 @end
 
 @implementation UDXcodeBuildSystem {

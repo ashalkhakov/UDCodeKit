@@ -11,11 +11,11 @@ do not work it out again.
 
 | Role | Here |
 |---|---|
-| **Information holder** knows facts and answers questions about them | `UDTextModel` (the text), `UDLanguageMode` (a language), `UDSyntaxNode` (a parse), `UDPlistItem` (a property list), `UDSettingsFile` (a settings.json), `UDScheme` (what a folder builds and runs) |
+| **Information holder** knows facts and answers questions about them | `UDTextModel` (the text), `UDLanguageMode` (a language), `UDSyntaxNode` (a parse), `UDPlistItem` (a property list), `UDSettingsFile` (a settings.json), `UDScheme` (what a folder builds and runs), `UDSchemeRunOptions` (a scheme's Run arguments and environment) |
 | **Structurer** keeps objects and the links between them | `UDLanguageModeRegistry`, `UDCodeDocument` (a file's text, mode and custom document), `UDProject` (a folder's settings, build systems and schemes), `UDBreakpointStore` (a window's breakpoints and debug sessions) |
 | **Service provider** does one kind of work on request | `UDPlistKeyInfo` |
 | **Coordinator** turns a request into others' work, deciding little | `UDPlistTextDocument`, `UDPlistBinaryDocument`, `UDDebugSession` (the views' requests to a debug adapter, its events to the store) |
-| **Controller** decides how a view answers the user | `UDDocumentWindowController`, `UDQuickPickController`, `UDPlistEditorViewController`, `UDDebugNavigatorViewController`, `UDDebugBarViewController` |
+| **Controller** decides how a view answers the user | `UDDocumentWindowController`, `UDSchemeEditorController`, `UDQuickPickController`, `UDPlistEditorViewController`, `UDDebugNavigatorViewController`, `UDDebugBarViewController` |
 | **Interfacer** connects UDCodeKit to what is outside it | the extensions' principal classes (`UDExtension`: `UDPlistPlugin`, the grammar bundles'), the build systems (`UDBuildSystem`: `UDXcodeBuildSystem`, `UDGNUstepMakeBuildSystem`, …: each a build tool) |
 
 ## Where a responsibility goes
@@ -96,8 +96,10 @@ do not work it out again.
   kept while it still does), their schemes, and the scheme chosen.
 - **Decides:** the scheme in effect: the one chosen, else the first that runs
   something, else the first; what is in effect on this system: the scheme's
-  settings under the folder's, under its section for this system; what Run
-  runs (the settings' program, else the scheme's).
+  settings under the folder's, under its section for this system, under the
+  chosen scheme's own section (`"schemes"`); what Run runs (the settings'
+  program, else the scheme's).
+- **Does:** reads and writes a scheme's own section of the settings.
 - **Collaborates with:** `UDBuildSystem`, `UDScheme`, the extensions (their
   environment, test runners, language server options).
 
@@ -114,7 +116,26 @@ do not work it out again.
   remembered), what the settings would say for it (build, clean, test; run's
   arguments, environment and directory), what it runs, and whether it runs
   anything without asking a tool.
-- **Collaborates with:** its build system, which made it.
+- **Does:** gives its Run options (`UDSchemeRunOptions`) and saves them: in
+  its section of the folder's settings, unless its build system's tool keeps
+  its schemes (an `.xcscheme`).
+- **Collaborates with:** its build system, which made it; `UDProject`, whose
+  settings keep its section.
+
+### Run options (`UDSchemeRunOptions`, `UDSchemeOption`)
+- **Knows:** a scheme's arguments passed on launch and environment
+  variables, each on or off, and whether one turned off is kept where they
+  are saved; the words the enabled arguments make, and the enabled
+  variables.
+
+### Scheme editor (`UDSchemeEditorController`)
+- **Does:** shows a scheme's Run options in two tables (as Xcode's Run ›
+  Arguments), the on/off column only where the scheme keeps those turned
+  off; adds, edits and removes them; Close drops the ones left empty and has
+  the scheme save the rest, an error shown and the sheet left up when it
+  can't.
+- **Collaborates with:** `UDScheme`, `UDSchemeRunOptions`; the document
+  window, which opens it for the chosen scheme.
 
 ### Xcode build system (`UDXcodeBuildSystem`, `UDXcodeScheme`)
 - **Knows:** the folder's workspace or project; its schemes, as libs-xcode's
@@ -124,7 +145,9 @@ do not work it out again.
 - **Decides:** which schemes build for this machine (a target's SDKROOT);
   the scheme in effect among its own; the sources of its test targets, which
   the Test navigator shows.
-- **Does:** asks the tool where a scheme's runnable is built
+- **Does:** reads and writes a scheme's Run options in its `.xcscheme`'s
+  launch action, the rest of the file as it was;
+  asks the tool where a scheme's runnable is built
   (`-showBuildSettings`), its test targets, and how each file compiles.
 - **Collaborates with:** `XCScheme`, `PBXCoder`, `UDXcodeGroups`,
   `UDXcodeTestRunner`.
@@ -133,8 +156,10 @@ do not work it out again.
 - **Does:** lists launch.json's configurations, else the project's schemes
   (a name two build systems give followed by its build system's), shows the
   one in effect, and tells the project the one chosen, keeping it with the
-  folder; Build, Clean, Run and Test then use what the project says.
-- **Collaborates with:** `UDProject`, `UDScheme`.
+  folder; Build, Clean, Run and Test then use what the project says. Its last
+  item, under the schemes, is Edit Scheme… (the XIB's Scheme Actions menu),
+  which opens the scheme editor on the chosen scheme.
+- **Collaborates with:** `UDProject`, `UDScheme`, `UDSchemeEditorController`.
 
 ### Breakpoint store (`UDBreakpointStore`)
 - **Knows:** a window's breakpoints by file, each one's condition, hit

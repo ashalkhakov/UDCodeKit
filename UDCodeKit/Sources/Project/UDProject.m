@@ -21,6 +21,7 @@
 NSNotificationName const UDProjectSettingsDidChangeNotification = @"UDProjectSettingsDidChangeNotification";
 
 NSString * const UDShellDefaultsKey = @"UDShell";
+NSString * const UDProjectSchemesKey = @"schemes";
 
 #ifdef GNUSTEP
 NSString * const UDProjectPlatformKey = @"gnustep";
@@ -102,8 +103,27 @@ static NSDictionary *UDMergedSettings(NSDictionary *under, NSDictionary *over) {
 - (NSDictionary *)effectiveSettings {
     NSMutableDictionary *mine = [_settings mutableCopy];
     NSDictionary *platform = [mine[UDProjectPlatformKey] isKindOfClass:[NSDictionary class]] ? mine[UDProjectPlatformKey] : @{};
-    [mine removeObjectsForKeys:@[ @"macos", @"gnustep" ]];
-    return UDMergedSettings(UDMergedSettings([self inferredSettings], mine), platform);
+    [mine removeObjectsForKeys:@[ @"macos", @"gnustep", UDProjectSchemesKey ]];
+    UDScheme *scheme = self.scheme;
+    NSDictionary *its = scheme ? [self settingsOfScheme:scheme] : @{};
+    return UDMergedSettings(UDMergedSettings(UDMergedSettings([self inferredSettings], mine), platform), its);
+}
+
+- (NSDictionary *)settingsOfScheme:(UDScheme *)scheme {
+    NSDictionary *schemes = [_settings[UDProjectSchemesKey] isKindOfClass:[NSDictionary class]] ? _settings[UDProjectSchemesKey] : nil;
+    id its = schemes[scheme.identifier];
+    return [its isKindOfClass:[NSDictionary class]] ? its : @{};
+}
+
+- (BOOL)setSettings:(NSDictionary *)settings ofScheme:(UDScheme *)scheme error:(NSError **)error {
+    NSMutableDictionary *all = [_settings mutableCopy] ?: [NSMutableDictionary dictionary];
+    NSMutableDictionary *schemes = [all[UDProjectSchemesKey] isKindOfClass:[NSDictionary class]] ? [all[UDProjectSchemesKey] mutableCopy]
+                                                                                                    : [NSMutableDictionary dictionary];
+    if (settings.count) schemes[scheme.identifier] = settings;
+    else [schemes removeObjectForKey:scheme.identifier];
+    if (schemes.count) all[UDProjectSchemesKey] = schemes;
+    else [all removeObjectForKey:UDProjectSchemesKey];
+    return [self setSettings:all error:error];
 }
 
 // ---------------------------------------------------------------------------

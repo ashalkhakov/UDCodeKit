@@ -12,7 +12,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@class UDBuildSystem;
+@class UDBuildSystem, UDSchemeRunOptions;
 
 @interface UDScheme : NSObject
 
@@ -38,6 +38,16 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly, copy, nullable) NSString *program;
 /// Whether it runs anything, said without asking a tool.
 @property (nonatomic, readonly) BOOL runs;
+
+/// What its Run passes the program, as its scheme editor shows it: here,
+/// its section of the folder's settings ("schemes": { <identifier>:
+/// { "run": { "arguments", "environment" } } }), which is in effect over
+/// the folder's own when it is the scheme chosen. A build system whose tool
+/// keeps its schemes says its own (an .xcscheme's launch action).
+- (UDSchemeRunOptions *)runOptions;
+/// @a options saved where -runOptions reads them; NO and @a error when
+/// they could not be.
+- (BOOL)saveRunOptions:(UDSchemeRunOptions *)options error:(NSError **)error;
 
 @end
 

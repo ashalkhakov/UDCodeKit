@@ -36,7 +36,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 @interface UDDocumentWindowController () <UDDiagnosticTextViewDelegate, UDErrorsViewControllerDelegate,
                                           UDEditorTabsControllerDelegate, UDDebugSessionDelegate,
                                           UDBreakpointNavigatorDelegate, UDFileNavigatorDelegate, UDBuildRunnerDelegate,
-                                          UDFileWatcherDelegate, UDSearchResultsDelegate, UDSourceControlNavigatorDelegate, UDHistoryDelegate, UDCodeEditorSourceControlDelegate, UDSourceControlHost, UDJumpBarControllerDelegate, UDWorkbench, UDWorkspaceEditDocuments, UDOpenQuicklyDelegate, UDLinkedEditingDelegate, UDIssuePopupDelegate, UDTestNavigatorDelegate,
+                                          UDFileWatcherDelegate, UDSearchResultsDelegate, UDSourceControlNavigatorDelegate, UDHistoryDelegate, UDCodeEditorSourceControlDelegate, UDCodeEditorTestDelegate, UDSourceControlHost, UDJumpBarControllerDelegate, UDWorkbench, UDWorkspaceEditDocuments, UDOpenQuicklyDelegate, UDLinkedEditingDelegate, UDIssuePopupDelegate, UDTestNavigatorDelegate,
                                           UDCodeEditorLinkDelegate, NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate>
 
 // The window's layout, all in the XIB.
@@ -54,6 +54,8 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 @property (nonatomic, strong, readwrite, nullable) id<UDSourceControl> sourceControl;
 @property (nonatomic, strong) UDSourceControlNavigatorViewController *sourceControlNavigator;
 @property (nonatomic, weak) IBOutlet NSPopUpButton      *schemePopUp;
+/// What the scheme pop-up ends with, under its schemes (Edit Scheme…).
+@property (nonatomic, strong) IBOutlet NSMenu           *schemeActionsMenu;
 @property (nonatomic, weak) IBOutlet NSTextField        *activityLabel;
 @property (nonatomic, strong, readwrite) UDSearchResultsViewController *searchResults;
 @property (nonatomic, strong, readwrite, nullable) UDOpenQuicklyController *openQuickly;
@@ -75,6 +77,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 /// The project's files, watched: what changes elsewhere shows here.
 @property (nonatomic, strong, nullable) UDFileWatcher *fileWatcher;
 @property (nonatomic, strong, readwrite, nullable) UDProjectSettingsController *projectSettings;
+@property (nonatomic, strong, readwrite, nullable) UDSchemeEditorController *schemeEditor;
 /// Run waits for the settings sheet that names its program.
 @property (nonatomic) NSInteger afterSettings;
 /// The launch configuration a build is for (launch.json's), nil for the project's own run.
@@ -153,7 +156,12 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 @property (nonatomic, strong) UDDebugBarViewController       *debugBar;
 @property (nonatomic, strong) UDDebugAreaViewController      *debugArea;
 @property (nonatomic, strong) UDBreakpointStore              *breakpoints;
-@property (nonatomic, strong, nullable) UDDebugSession       *debugSession;
+/// Xcode's Stop / Add, while it asks; what goes on after it.
+@property (nonatomic, strong, nullable) NSAlert *stopOrAdd;
+@property (nonatomic) SEL afterStopOrAdd;
+/// What Stop stopped, and what runs once they have ended.
+@property (nonatomic, copy, nullable) NSArray<UDDebugSession *> *stopping;
+@property (nonatomic) SEL afterStopping;
 // Where the language server's replies go: the text view that asked.
 @property (nonatomic, weak) UDDiagnosticTextView *completionTextView;
 @property (nonatomic, weak) UDDiagnosticTextView *hoverTextView;
@@ -236,16 +244,22 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     _breakpoints = [[UDBreakpointStore alloc] init];
     _breakpoints.autosaveName = [@"UDCode Debugger " stringByAppendingString:workspace.fileURL.path ?: @"Untitled"];
     _debugNavigator = [[UDDebugNavigatorViewController alloc] init];
+    _debugNavigator.breakpoints = _breakpoints;
     [self _putView:_debugNavigator.view inHost:_debugNavigatorHost];
     _breakpointNavigator = [[UDBreakpointNavigatorViewController alloc] init];
     _breakpointNavigator.breakpoints = _breakpoints;
     _breakpointNavigator.delegate = self;
     [self _putView:_breakpointNavigator.view inHost:_breakpointNavigatorHost];
     _debugBar = [[UDDebugBarViewController alloc] init];
+    _debugBar.breakpoints = _breakpoints;
     [self _putView:_debugBar.view inHost:_debugBarHost];
     _debugArea = [[UDDebugAreaViewController alloc] init];
     _debugArea.breakpoints = _breakpoints;
     [self _putView:_debugArea.view inHost:_debugAreaHost];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_debugSessionsDidChange:)
+                                                 name:UDBreakpointStoreDidChangeSessionsNotification object:_breakpoints];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_applicationWillTerminate:)
+                                                 name:NSApplicationWillTerminateNotification object:nil];
     _debugSplit.flexiblePaneIndex = 0;
     _debugSplit.minimumThicknesses = @[@200, @120];
     _debugSplit.defaultThicknesses = @[@0, @220];
@@ -532,6 +546,30 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     }
     _testCatalogStore = catalog;
     _testNavigator.catalog = catalog;
+    for (UDCodeDocument *document in _workspaceModel.documents) {
+        if (!document.fileURL) continue;
+        for (UDCodeEditorViewController *editor in [self editorsOfDocument:document]) {
+            [editor showTestsOfCatalog:catalog forFile:document.fileURL.path];
+            [editor testsDidChange];
+        }
+    }
+}
+
+/// The tests' marks again, in the Test navigator and the editors' gutters.
+- (void)_testsDidChange {
+    [_testNavigator reload];
+    for (UDCodeDocument *document in _workspaceModel.documents) {
+        for (UDCodeEditorViewController *editor in [self editorsOfDocument:document]) [editor testsDidChange];
+    }
+}
+
+- (void)codeEditor:(UDCodeEditorViewController *)editor runTests:(NSArray<UDTest *> *)tests debugging:(BOOL)debugging {
+    [self runTests:tests debugging:debugging];
+}
+
+- (void)codeEditor:(UDCodeEditorViewController *)editor revealTest:(id)item {
+    [self showTestNavigator:nil];
+    [_testNavigator revealItem:item];
 }
 
 /// Debug › Test (⌘U): all the tests.
@@ -554,7 +592,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     }
     UDTestCatalog *catalog = self.testCatalog;
     [catalog resetTests:tests];
-    [_testNavigator reload];
+    [self _testsDidChange];
     [self showTestNavigator:nil];
     if (debugging) {
         [self _debugTests:tests];
@@ -612,8 +650,8 @@ static const NSInteger UDAfterBuildDebugTests = 3;
                            atPath:path.stringByStandardizingPath];
         }
     }
-    [NSObject cancelPreviousPerformRequestsWithTarget:_testNavigator selector:@selector(reload) object:nil];
-    [_testNavigator performSelector:@selector(reload) withObject:nil afterDelay:0.1
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_testsDidChange) object:nil];
+    [self performSelector:@selector(_testsDidChange) withObject:nil afterDelay:0.1
                             inModes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
     return placed;
 }
@@ -656,9 +694,11 @@ static const NSInteger UDAfterBuildDebugTests = 3;
             _schemePopUp.lastItem.representedObject = scheme.identifier;
             _schemePopUp.lastItem.toolTip = scheme.identifier;
         }
+        // as Xcode's: the schemes, then what is done with them
+        for (NSMenuItem *item in _schemeActionsMenu.itemArray) [_schemePopUp.menu addItem:[item copy]];
         NSInteger chosen = [_schemePopUp indexOfItemWithRepresentedObject:_project.scheme.identifier];
         if (chosen >= 0) [_schemePopUp selectItemAtIndex:chosen];
-        _schemePopUp.enabled = schemes.count > 1;
+        _schemePopUp.enabled = YES;
         _schemePopUp.action = @selector(selectScheme:);
     } else {
         [_schemePopUp addItemWithTitle:_project ? _project.name : self.window.title];
@@ -677,16 +717,21 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 - (NSString *)activityText {
     NSString *name = _project.name ?: self.window.title;
     NSString *status = @"Ready";
-    UDDebugSessionState state = _debugSession.state;
-    if (_testsRan && (_buildRunner.running || !_debugSession) && _buildRunner.command) {
+    UDDebugSession *session = self.debugSession;
+    UDDebugSessionState state = session.state;
+    NSArray<UDDebugSession *> *running = _breakpoints.sessions;
+    if (_testsRan && (_buildRunner.running || !session) && _buildRunner.command) {
         status = [self _testsActivity];
     } else if (_buildRunner.running) {
         status = [NSString stringWithFormat:@"Building %@…", name];
-    } else if (_debugSession && state != UDDebugSessionStateEnded) {
-        status = state == UDDebugSessionStateStopped ? [NSString stringWithFormat:@"Paused %@", [self _programName]]
-                                                     : [NSString stringWithFormat:@"Running %@", [self _programName]];
-    } else if (_debugSession) {
-        status = [NSString stringWithFormat:@"Finished running %@", [self _programName]];
+    } else if (running.count > 1) {
+        // Xcode's: each process the debugger has
+        status = [NSString stringWithFormat:@"Running %@", [[running valueForKey:@"name"] componentsJoinedByString:@", "]];
+    } else if (session && state != UDDebugSessionStateEnded) {
+        status = state == UDDebugSessionStateStopped ? [NSString stringWithFormat:@"Paused %@", session.name]
+                                                     : [NSString stringWithFormat:@"Running %@", session.name];
+    } else if (session) {
+        status = [NSString stringWithFormat:@"Finished running %@", session.name];
     } else if (_buildRunner.command) {
         status = _buildRunner.succeeded && !_buildRunner.errorCount ? @"Build Succeeded" : @"Build Failed";
     }
@@ -705,7 +750,30 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 }
 
 - (void)_debugSessionDidChangeState:(NSNotification *)note {
-    if (note.object == _debugSession) [self _updateActivity];
+    [self _updateActivity];
+}
+
+/// A session started or ended, or another is focused: the debug area shows
+/// the focused one; each one's state shows in the activity.
+/// As VS Code's sessions at shutdown: each running one is told to
+/// disconnect (a launched debuggee with it), not waited for.
+- (void)_applicationWillTerminate:(NSNotification *)note {
+    for (UDDebugSession *session in _breakpoints.sessions) [session stop];
+}
+
+- (void)_debugSessionsDidChange:(NSNotification *)note {
+    UDDebugSession *focused = _breakpoints.focusedSession;
+    if (_debugArea.session != focused) _debugArea.session = focused;
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center removeObserver:self name:UDDebugSessionDidChangeStateNotification object:nil];
+    NSMutableArray<UDDebugSession *> *watched = [_breakpoints.sessions mutableCopy];
+    if (focused && ![watched containsObject:focused]) [watched addObject:focused];
+    for (UDDebugSession *session in watched) {
+        [center addObserver:self selector:@selector(_debugSessionDidChangeState:)
+                       name:UDDebugSessionDidChangeStateNotification object:session];
+    }
+    [self _updateActivity];
+    if (_stopping) [self performSelector:@selector(_runAfterStopping) withObject:nil afterDelay:0];
 }
 
 /// The toolbar's buttons enabled as their menu items are.
@@ -753,6 +821,14 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 }
 
 - (IBAction)runWithoutDebugging:(nullable id)sender {
+    if (_stopOrAdd || _stopping) {
+        NSBeep();
+        return;
+    }
+    [self _stopOrAddThen:@selector(_runWithoutDebugging)];
+}
+
+- (void)_runWithoutDebugging {
     [self _buildAndRun:UDAfterBuildRun];
 }
 
@@ -790,7 +866,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         // the tests' end: their marks, what failed, how it went
         _testing = NO;
         [self _showBuildIssues];
-        [_testNavigator reload];
+        [self _testsDidChange];
         [self _updateActivity];
         [self _projectFilesDidChange];
         if (!_testCatalogStore.failedCount && !_testCatalogStore.passedCount && runner.errorCount) [self showIssuesNavigator:nil];
@@ -1593,28 +1669,30 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     if (sel_isEqual(action, @selector(build:)) || sel_isEqual(action, @selector(clean:))) {
         return _buildRunner != nil && !_buildRunner.running;
     } else if (sel_isEqual(action, @selector(runWithoutDebugging:))) {
-        return _buildRunner != nil && !_buildRunner.running && (!_debugSession || _debugSession.state == UDDebugSessionStateEnded);
+        return _buildRunner != nil && !_buildRunner.running && !_stopOrAdd && !_stopping;
     } else if (sel_isEqual(action, @selector(selectLaunchConfiguration:))) {
         item.state = [item.representedObject isEqual:self.selectedLaunchConfiguration] ? NSControlStateValueOn : NSControlStateValueOff;
         return _project != nil;
     } else if (sel_isEqual(action, @selector(test:))) {
-        return _buildRunner != nil && !_buildRunner.running && (!_debugSession || _debugSession.state == UDDebugSessionStateEnded);
+        return _buildRunner != nil && !_buildRunner.running && !_breakpoints.sessions.count;
     } else if (sel_isEqual(action, @selector(runTask:))) {
         return _buildRunner != nil && !_buildRunner.running;
     } else if (sel_isEqual(action, @selector(showProjectSettings:))) {
         return _project != nil && !_projectSettings;
+    } else if (sel_isEqual(action, @selector(editScheme:))) {
+        return [self _editableScheme] != nil && !_schemeEditor && !_projectSettings;
     } else if (sel_isEqual(action, @selector(saveAllDocuments:))) {
         return _project != nil;
 
     } else if (sel_isEqual(action, @selector(startDebugging:)) && _project) {
-        return !_buildRunner.running && (!_debugSession || _debugSession.state == UDDebugSessionStateEnded);
+        return !_buildRunner.running && !_stopOrAdd && !_stopping;
     } else if (sel_isEqual(action, @selector(startDebugging:))) {
         UDCodeDocument *document = _editorTabs.selectedItem.representedObject;
-        return document.fileURL && (!_debugSession || _debugSession.state == UDDebugSessionStateEnded);
+        return document.fileURL && !_stopOrAdd && !_stopping;
     } else if (sel_isEqual(action, @selector(stopDebugging:))) {
-        return _debugSession.canStop || _buildRunner.running;
+        return self.debugSession.canStop || _buildRunner.running;
     } else if (sel_isEqual(action, @selector(debugContinueOrPause:))) {
-        item.title = _debugSession.canPause ? @"Pause" : @"Continue";
+        item.title = self.debugSession.canPause ? @"Pause" : @"Continue";
         return [_debugBar canPerformAction:@selector(continueOrPause:)];
     } else if (sel_isEqual(action, @selector(debugStepOver:)) || sel_isEqual(action, @selector(debugStepInto:)) ||
                sel_isEqual(action, @selector(debugStepOut:))) {
@@ -1622,7 +1700,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     } else if (sel_isEqual(action, @selector(debugStepBack:))) {
         // Hidden but for an adapter that steps back (as VS Code's); GNUstep's
         // menu items do not hide, and are only disabled.
-        if ([item respondsToSelector:@selector(setHidden:)]) [(id)item setHidden:!_debugSession.client.supportsStepBack];
+        if ([item respondsToSelector:@selector(setHidden:)]) [(id)item setHidden:!self.debugSession.client.supportsStepBack];
         return [_debugBar canPerformAction:@selector(stepBack:)];
     } else if (sel_isEqual(action, @selector(runToCursor:)) || sel_isEqual(action, @selector(jumpToCursor:))) {
         return [[self _selectedEditor] validateMenuItem:item];
@@ -1821,8 +1899,10 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     editor.previewBaseURL = document.fileURL;
     editor.linkDelegate = self;
     editor.sourceControlDelegate = self;
+    editor.testDelegate = self;
     editor.textView.delegate = self;
     [self _updateQuickDiffOfDocument:document];
+    if (_project && document.fileURL) [editor showTestsOfCatalog:self.testCatalog forFile:document.fileURL.path];
     // a file's by its path, a provider's document's by its URL
     if (document.URL) [editor showBreakpointsOfStore:_breakpoints forFile:UDLocationOfURL(document.URL)];
 }
@@ -3272,34 +3352,83 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
     return _debugAdapterCommand;
 }
 
-- (void)setDebugSession:(UDDebugSession *)session {
-    _debugSession.delegate = nil;
-    _debugSession = session;
+/// The focused session: the one the debug bar and area show.
+- (UDDebugSession *)debugSession {
+    return _breakpoints.focusedSession;
+}
+
+/// @a session, about to launch, called @a name (Xcode's process, VS Code's
+/// configuration name): shown by the debugger's views as it starts.
+- (void)_willStartSession:(UDDebugSession *)session named:(NSString *)name {
     session.delegate = self;
-    _debugBar.session = session;
-    _debugNavigator.session = session;
-    _debugArea.session = session;
-    if (session) [self _showBottomArea:0];
-    [[NSNotificationCenter defaultCenter] removeObserver:self name:UDDebugSessionDidChangeStateNotification object:nil];
-    if (session) {
-        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_debugSessionDidChangeState:)
-                                                     name:UDDebugSessionDidChangeStateNotification object:session];
+    session.name = name;
+    [self _showBottomArea:0];
+    [_debugSplit setPane:UDDebugAreaPane visible:YES];
+}
+
+/// Run while something runs, as Xcode asks: “Stop” what runs first, or
+/// “Add” this beside it (each in the debug navigator); then @a proceed.
+- (void)_stopOrAddThen:(SEL)proceed {
+    NSArray<UDDebugSession *> *running = _breakpoints.sessions;
+    if (!running.count) {
+        [self performSelector:proceed withObject:nil];
+        return;
     }
-    [self _updateActivity];
+    NSString *names = [[running valueForKey:@"name"] componentsJoinedByString:@"”, “"];
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = [NSString stringWithFormat:@"Stop “%@”?", names];
+    alert.informativeText = [NSString stringWithFormat:@"“%@” is running. Click Stop to stop it and run again, "
+                             @"or Add to run beside it and debug both.", names];
+    [alert addButtonWithTitle:@"Stop"];
+    [alert addButtonWithTitle:@"Add"];
+    [alert addButtonWithTitle:@"Cancel"];
+    _stopOrAdd = alert;
+    _afterStopOrAdd = proceed;
+    [alert beginSheetModalForWindow:self.window modalDelegate:self
+                     didEndSelector:@selector(_stopOrAddDidEnd:returnCode:contextInfo:) contextInfo:NULL];
+}
+
+- (void)_stopOrAddDidEnd:(NSAlert *)alert returnCode:(NSInteger)returnCode contextInfo:(void *)contextInfo {
+    SEL proceed = _afterStopOrAdd;
+    _stopOrAdd = nil;
+    _afterStopOrAdd = NULL;
+    if (returnCode == NSAlertThirdButtonReturn) return;
+    if (returnCode == NSAlertFirstButtonReturn && _breakpoints.sessions.count) {
+        // as VS Code's stopSessionsAndWaitForEnd: run once they have ended
+        _stopping = _breakpoints.sessions;
+        _afterStopping = proceed;
+        for (UDDebugSession *session in _stopping) [session stop];
+        return;
+    }
+    if (proceed) [self performSelector:proceed withObject:nil];
+}
+
+/// What Stop stopped has ended: what waited on it runs.
+- (void)_runAfterStopping {
+    if (!_stopping) return;
+    for (UDDebugSession *session in _stopping) if (session.state != UDDebugSessionStateEnded) return;
+    SEL proceed = _afterStopping;
+    _stopping = nil;
+    _afterStopping = NULL;
+    if (proceed) [self performSelector:proceed withObject:nil];
 }
 
 - (IBAction)startDebugging:(nullable id)sender {
+    if (_stopOrAdd || _stopping) {
+        NSBeep();
+        return;
+    }
+    [self _stopOrAddThen:@selector(_startDebugging)];
+}
+
+- (void)_startDebugging {
     // a project: built, then its program debugged
     if (_project) {
-        if (_debugSession && _debugSession.state != UDDebugSessionStateEnded) {
-            NSBeep();
-            return;
-        }
         [self _buildAndRun:UDAfterBuildDebug];
         return;
     }
     UDCodeDocument *document = _editorTabs.selectedItem.representedObject;
-    if (!document.fileURL || (_debugSession && _debugSession.state != UDDebugSessionStateEnded)) {
+    if (!document.fileURL) {
         NSBeep();
         return;
     }
@@ -3318,8 +3447,7 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
                                   currentDirectoryPath:document.fileURL.URLByDeletingLastPathComponent.path
                                            breakpoints:_breakpoints];
     session.adapterID = adapterID;
-    self.debugSession = session;
-    [_debugSplit setPane:UDDebugAreaPane visible:YES];
+    [self _willStartSession:session named:document.fileURL.lastPathComponent];
     [self showDebugNavigator:nil];
     [session launchWithArguments:arguments];
 }
@@ -3359,13 +3487,12 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
                                                                 directory:_project.runDirectory
                                                               environment:_project.buildEnvironment] mutableCopy];
     if (!debugging) arguments[@"noDebug"] = @YES;
-    // run alone: no breakpoints for it to stop at (not every adapter honours noDebug)
+    // run alone (noDebug): the session sends no breakpoints for it to stop at
     UDDebugSession *session = [[UDDebugSession alloc] initWithAdapterCommand:command
                                                         currentDirectoryPath:_project.folderURL.path
-                                                                 breakpoints:debugging ? _breakpoints : [[UDBreakpointStore alloc] init]];
+                                                                 breakpoints:_breakpoints];
     session.adapterID = debugger != [UDDebugger class] ? [debugger name] : @"udcode";
-    self.debugSession = session;
-    [_debugSplit setPane:UDDebugAreaPane visible:YES];
+    [self _willStartSession:session named:_project.scheme.name ?: [self _programName]];
     if (debugging) [self showDebugNavigator:nil];
     [session launchWithArguments:arguments];
 }
@@ -3377,6 +3504,30 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
     }
     _projectSettings = [[UDProjectSettingsController alloc] init];
     [_projectSettings beginSheetForWindow:self.window project:_project target:self action:@selector(_projectSettingsDidEnd:)];
+}
+
+/// The scheme Edit Scheme… edits: the chosen one, where the pop-up lists
+/// the schemes (not launch.json's configurations).
+- (nullable UDScheme *)_editableScheme {
+    return [self tasks].configurations.count ? nil : _project.scheme;
+}
+
+- (IBAction)editScheme:(nullable id)sender {
+    // the pop-up shows the scheme again, not the item chosen
+    [self _updateSchemePopUp];
+    UDScheme *scheme = [self _editableScheme];
+    if (!scheme || _schemeEditor || _projectSettings) {
+        NSBeep();
+        return;
+    }
+    _schemeEditor = [[UDSchemeEditorController alloc] init];
+    [_schemeEditor beginSheetForWindow:self.window scheme:scheme target:self action:@selector(_schemeEditorDidEnd:)];
+}
+
+/// Saved: the schemes as they are now.
+- (void)_schemeEditorDidEnd:(UDSchemeEditorController *)sheet {
+    _schemeEditor = nil;
+    [self _updateSchemePopUp];
 }
 
 /// Saved: what was waiting on it (a Run) goes on.
@@ -3414,8 +3565,10 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
     NSMutableDictionary *arguments = nil;
     if (attach) {
         arguments = configuration.waitFor ? [@{ @"waitFor": @YES } mutableCopy]
+                  : configuration.port    ? [@{ @"port": @(configuration.port) } mutableCopy]
                                           : [@{ @"pid": @(configuration.processID) } mutableCopy];
         if (configuration.program) arguments[@"program"] = configuration.program;
+        if (configuration.directory) arguments[@"cwd"] = configuration.directory;
     } else {
         arguments = [[debugger launchArgumentsForProgram:configuration.program arguments:configuration.arguments
                                                directory:configuration.directory ?: _project.folderURL.path
@@ -3424,10 +3577,9 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
     if (!debugging) arguments[@"noDebug"] = @YES;
     UDDebugSession *session = [[UDDebugSession alloc] initWithAdapterCommand:command
                                                         currentDirectoryPath:_project.folderURL.path
-                                                                 breakpoints:debugging ? _breakpoints : [[UDBreakpointStore alloc] init]];
+                                                                 breakpoints:_breakpoints];
     session.adapterID = debugger != [UDDebugger class] ? [debugger name] : configuration.type;
-    self.debugSession = session;
-    [_debugSplit setPane:UDDebugAreaPane visible:YES];
+    [self _willStartSession:session named:configuration.name ?: [self _programName]];
     if (debugging) [self showDebugNavigator:nil];
     if (attach) [session attachWithArguments:arguments];
     else [session launchWithArguments:arguments];
@@ -3453,7 +3605,7 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
         [_buildRunner stop];
         return;
     }
-    [_debugSession stop];
+    [self.debugSession stop];
 }
 - (IBAction)debugContinueOrPause:(nullable id)sender { [_debugBar continueOrPause:sender]; }
 - (IBAction)debugStepOver:(nullable id)sender      { [_debugBar stepOver:sender]; }
@@ -3519,7 +3671,11 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
     [_issuePopup close];
     [_rename cancel];
     [_terminal stop];
-    [_debugSession stop];
+    [_stopOrAdd.window orderOut:nil];
+    _stopping = nil;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_runAfterStopping) object:nil];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_testsDidChange) object:nil];
+    for (UDDebugSession *session in _breakpoints.sessions) [session stop];
     [_fileWatcher stop];
     if (_project) [[UDLanguageModeRegistry sharedRegistry] setFileAssociations:nil ofFolderURL:_project.folderURL];
     // the project's language servers go with its window

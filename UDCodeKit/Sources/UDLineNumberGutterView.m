@@ -116,6 +116,11 @@ static NSBezierPath *UDTagPath(NSRect rect) {
     [self setNeedsDisplay:YES];
 }
 
+- (void)setTestSource:(id<UDLineNumberGutterTestSource>)testSource {
+    _testSource = testSource;
+    [self setNeedsDisplay:YES];
+}
+
 // ---------------------------------------------------------------------------
 // MARK: - Drawing
 // ---------------------------------------------------------------------------
@@ -180,6 +185,7 @@ static NSBezierPath *UDTagPath(NSRect rect) {
     NSIndexSet *folded   = [_foldingSource foldedLinesInRange:visibleLines] ?: [NSIndexSet indexSet];
     NSDictionary<NSNumber *, NSNumber *> *breakpoints = [_breakpointSource breakpointsInLines:visibleLines];
     NSInteger pointerLine = [_breakpointSource instructionPointerLine];
+    NSDictionary<NSNumber *, NSNumber *> *tests = [_testSource testsInLines:visibleLines];
 
     NSDictionary *attrs = [self _lineNumberAttributes];
     NSMutableDictionary *onTag = [attrs mutableCopy];
@@ -243,14 +249,20 @@ static NSBezierPath *UDTagPath(NSRect rect) {
             [self _drawBreakpoint:breakpoint instructionPointer:here inRect:tag];
             if (breakpoint) [self _drawMark:drawn & ~UDGutterBreakpointStateMask of:breakpoint inRect:tag];
 
-            // -- Line number --
+            // -- Line number, or its test's diamond in its place --
             NSDictionary *numberAttrs = (breakpoint == UDGutterBreakpointEnabled || here) ? onTag : attrs;
             NSString *lineStr = [NSString stringWithFormat:@"%ld", (long)lineNumber];
             NSSize   strSize  = [lineStr sizeWithAttributes:numberAttrs];
             CGFloat  numX     = numberColumnRight - strSize.width;
             CGFloat  numY     = NSMinY(fragInGutter) +
                                 (NSHeight(fragInContainer) - strSize.height) * 0.5;
-            [lineStr drawAtPoint:NSMakePoint(numX, numY) withAttributes:numberAttrs];
+            UDGutterTest test = [tests[@(lineNumber)] integerValue];
+            if (test) {
+                [self _drawTest:test inRect:[self _testRectOfLineIn:fragInGutter height:NSHeight(fragInContainer)
+                                                           rightEdge:numberColumnRight]];
+            } else {
+                [lineStr drawAtPoint:NSMakePoint(numX, numY) withAttributes:numberAttrs];
+            }
 
             // -- Fold indicator --
             BOOL isFoldable = [foldable containsIndex:(NSUInteger)lineNumber];
@@ -320,6 +332,51 @@ static NSBezierPath *UDTagPath(NSRect rect) {
         NSRectFill(NSMakeRect(x, y - 2.5, size, 1.5));
         NSRectFill(NSMakeRect(x, y + 1.0, size, 1.5));
     }
+}
+
+/// Where a line's test diamond goes: a square, its right at the numbers'.
+- (NSRect)_testRectOfLineIn:(NSRect)fragment height:(CGFloat)height rightEdge:(CGFloat)right {
+    CGFloat size = MIN(MAX(height - 2.0, 9.0), 15.0);
+    return NSMakeRect(right - size, NSMinY(fragment) + (height - size) * 0.5, size, size);
+}
+
+/// Xcode's test diamond: hollow before a run, blue while it runs, green
+/// with a check when it passed, red with a cross when it failed.
+- (void)_drawTest:(UDGutterTest)test inRect:(NSRect)rect {
+    NSBezierPath *diamond = [NSBezierPath bezierPath];
+    [diamond moveToPoint:NSMakePoint(NSMinX(rect), NSMidY(rect))];
+    [diamond lineToPoint:NSMakePoint(NSMidX(rect), NSMinY(rect))];
+    [diamond lineToPoint:NSMakePoint(NSMaxX(rect), NSMidY(rect))];
+    [diamond lineToPoint:NSMakePoint(NSMidX(rect), NSMaxY(rect))];
+    [diamond closePath];
+    NSColor *color = test == UDGutterTestPassed ? [NSColor colorWithCalibratedRed:0.15 green:0.6 blue:0.2 alpha:1]
+                   : test == UDGutterTestFailed ? [NSColor systemRedColor]
+                   : test == UDGutterTestRunning ? [NSColor systemBlueColor] : [NSColor secondaryLabelColor];
+    if (test == UDGutterTestNotRun) {
+        [color setStroke];
+        [diamond setLineWidth:1.2];
+        [diamond stroke];
+        return;
+    }
+    [color setFill];
+    [diamond fill];
+    if (test == UDGutterTestRunning) return;
+    NSBezierPath *mark = [NSBezierPath bezierPath];
+    CGFloat inset = NSWidth(rect) * 0.3;
+    NSRect inner = NSInsetRect(rect, inset, inset);
+    if (test == UDGutterTestPassed) {
+        [mark moveToPoint:NSMakePoint(NSMinX(inner), NSMidY(inner))];
+        [mark lineToPoint:NSMakePoint(NSMinX(inner) + NSWidth(inner) * 0.4, NSMaxY(inner))];
+        [mark lineToPoint:NSMakePoint(NSMaxX(inner), NSMinY(inner))];
+    } else {
+        [mark moveToPoint:inner.origin];
+        [mark lineToPoint:NSMakePoint(NSMaxX(inner), NSMaxY(inner))];
+        [mark moveToPoint:NSMakePoint(NSMaxX(inner), NSMinY(inner))];
+        [mark lineToPoint:NSMakePoint(NSMinX(inner), NSMaxY(inner))];
+    }
+    [[NSColor whiteColor] setStroke];
+    [mark setLineWidth:1.5];
+    [mark stroke];
 }
 
 - (void)setChanges:(NSDictionary<NSNumber *, NSNumber *> *)changes {
@@ -439,9 +496,15 @@ static NSColor *UDChangeBarColor(void) {
         return;
     }
 
-    // Left of the fold column: the line number, and its breakpoint.
+    // Left of the fold column: the line number, and its breakpoint; or its test.
     CGFloat foldColLeft = NSWidth(self.bounds) - kFoldColumnWidth;
     if (ptInSelf.x < foldColLeft) {
+        if ([_testSource testsInLines:NSMakeRange((NSUInteger)lineNumber, 1)][@(lineNumber)]) {
+            if ([_delegate respondsToSelector:@selector(lineNumberGutterView:didClickTestAtLine:)]) {
+                [_delegate lineNumberGutterView:self didClickTestAtLine:lineNumber];
+            }
+            return;
+        }
         _pressedLine = lineNumber;
         return;
     }

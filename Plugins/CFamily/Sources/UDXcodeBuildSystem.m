@@ -41,6 +41,198 @@
     return _xcodeScheme.runnable != nil || _xcodeScheme.runnablePath.length > 0;
 }
 
+/// Its file's document and launch action, read; nil when it has no file or
+/// the file has no launch action.
+- (nullable NSXMLElement *)_launchActionIn:(NSXMLDocument *__autoreleasing *)document error:(NSError **)error {
+    NSString *path = _xcodeScheme.filename;
+    NSData *data = path ? [NSData dataWithContentsOfFile:path options:0 error:error] : nil;
+    if (!data) return nil;
+    NSXMLDocument *read = [[NSXMLDocument alloc] initWithData:data options:NSXMLNodePreserveAll error:error];
+    NSXMLElement *launch = [read.rootElement elementsForName:@"LaunchAction"].firstObject;
+    if (!launch) return nil;
+    *document = read;
+    return launch;
+}
+
+static BOOL UDXcodeEnabled(NSXMLElement *element) {
+    return ![[[element attributeForName:@"isEnabled"] stringValue] isEqualToString:@"NO"];
+}
+
+- (UDSchemeRunOptions *)runOptions {
+    NSXMLDocument *document = nil;
+    NSXMLElement *launch = [self _launchActionIn:&document error:NULL];
+    if (!launch) return [super runOptions];
+    UDSchemeRunOptions *options = [[UDSchemeRunOptions alloc] init];
+    options.keepsDisabledOptions = YES;
+    options.executable = _xcodeScheme.runnable.buildableName ?: _xcodeScheme.runnablePath.lastPathComponent;
+    for (NSXMLElement *list in [launch elementsForName:@"CommandLineArguments"]) {
+        for (NSXMLElement *argument in [list elementsForName:@"CommandLineArgument"]) {
+            [options.arguments addObject:[UDSchemeOption argument:[[argument attributeForName:@"argument"] stringValue] ?: @""
+                                                          enabled:UDXcodeEnabled(argument)]];
+        }
+    }
+    for (NSXMLElement *list in [launch elementsForName:@"EnvironmentVariables"]) {
+        for (NSXMLElement *variable in [list elementsForName:@"EnvironmentVariable"]) {
+            [options.environment addObject:[UDSchemeOption variable:[[variable attributeForName:@"key"] stringValue] ?: @""
+                                                              value:[[variable attributeForName:@"value"] stringValue] ?: @""
+                                                            enabled:UDXcodeEnabled(variable)]];
+        }
+    }
+    return options;
+}
+
+/// The elements of @a text, where each is in it: its name, its range (start
+/// tag to end tag), its parent's index (-1: none), in the order they start.
+/// Comments, processing instructions, CDATA and quoted attribute values are
+/// passed over.
+static NSArray<NSDictionary *> *UDXcodeElementRanges(NSString *text) {
+    NSMutableArray<NSMutableDictionary *> *elements = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *open = [NSMutableArray array];
+    NSUInteger length = text.length;
+    NSCharacterSet *nameEnd = [NSCharacterSet characterSetWithCharactersInString:@" \t\r\n/>"];
+    for (NSUInteger i = 0; i < length; i++) {
+        if ([text characterAtIndex:i] != '<') continue;
+        NSRange rest = NSMakeRange(i, length - i);
+        NSString *closing = nil;
+        if ([[text substringWithRange:NSMakeRange(i, MIN(4, length - i))] isEqualToString:@"<!--"]) closing = @"-->";
+        else if ([[text substringWithRange:NSMakeRange(i, MIN(9, length - i))] isEqualToString:@"<![CDATA["]) closing = @"]]>";
+        else if (i + 1 < length && [text characterAtIndex:i + 1] == '?') closing = @"?>";
+        else if (i + 1 < length && [text characterAtIndex:i + 1] == '!') closing = @">";
+        if (closing) {
+            NSRange found = [text rangeOfString:closing options:0 range:rest];
+            if (found.location == NSNotFound) break;
+            i = NSMaxRange(found) - 1;
+            continue;
+        }
+        // a tag: to its '>', quoted values passed over
+        NSUInteger j = i + 1;
+        unichar quote = 0;
+        for (; j < length; j++) {
+            unichar c = [text characterAtIndex:j];
+            if (quote) { if (c == quote) quote = 0; }
+            else if (c == '"' || c == '\'') quote = c;
+            else if (c == '>') break;
+        }
+        if (j >= length) break;
+        BOOL end = [text characterAtIndex:i + 1] == '/';
+        if (end) {
+            if (open.count) {
+                elements[open.lastObject.unsignedIntegerValue][@"end"] = @(j + 1);
+                [open removeLastObject];
+            }
+        } else {
+            NSUInteger nameStart = i + 1;
+            NSRange stop = [text rangeOfCharacterFromSet:nameEnd options:0 range:NSMakeRange(nameStart, j + 1 - nameStart)];
+            NSString *name = [text substringWithRange:NSMakeRange(nameStart, stop.location - nameStart)];
+            NSMutableDictionary *element = [@{ @"name": name, @"start": @(i), @"end": @(j + 1),
+                                               @"parent": open.count ? open.lastObject : @(-1) } mutableCopy];
+            [elements addObject:element];
+            if ([text characterAtIndex:j - 1] != '/') [open addObject:@(elements.count - 1)];
+        }
+        i = j;
+    }
+    NSMutableArray<NSDictionary *> *ranges = [NSMutableArray array];
+    for (NSDictionary *element in elements) {
+        NSUInteger start = [element[@"start"] unsignedIntegerValue];
+        [ranges addObject:@{ @"name": element[@"name"], @"parent": element[@"parent"],
+                             @"range": [NSValue valueWithRange:NSMakeRange(start, [element[@"end"] unsignedIntegerValue] - start)] }];
+    }
+    return ranges;
+}
+
+/// The blank space before @a location on its line; nil when something else is.
+static NSString *UDXcodeIndentAt(NSString *text, NSUInteger location) {
+    NSUInteger line = [text lineRangeForRange:NSMakeRange(location, 0)].location;
+    NSString *before = [text substringWithRange:NSMakeRange(line, location - line)];
+    return [before stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]].length ? nil : before;
+}
+
+/// @a text with @a launch's (an element's index in @a elements) list @a name
+/// holding @a children: its text replaced, else added after the last of its
+/// children named in @a after (as Xcode orders them), else taken away (its
+/// line with it) when they are none. The list's markup is the XML
+/// library's, each child on a line of its own, indented as its siblings.
+static NSString *UDXcodeTextSettingList(NSString *text, NSUInteger launch, NSString *name, NSArray<NSXMLElement *> *children,
+                                        NSArray<NSString *> *after) {
+    NSArray<NSDictionary *> *elements = UDXcodeElementRanges(text);
+    NSRange launchRange = [elements[launch][@"range"] rangeValue];
+    NSDictionary *list = nil, *previous = nil, *first = nil;
+    for (NSDictionary *element in elements) {
+        if ([element[@"parent"] integerValue] != (NSInteger)launch) continue;
+        if (!first) first = element;
+        if ([element[@"name"] isEqualToString:name]) list = element;
+        else if ([after containsObject:element[@"name"]]) previous = element;
+    }
+    NSString *outer = UDXcodeIndentAt(text, launchRange.location) ?: @"";
+    NSString *indent = (first ? UDXcodeIndentAt(text, [first[@"range"] rangeValue].location) : nil) ?: [outer stringByAppendingString:@"   "];
+    NSString *step = indent.length > outer.length ? [indent substringFromIndex:outer.length] : @"   ";
+    if (!children.count) {
+        if (!list) return text;
+        NSRange range = [list[@"range"] rangeValue];
+        NSString *before = UDXcodeIndentAt(text, range.location);
+        if (before) {
+            NSRange line = [text lineRangeForRange:range];
+            if (line.location + before.length == range.location && NSMaxRange(range) <= NSMaxRange(line)) {
+                NSString *after = [text substringWithRange:NSMakeRange(NSMaxRange(range), NSMaxRange(line) - NSMaxRange(range))];
+                if (![after stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length) range = line;
+            }
+        }
+        return [text stringByReplacingCharactersInRange:range withString:@""];
+    }
+    NSXMLElement *element = [NSXMLElement elementWithName:name];
+    for (NSXMLElement *child in children) {
+        [element addChild:[NSXMLNode textWithStringValue:[NSString stringWithFormat:@"\n%@%@", indent, step]]];
+        [element addChild:child];
+    }
+    [element addChild:[NSXMLNode textWithStringValue:[@"\n" stringByAppendingString:indent]]];
+    NSString *markup = [element XMLStringWithOptions:NSXMLNodeExpandEmptyElement];
+    if (list) return [text stringByReplacingCharactersInRange:[list[@"range"] rangeValue] withString:markup];
+    NSUInteger at = previous ? NSMaxRange([previous[@"range"] rangeValue])
+                             : [text rangeOfString:@">" options:0 range:launchRange].location + 1;
+    return [text stringByReplacingCharactersInRange:NSMakeRange(at, 0) withString:[NSString stringWithFormat:@"\n%@%@", indent, markup]];
+}
+
+- (BOOL)saveRunOptions:(UDSchemeRunOptions *)options error:(NSError **)error {
+    NSString *path = _xcodeScheme.filename;
+    if (!path) return [super saveRunOptions:options error:error];
+    NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:error];
+    if (!text) return NO;
+    NSArray<NSDictionary *> *elements = UDXcodeElementRanges(text);
+    NSUInteger launch = NSNotFound;
+    for (NSUInteger index = 0; index < elements.count; index++) {
+        NSInteger parent = [elements[index][@"parent"] integerValue];
+        if (parent >= 0 && [elements[(NSUInteger)parent][@"parent"] integerValue] == -1
+            && [elements[index][@"name"] isEqualToString:@"LaunchAction"]) {
+            launch = index;
+            break;
+        }
+    }
+    if (launch == NSNotFound) {
+        if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadCorruptFileError userInfo:@{ NSFilePathErrorKey: path }];
+        return NO;
+    }
+    NSMutableArray<NSXMLElement *> *arguments = [NSMutableArray array];
+    for (UDSchemeOption *option in options.arguments) {
+        NSXMLElement *argument = [NSXMLElement elementWithName:@"CommandLineArgument"];
+        [argument addAttribute:[NSXMLNode attributeWithName:@"argument" stringValue:option.value]];
+        [argument addAttribute:[NSXMLNode attributeWithName:@"isEnabled" stringValue:option.enabled ? @"YES" : @"NO"]];
+        [arguments addObject:argument];
+    }
+    NSMutableArray<NSXMLElement *> *variables = [NSMutableArray array];
+    for (UDSchemeOption *option in options.environment) {
+        NSXMLElement *variable = [NSXMLElement elementWithName:@"EnvironmentVariable"];
+        [variable addAttribute:[NSXMLNode attributeWithName:@"key" stringValue:option.name ?: @""]];
+        [variable addAttribute:[NSXMLNode attributeWithName:@"value" stringValue:option.value]];
+        [variable addAttribute:[NSXMLNode attributeWithName:@"isEnabled" stringValue:option.enabled ? @"YES" : @"NO"]];
+        [variables addObject:variable];
+    }
+    NSArray<NSString *> *runnables = @[ @"BuildableProductRunnable", @"PathRunnable", @"RemoteRunnable", @"MacroExpansion" ];
+    NSString *edited = UDXcodeTextSettingList(text, launch, @"CommandLineArguments", arguments, runnables);
+    edited = UDXcodeTextSettingList(edited, launch, @"EnvironmentVariables", variables, [runnables arrayByAddingObject:@"CommandLineArguments"]);
+    if ([edited isEqualToString:text]) return YES;
+    return [edited writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:error];
+}
+
 @end
 
 @implementation UDXcodeBuildSystem {
@@ -459,8 +651,10 @@ static NSString *UDExpandedFolderMacros(NSString *value, NSString *folder) {
             if ([self.tool isEqualToString:@"xcodebuild"]) [arguments addObject:@"-alltargets"];
             NSString *output = [project outputOf:tool arguments:arguments timeout:120] ?: @"";
             XCScheme *scheme = [self _defaultScheme].xcodeScheme;
+            // the scheme's build and test actions: its test targets in the products folder it builds them in
+            NSArray *actions = [self.tool isEqualToString:@"xcodebuild"] ? @[ @"-showBuildSettings", @"build", @"test" ] : @[ @"-showBuildSettings" ];
             NSString *schemeSettings = scheme ? [project outputOf:tool arguments:[[self argumentsOfScheme:scheme configuration:scheme.launchConfiguration]
-                                                                                   arrayByAddingObject:@"-showBuildSettings"] timeout:120] : nil;
+                                                                                   arrayByAddingObjectsFromArray:actions] timeout:120] : nil;
 #ifdef GNUSTEP
             NSArray *base = [UDGNUstepMakeBuildSystem compileFlagsForShell:project.shell];
 #else
@@ -560,6 +754,8 @@ static NSString *UDSearchFolder(NSString *word, NSString *folder) {
         [flags addObjectsFromArray:@[ @"-isystem", UDSearchFolder(path, folder) ]];
     for (NSString *path in UDSettingWords(settings, @"FRAMEWORK_SEARCH_PATHS"))
         [flags addObject:[@"-F" stringByAppendingString:UDSearchFolder(path, folder)]];
+    for (NSString *path in UDSettingWords(settings, @"SYSTEM_FRAMEWORK_SEARCH_PATHS"))
+        [flags addObjectsFromArray:@[ @"-iframework", UDSearchFolder(path, folder) ]];
     NSString *prefix = settings[@"GCC_PREFIX_HEADER"];
     if (prefix.length && [prefix rangeOfString:@"$("].location == NSNotFound)
         [flags addObjectsFromArray:@[ @"-include", UDSearchFolder(prefix, folder) ]];

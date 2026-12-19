@@ -41,6 +41,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)runsSuite:(UDTestSuite *)suite;
 /// Run only when no runner before it runs anything (a command running them all).
 @property (nonatomic, readonly) BOOL runsAlone;
+/// Finds tests and runs none of them itself (a command running them all
+/// marks them): a runner that runs them is asked first.
+@property (nonatomic, readonly) BOOL listsOnly;
 
 /// The shell command that runs @a tests (its own), nil: all of them; nil
 /// when it can't.

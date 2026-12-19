@@ -48,6 +48,14 @@ static NSColor *UDTestColor(UDTestStatus status) {
     [self _updateSummary];
 }
 
+- (void)revealItem:(id)item {
+    if ([item isKindOfClass:[UDTest class]]) [_outlineView expandItem:((UDTest *)item).suite];
+    NSInteger row = [_outlineView rowForItem:item];
+    if (row < 0) return;
+    [_outlineView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+    [_outlineView scrollRowToVisible:row];
+}
+
 - (void)_updateSummary {
     NSUInteger tests = _catalog.allTests.count, passed = _catalog.passedCount, failed = _catalog.failedCount;
     if (!tests) {
@@ -87,6 +95,11 @@ static NSColor *UDTestColor(UDTestStatus status) {
     NSString *name = suite ? ((UDTestSuite *)item).name : ((UDTest *)item).name;
     [row appendAttributedString:[[NSAttributedString alloc] initWithString:name
         attributes:@{ NSForegroundColorAttributeName: [NSColor labelColor], NSFontAttributeName: font }]];
+    // one line, cut short at its end: an attributed value wraps by words
+    // (the cell's own line break mode aside), a long name off the row
+    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
+    style.lineBreakMode = NSLineBreakByTruncatingTail;
+    [row addAttribute:NSParagraphStyleAttributeName value:style range:NSMakeRange(0, row.length)];
     return row;
 }
 

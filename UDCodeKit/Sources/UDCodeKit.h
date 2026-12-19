@@ -90,6 +90,7 @@
 #import <UDCodeKit/UDCommandTestRunner.h>
 #import <UDCodeKit/UDBuildSystem.h>
 #import <UDCodeKit/UDScheme.h>
+#import <UDCodeKit/UDSchemeRunOptions.h>
 #import <UDCodeKit/UDTestNavigatorViewController.h>
 #import <UDCodeKit/UDTests.h>
 #import <UDCodeKit/UDSemanticTokensHighlighter.h>
@@ -111,6 +112,7 @@
 #import <UDCodeKit/UDQuickPickController.h>
 #import <UDCodeKit/UDFileWatcher.h>
 #import <UDCodeKit/UDProjectSettingsController.h>
+#import <UDCodeKit/UDSchemeEditorController.h>
 #import <UDCodeKit/UDPreferencesController.h>
 #import <UDCodeKit/UDBuildLogViewController.h>
 #import <UDCodeKit/UDBuildRunner.h>

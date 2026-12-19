@@ -3,11 +3,13 @@
  *--------------------------------------------------------------------------------------------*/
 
 #import "UDBreakpointStore.h"
+#import "UDDebugSession.h"
 
 NSNotificationName const UDBreakpointStoreDidChangeNotification = @"UDBreakpointStoreDidChangeNotification";
 NSNotificationName const UDBreakpointStoreDidMoveInstructionPointerNotification =
     @"UDBreakpointStoreDidMoveInstructionPointerNotification";
 NSString * const UDBreakpointStoreFileKey = @"UDBreakpointStoreFileKey";
+NSNotificationName const UDBreakpointStoreDidChangeSessionsNotification = @"UDBreakpointStoreDidChangeSessionsNotification";
 NSNotificationName const UDBreakpointStoreDidChangeWatchExpressionsNotification =
     @"UDBreakpointStoreDidChangeWatchExpressionsNotification";
 NSNotificationName const UDBreakpointStoreDidChangeExceptionFiltersNotification =
@@ -24,8 +26,6 @@ NSString * const UDInstructionPointerDecorationOwner = @"debug.instructionPointe
 @property (nonatomic, copy) NSString *path;
 @property (nonatomic) NSInteger line;
 @property (nonatomic, getter=isEnabled) BOOL enabled;
-@property (nonatomic, getter=isVerified) BOOL verified;
-@property (nonatomic, copy, nullable) NSString *message;
 @property (nonatomic, copy, nullable) NSString *condition;
 @property (nonatomic, copy, nullable) NSString *hitCondition;
 @property (nonatomic, copy, nullable) NSString *logMessage;
@@ -33,7 +33,70 @@ NSString * const UDInstructionPointerDecorationOwner = @"debug.instructionPointe
 @property (nonatomic, copy, nullable) NSString *decorationID;
 @end
 
-@implementation UDBreakpoint
+/// What one session's adapter said of a breakpoint (VS Code's
+/// IBreakpointSessionData).
+@interface UDBreakpointSessionData : NSObject
+@property (nonatomic, weak) UDDebugSession *session;
+@property (nonatomic) BOOL verified;
+@property (nonatomic, copy, nullable) NSString *message;
+@end
+
+@implementation UDBreakpointSessionData
+@end
+
+@implementation UDBreakpoint {
+    NSMutableArray<UDBreakpointSessionData *> *_sessionData;   // in the order the sessions answered
+}
+
+/// What the sessions said, as VS Code's Breakpoint.setSessionData takes
+/// it: a session that bound it, else the first that answered; none, nothing.
+- (UDBreakpointSessionData *)_data {
+    for (UDBreakpointSessionData *data in _sessionData) if (data.verified) return data;
+    return _sessionData.firstObject;
+}
+
+- (BOOL)isVerified {
+    UDBreakpointSessionData *data = [self _data];
+    return data ? data.verified : YES;
+}
+
+- (NSString *)message {
+    return [self _data].message;
+}
+
+/// What @a session's adapter said; NO when that changes nothing.
+- (BOOL)_setVerified:(BOOL)verified message:(NSString *)message inSession:(UDDebugSession *)session {
+    BOOL wasVerified = self.verified;
+    NSString *oldMessage = self.message;
+    if (!_sessionData) _sessionData = [NSMutableArray array];
+    UDBreakpointSessionData *data = nil;
+    for (UDBreakpointSessionData *each in _sessionData) if (each.session == session) data = each;
+    if (!data) {
+        data = [[UDBreakpointSessionData alloc] init];
+        data.session = session;
+        [_sessionData addObject:data];
+    }
+    data.verified = verified;
+    data.message = message;
+    return wasVerified != self.verified || !(oldMessage == self.message || [oldMessage isEqual:self.message]);
+}
+
+/// What every session said goes (it is disabled: no adapter's to bind).
+- (void)_forgetSessions {
+    [_sessionData removeAllObjects];
+}
+
+/// What @a session said goes (it ended); NO when that changes nothing.
+- (BOOL)_forgetSession:(UDDebugSession *)session {
+    BOOL wasVerified = self.verified;
+    NSString *oldMessage = self.message;
+    NSMutableArray<UDBreakpointSessionData *> *gone = [NSMutableArray array];
+    for (UDBreakpointSessionData *data in _sessionData) {
+        if (data.session == session || !data.session) [gone addObject:data];
+    }
+    [_sessionData removeObjectsInArray:gone];
+    return wasVerified != self.verified || !(oldMessage == self.message || [oldMessage isEqual:self.message]);
+}
 
 - (BOOL)isConditional {
     return _condition.length > 0 || _hitCondition.length > 0;
@@ -63,6 +126,7 @@ NSString * const UDInstructionPointerDecorationOwner = @"debug.instructionPointe
     __weak UDTextModel *_instructionPointerModel;
     NSMutableArray<NSString *> *_watchExpressions;
     NSMutableDictionary<NSString *, NSNumber *> *_exceptionFilterStates;   // filter → on, as chosen
+    NSMutableArray<UDDebugSession *> *_allSessions;   // running and ended, in the order they started
 }
 
 - (instancetype)init {
@@ -73,6 +137,7 @@ NSString * const UDInstructionPointerDecorationOwner = @"debug.instructionPointe
     _watchExpressions = [NSMutableArray array];
     _exceptionFilters = @[];
     _exceptionFilterStates = [NSMutableDictionary dictionary];
+    _allSessions = [NSMutableArray array];
     return self;
 }
 
@@ -132,7 +197,6 @@ static void UDSortByLine(NSMutableArray<UDBreakpoint *> *breakpoints) {
     breakpoint.path = path;
     breakpoint.line = MAX(line, 1);
     breakpoint.enabled = YES;
-    breakpoint.verified = YES;
     NSMutableArray *list = _breakpoints[path];
     if (!list) _breakpoints[path] = list = [NSMutableArray array];
     [list addObject:breakpoint];
@@ -158,9 +222,8 @@ static void UDSortByLine(NSMutableArray<UDBreakpoint *> *breakpoints) {
 - (void)setBreakpoint:(UDBreakpoint *)breakpoint enabled:(BOOL)enabled {
     if (breakpoint.enabled == enabled) return;
     breakpoint.enabled = enabled;
-    // A disabled breakpoint is not the adapter's to bind.
-    breakpoint.verified = YES;
-    breakpoint.message = nil;
+    // A disabled breakpoint is not the adapters' to bind.
+    [breakpoint _forgetSessions];
     [self _postChangeInFile:breakpoint.path];
 }
 
@@ -191,8 +254,7 @@ static BOOL UDSame(NSString *a, NSString *b) {
         for (UDBreakpoint *breakpoint in _breakpoints[path]) {
             if (breakpoint.enabled == enabled) continue;
             breakpoint.enabled = enabled;
-            breakpoint.verified = YES;
-            breakpoint.message = nil;
+            [breakpoint _forgetSessions];
             changed = YES;
         }
         if (changed) [self _postChangeInFile:path];
@@ -231,24 +293,86 @@ static BOOL UDSame(NSString *a, NSString *b) {
     }
 }
 
-- (void)setBreakpoint:(UDBreakpoint *)breakpoint verified:(BOOL)verified message:(NSString *)message {
-    if (breakpoint.verified == verified && (message == breakpoint.message || [message isEqual:breakpoint.message])) return;
-    breakpoint.verified = verified;
-    breakpoint.message = message;
-    [self _postChangeInFile:breakpoint.path];
+- (void)setBreakpoint:(UDBreakpoint *)breakpoint verified:(BOOL)verified message:(NSString *)message
+            inSession:(UDDebugSession *)session {
+    if ([breakpoint _setVerified:verified message:message inSession:session]) [self _postChangeInFile:breakpoint.path];
 }
 
-- (void)resetVerification {
+// ---------------------------------------------------------------------------
+// MARK: - Sessions
+// ---------------------------------------------------------------------------
+
+- (NSArray<UDDebugSession *> *)sessions {
+    NSMutableArray *running = [NSMutableArray array];
+    for (UDDebugSession *session in _allSessions) {
+        if (session.state != UDDebugSessionStateEnded) [running addObject:session];
+    }
+    return running;
+}
+
+- (void)_postSessionsChange {
+    [[NSNotificationCenter defaultCenter] postNotificationName:UDBreakpointStoreDidChangeSessionsNotification object:self];
+}
+
+- (void)addSession:(UDDebugSession *)session {
+    if ([_allSessions containsObject:session]) return;
+    NSMutableArray<UDDebugSession *> *gone = [NSMutableArray array];
+    for (UDDebugSession *each in _allSessions) {
+        if (each.state == UDDebugSessionStateEnded && [each.name isEqualToString:session.name]) [gone addObject:each];
+    }
+    [_allSessions removeObjectsInArray:gone];
+    // VS Code's DebugModel.addSession: a name no running one has
+    NSArray<NSString *> *names = [self.sessions valueForKey:@"name"];
+    NSString *base = session.name;
+    for (NSInteger n = 2; [names containsObject:session.name]; n++) {
+        session.name = [NSString stringWithFormat:@"%@ %ld", base, (long)n];
+    }
+    [_allSessions addObject:session];
+    _focusedSession = session;
+    [self _showFocusedFrame];
+    [self _postSessionsChange];
+}
+
+- (void)sessionDidEnd:(UDDebugSession *)session {
     for (NSString *path in [_breakpoints allKeys]) {
         BOOL changed = NO;
-        for (UDBreakpoint *breakpoint in _breakpoints[path]) {
-            if (breakpoint.verified && !breakpoint.message) continue;
-            breakpoint.verified = YES;
-            breakpoint.message = nil;
-            changed = YES;
-        }
+        for (UDBreakpoint *breakpoint in _breakpoints[path]) changed = [breakpoint _forgetSession:session] || changed;
         if (changed) [self _postChangeInFile:path];
     }
+    if (_focusedSession == session) {
+        // VS Code's getStackFrameThreadAndSessionToFocus, the ending one avoided
+        NSArray<UDDebugSession *> *running = self.sessions;
+        UDDebugSession *next = nil;
+        for (UDDebugSession *each in running) if (each.state == UDDebugSessionStateStopped) { next = each; break; }
+        _focusedSession = next ?: running.firstObject ?: session;
+    }
+    [self _showFocusedFrame];
+    [self _postSessionsChange];
+}
+
+/// VS Code's: it takes the focus only when no frame has it.
+- (void)sessionDidStop:(UDDebugSession *)session {
+    UDDebugSession *focused = _focusedSession;
+    if (focused.state == UDDebugSessionStateStopped && focused.selectedFrame) return;
+    [self setFocusedSession:session];
+}
+
+- (void)sessionDidSelectFrame:(UDDebugSession *)session {
+    if (session == _focusedSession) [self _showFocusedFrame];
+}
+
+- (void)setFocusedSession:(UDDebugSession *)session {
+    if (session == _focusedSession) return;
+    if (session && ![_allSessions containsObject:session]) [_allSessions addObject:session];
+    _focusedSession = session;
+    [self _showFocusedFrame];
+    [self _postSessionsChange];
+}
+
+/// The green line at the focused session's selected frame.
+- (void)_showFocusedFrame {
+    UDDebugStackFrame *frame = _focusedSession.state == UDDebugSessionStateStopped ? _focusedSession.selectedFrame : nil;
+    [self setInstructionPointerFile:frame.path line:frame.line];
 }
 
 // ---------------------------------------------------------------------------

@@ -216,13 +216,16 @@ static NSInteger UDInteger(id value) {
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
-    if (_breakpoints.debugSession == self) _breakpoints.debugSession = nil;
     _client.delegate = nil;
     [_client close];
 }
 
 - (NSArray<UDDebugThread *> *)threads {
     return [_threads copy];
+}
+
+- (NSString *)name {
+    return _name ?: _adapterID;
 }
 
 - (void)_post:(NSNotificationName)name userInfo:(NSDictionary *)userInfo {
@@ -251,7 +254,8 @@ static NSInteger UDInteger(id value) {
     if (_request) return;
     _request = [request copy];
     _requestArguments = [arguments copy];
-    _breakpoints.debugSession = self;
+    _noDebug = [arguments[@"noDebug"] boolValue];
+    [_breakpoints addSession:self];
     if (_client.launchError) {
         [self _output:[NSString stringWithFormat:@"%@\n", _client.launchError.localizedDescription] category:@"stderr"];
         [self _end];
@@ -368,7 +372,8 @@ static NSInteger UDInteger(id value) {
 /// there), unless the adapter has them already. Whether they were sent;
 /// @a action is sent the answer as well, when they were.
 - (BOOL)_sendBreakpointsOfFile:(NSString *)path then:(SEL)action {
-    if (!path) return NO;
+    // VS Code's: a session run without debugging has none
+    if (!path || _noDebug) return NO;
     NSMutableArray *sentFor = [NSMutableArray array];        // UDBreakpoint, or NSNull for Run to Cursor's
     NSMutableArray *unsupported = [NSMutableArray array];    // why, or NSNull
     NSMutableArray<NSDictionary *> *sourceBreakpoints = [NSMutableArray array];
@@ -414,7 +419,7 @@ static NSInteger UDInteger(id value) {
         UDBreakpoint *breakpoint = breakpoints[i];
         if (![breakpoint isKindOfClass:[UDBreakpoint class]]) continue;
         if (response.error) {
-            [_breakpoints setBreakpoint:breakpoint verified:NO message:response.error.localizedDescription];
+            [_breakpoints setBreakpoint:breakpoint verified:NO message:response.error.localizedDescription inSession:self];
             continue;
         }
         // In the order they were sent.
@@ -423,7 +428,7 @@ static NSInteger UDInteger(id value) {
         if (result[@"id"]) [_adapterBreakpoints setObject:breakpoint forKey:@(UDInteger(result[@"id"]))];
         NSString *why = UDString(unsupported[i]);
         [_breakpoints setBreakpoint:breakpoint verified:!why && [result[@"verified"] boolValue]
-                            message:why ?: UDString(result[@"message"])];
+                            message:why ?: UDString(result[@"message"]) inSession:self];
     }
     NSString *then = request.count > 2 ? request[2] : nil;
     if (then.length) {
@@ -457,7 +462,8 @@ static NSInteger UDInteger(id value) {
         [_adapterBreakpoints removeObjectForKey:@(UDInteger(result[@"id"]))];
         return;
     }
-    [_breakpoints setBreakpoint:breakpoint verified:[result[@"verified"] boolValue] message:UDString(result[@"message"])];
+    [_breakpoints setBreakpoint:breakpoint verified:[result[@"verified"] boolValue] message:UDString(result[@"message"])
+                      inSession:self];
 }
 
 // ---------------------------------------------------------------------------
@@ -513,6 +519,7 @@ static NSInteger UDInteger(id value) {
     _stopReason = [reason copy];
     _stopDescription = [description copy];
     self.state = UDDebugSessionStateStopped;
+    [_breakpoints sessionDidStop:self];
     // Which threads there are, then the stopped one's frames.
     [self _request:[_client threadsWithTarget:self action:@selector(_didLoadThreads:)]];
 }
@@ -595,7 +602,7 @@ static NSInteger UDInteger(id value) {
     _selectedThread = frame.thread;
     _selectedFrame = frame;
     _scopes = nil;
-    [_breakpoints setInstructionPointerFile:frame.path line:frame.line];
+    [_breakpoints sessionDidSelectFrame:self];
     [self _post:UDDebugSessionDidSelectFrameNotification userInfo:nil];
     if (frame.path) {
         id<UDDebugSessionDelegate> delegate = _delegate;
@@ -788,8 +795,8 @@ static NSArray<UDDebugVariable *> *UDVariablesFromList(id list, UDDebugVariable 
     _scopes = nil;
     _stopReason = nil;
     _stopDescription = nil;
-    [_breakpoints setInstructionPointerFile:nil line:0];
     self.state = UDDebugSessionStateRunning;
+    [_breakpoints sessionDidSelectFrame:self];
     [self _post:UDDebugSessionDidChangeThreadsNotification userInfo:nil];
     [self _post:UDDebugSessionDidSelectFrameNotification userInfo:nil];
     [self _post:UDDebugSessionDidLoadVariablesNotification userInfo:nil];
@@ -969,10 +976,8 @@ static NSArray<UDDebugVariable *> *UDVariablesFromList(id list, UDDebugVariable 
     _selectedFrame = nil;
     _scopes = nil;
     _runToPath = nil;
-    [_breakpoints setInstructionPointerFile:nil line:0];
-    [_breakpoints resetVerification];
-    if (_breakpoints.debugSession == self) _breakpoints.debugSession = nil;
     self.state = UDDebugSessionStateEnded;
+    [_breakpoints sessionDidEnd:self];
     [self _evaluateWatches];
     [self _post:UDDebugSessionDidChangeThreadsNotification userInfo:nil];
     [self _post:UDDebugSessionDidSelectFrameNotification userInfo:nil];

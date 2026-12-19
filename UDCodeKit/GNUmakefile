@@ -95,6 +95,8 @@ UDCodeKit_HEADER_FILES = \
     UDPseudoTerminal.h \
     UDQuickPickController.h \
     UDScheme.h \
+    UDSchemeEditorController.h \
+    UDSchemeRunOptions.h \
     UDSearchResultsViewController.h \
     UDSemanticTokensHighlighter.h \
     UDSettingsFile.h \

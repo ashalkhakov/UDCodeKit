@@ -108,6 +108,8 @@
 				Project/UDProject.h,
 				Project/UDProjectSettingsController.h,
 				Project/UDScheme.h,
+				Project/UDSchemeEditorController.h,
+				Project/UDSchemeRunOptions.h,
 				Project/UDSearchResultsViewController.h,
 				Project/UDSettingsFile.h,
 				Project/UDTasks.h,

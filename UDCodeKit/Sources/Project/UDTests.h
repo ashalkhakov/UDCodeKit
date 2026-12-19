@@ -84,6 +84,10 @@ typedef NS_ENUM(NSInteger, UDTestStatus) {
 - (UDTest *)addTest:(NSString *)name toSuite:(UDTestSuite *)suite;
 /// Takes @a suite and its tests out (a runner's, not what it runs).
 - (void)removeSuite:(UDTestSuite *)suite;
+/// The tests and suites in the file at @a path, by their lines: line →
+/// UDTest or UDTestSuite (a suite's line its class's).
+- (NSDictionary<NSNumber *, id> *)testsByLineInFile:(NSString *)path;
+
 /// Files the tests are in: what a failure's file is matched against.
 - (void)addSourcePaths:(NSArray<NSString *> *)paths;
 /// A file a failure names, as one of the source paths (by its trailing

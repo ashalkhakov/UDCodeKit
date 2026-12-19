@@ -18,7 +18,7 @@
 
 #import <Cocoa/Cocoa.h>
 
-@class UDDebugSession, UDBreakpointStore, UDProject, UDFileNavigatorViewController, UDBuildRunner, UDProjectSettingsController,
+@class UDDebugSession, UDBreakpointStore, UDProject, UDFileNavigatorViewController, UDBuildRunner, UDProjectSettingsController, UDSchemeEditorController,
        UDTasks, UDSearchResultsViewController, UDOpenQuicklyController, UDQuickPickController, UDLinkedEditing, UDIssuePopupController, UDTerminalViewController, UDTest, UDTestCatalog, UDTestNavigatorViewController;
 @protocol UDSourceControl;
 
@@ -105,6 +105,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)showProjectSettings:(nullable id)sender;
 /// The sheet, while it shows.
 @property (nonatomic, strong, readonly, nullable) UDProjectSettingsController *projectSettings;
+/// Debug › Edit Scheme… (⌘<, and the scheme pop-up's last item): the chosen
+/// scheme's Run arguments and environment, as Xcode's scheme editor (a sheet).
+- (IBAction)editScheme:(nullable id)sender;
+/// The sheet, while it shows.
+@property (nonatomic, strong, readonly, nullable) UDSchemeEditorController *schemeEditor;
 /// File > Save in a project: the selected tab's file (and every edited one, Save All).
 - (IBAction)saveDocument:(nullable id)sender;
 
@@ -162,7 +167,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// "UDCode Debugger <the workspace's path, or Untitled>".
 @property (nonatomic, strong, readonly) UDBreakpointStore *breakpoints;
 
-/// The session Debug > Run started last (kept when it ends, for its console).
+/// The focused session (the breakpoints' focusedSession): the one the debug
+/// bar and area show, kept when it ends while none other runs, for its
+/// console. Run while sessions run asks, as Xcode does, whether to stop them
+/// or add another; every running one is in the debug navigator.
 @property (nonatomic, strong, readonly, nullable) UDDebugSession *debugSession;
 
 /// The adapter Debug > Run starts for a language whose grammar bundle has

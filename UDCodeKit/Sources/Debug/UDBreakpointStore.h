@@ -23,7 +23,15 @@
  *  keeps its breakpoints at the lines they last had.
  *
  *  Changes are posted (UDBreakpointStoreDidChangeNotification, with the
- *  file); the session sends that file's breakpoints again.
+ *  file); every session sends that file's breakpoints again.
+ *
+ *  And the sessions debugging over them, as VS Code's debug model: each
+ *  one running (several at once, a server's and a web page's), the ended
+ *  ones kept for their consoles until one of the same name starts; and
+ *  the focused one (VS Code's focused session, the process Xcode's debug
+ *  navigator has selected), which the debug bar, the debug area, the
+ *  hover and the green line follow. A breakpoint is bound as each session's
+ *  adapter says, and shown bound when any of them bound it.
  *--------------------------------------------------------------------------------------------*/
 
 #import <Foundation/Foundation.h>
@@ -48,6 +56,8 @@ UDCODEKIT_EXPORT NSNotificationName const UDBreakpointStoreDidChangeNotification
 /// now (an array of one or two paths).
 UDCODEKIT_EXPORT NSNotificationName const UDBreakpointStoreDidMoveInstructionPointerNotification;
 UDCODEKIT_EXPORT NSString * const UDBreakpointStoreFileKey;
+/// A session started or ended, or another is focused. The object is the store.
+UDCODEKIT_EXPORT NSNotificationName const UDBreakpointStoreDidChangeSessionsNotification;
 /// The watch expressions changed. The object is the store.
 UDCODEKIT_EXPORT NSNotificationName const UDBreakpointStoreDidChangeWatchExpressionsNotification;
 /// The exception filters changed, or which of them are on. The object is the store.
@@ -64,8 +74,8 @@ UDCODEKIT_EXPORT NSString * const UDInstructionPointerDecorationOwner;
 /// 1-based; follows the file's edits while it is open.
 @property (nonatomic, readonly) NSInteger line;
 @property (nonatomic, readonly, getter=isEnabled) BOOL enabled;
-/// Whether the running session's adapter bound it; YES when no session ran
-/// it (nothing says otherwise).
+/// Whether the sessions' adapters bound it: one did, or none said (YES
+/// when no session ran it); else NO, with the first one's message.
 @property (nonatomic, readonly, getter=isVerified) BOOL verified;
 /// The adapter's word on it (why it is not bound, say).
 @property (nonatomic, copy, readonly, nullable) NSString *message;
@@ -115,22 +125,40 @@ UDCODEKIT_EXPORT NSString * const UDInstructionPointerDecorationOwner;
 - (void)attachTextModel:(UDTextModel *)textModel toFile:(NSString *)path;
 - (nullable UDTextModel *)textModelForFile:(NSString *)path;
 
-/// The line the debugger stands at, the selected frame's (Xcode's green
-/// line): set by the debug session, nil when it runs or has ended. Shown
+/// The line the debugger stands at, the focused session's selected frame's
+/// (Xcode's green line), nil when it runs or has ended. Shown
 /// in the file's text model as an UDInstructionPointerDecorationOwner
 /// decoration while the file is open.
 @property (nonatomic, readonly, copy, nullable) NSString *instructionPointerFile;
 @property (nonatomic, readonly) NSInteger instructionPointerLine;
 - (void)setInstructionPointerFile:(nullable NSString *)path line:(NSInteger)line;
 
-/// The session running over these breakpoints, set by it while it runs:
-/// the editors' hover and Run to Cursor ask it.
-@property (nonatomic, weak, nullable) UDDebugSession *debugSession;
+#pragma mark Sessions
+
+/// The sessions running (not ended), in the order they started.
+@property (nonatomic, readonly, copy) NSArray<UDDebugSession *> *sessions;
+/// The session the debugger's views show and act on, and the editors' hover
+/// and Run to Cursor ask: the one that started last, or that stopped while
+/// no frame was selected, or chosen. When it ends another running one is
+/// focused (a stopped one first); none running, it stays, ended, so its
+/// console stays.
+@property (nonatomic, strong, nullable) UDDebugSession *focusedSession;
+
+/// For a debug session: it starts, and is focused. An ended one of the same
+/// name goes.
+- (void)addSession:(UDDebugSession *)session;
+/// For a debug session: it ended. What its adapter said of the breakpoints
+/// goes; another is focused.
+- (void)sessionDidEnd:(UDDebugSession *)session;
+/// For a debug session: it stopped (focused when no frame is selected, or
+/// it is focused already), or selected another frame (the green line moves
+/// when it is focused).
+- (void)sessionDidStop:(UDDebugSession *)session;
+- (void)sessionDidSelectFrame:(UDDebugSession *)session;
 
 /// For a debug session: what its adapter made of a breakpoint (posted).
-- (void)setBreakpoint:(UDBreakpoint *)breakpoint verified:(BOOL)verified message:(nullable NSString *)message;
-/// Every breakpoint verified again (nothing says otherwise): the session ended.
-- (void)resetVerification;
+- (void)setBreakpoint:(UDBreakpoint *)breakpoint verified:(BOOL)verified message:(nullable NSString *)message
+            inSession:(UDDebugSession *)session;
 
 #pragma mark Watch expressions
 

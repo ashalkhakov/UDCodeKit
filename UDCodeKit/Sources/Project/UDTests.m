@@ -131,6 +131,19 @@
     }
 }
 
+- (NSDictionary<NSNumber *, id> *)testsByLineInFile:(NSString *)path {
+    NSString *wanted = path.stringByStandardizingPath;
+    NSMutableDictionary<NSNumber *, id> *found = [NSMutableDictionary dictionary];
+    for (UDTestSuite *suite in self.suites) {
+        BOOL here = [suite.path.stringByStandardizingPath isEqualToString:wanted];
+        if (here && suite.line > 0) found[@(suite.line)] = suite;
+        for (UDTest *test in suite.tests) {
+            if (test.line > 0 && [test.path.stringByStandardizingPath isEqualToString:wanted]) found[@(test.line)] = test;
+        }
+    }
+    return found;
+}
+
 - (UDTestSuite *)suiteNamed:(NSString *)name {
     return _suitesByName[name];
 }

@@ -938,6 +938,11 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="UDM-debug-sep3"/>
+                            <menuItem title="Edit Scheme…" keyEquivalent="&lt;" id="UDM-editscheme">
+                                <connections>
+                                    <action selector="editScheme:" target="-1" id="UDM-editscheme-a"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="Project Settings…" id="UDM-projectsettings">
                                 <connections>
                                     <action selector="showProjectSettings:" target="-1" id="UDM-projectsettings-a"/>

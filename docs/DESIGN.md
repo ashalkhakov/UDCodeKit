@@ -11,11 +11,11 @@ do not work it out again.
 
 | Role | Here |
 |---|---|
-| **Information holder** knows facts and answers questions about them | `UDTextModel` (the text), `UDLanguageMode` (a language), `UDSyntaxNode` (a parse), `UDPlistItem` (a property list), `UDSettingsFile` (a settings.json), `UDScheme` (what a folder builds and runs) |
-| **Structurer** keeps objects and the links between them | `UDLanguageModeRegistry`, `UDCodeDocument` (a file's text, mode and custom document), `UDProject` (a folder's settings, build systems and schemes) |
+| **Information holder** knows facts and answers questions about them | `UDTextModel` (the text), `UDLanguageMode` (a language), `UDSyntaxNode` (a parse), `UDPlistItem` (a property list), `UDSettingsFile` (a settings.json), `UDScheme` (what a folder builds and runs), `UDSchemeRunOptions` (a scheme's Run arguments and environment) |
+| **Structurer** keeps objects and the links between them | `UDLanguageModeRegistry`, `UDCodeDocument` (a file's text, mode and custom document), `UDProject` (a folder's settings, build systems and schemes), `UDBreakpointStore` (a window's breakpoints and debug sessions) |
 | **Service provider** does one kind of work on request | `UDPlistKeyInfo` |
-| **Coordinator** turns a request into others' work, deciding little | `UDPlistTextDocument`, `UDPlistBinaryDocument` |
-| **Controller** decides how a view answers the user | `UDDocumentWindowController`, `UDQuickPickController`, `UDPlistEditorViewController` |
+| **Coordinator** turns a request into others' work, deciding little | `UDPlistTextDocument`, `UDPlistBinaryDocument`, `UDDebugSession` (the views' requests to a debug adapter, its events to the store) |
+| **Controller** decides how a view answers the user | `UDDocumentWindowController`, `UDSchemeEditorController`, `UDQuickPickController`, `UDPlistEditorViewController`, `UDDebugNavigatorViewController`, `UDDebugBarViewController` |
 | **Interfacer** connects UDCodeKit to what is outside it | the extensions' principal classes (`UDExtension`: `UDPlistPlugin`, the grammar bundles'), the build systems (`UDBuildSystem`: `UDXcodeBuildSystem`, `UDGNUstepMakeBuildSystem`, …: each a build tool) |
 
 ## Where a responsibility goes
@@ -67,10 +67,13 @@ do not work it out again.
 
 ### Settings file (`UDSettingsFile`)
 - **Knows:** where a settings.json is (the user's, a folder's
-  `.vscode/settings.json`), its settings, its `files.associations`.
-- **Does:** sets one association in its text, as VS Code's settings editing
-  does: the entry's value replaced, else the entry added after the last, else
-  the object added; comments and the rest left as they are.
+  `.vscode/settings.json` or `.udcode/settings.json`), its settings, its
+  `files.associations`.
+- **Does:** sets or takes away a value at a path in its text, as VS Code's
+  settings editing (jsonc-parser's `modify`) does: the value replaced, else
+  the entry added after the last (the objects on the path it lacks made),
+  else the entry and its comma taken out; a whole set of settings, only the
+  values that differ; comments, order and the rest left as they are.
 - **Collaborates with:** `UDSyntaxNode` (the JSON parse).
 
 ### Quick pick (`UDQuickPickController`)
@@ -96,8 +99,11 @@ do not work it out again.
   kept while it still does), their schemes, and the scheme chosen.
 - **Decides:** the scheme in effect: the one chosen, else the first that runs
   something, else the first; what is in effect on this system: the scheme's
-  settings under the folder's, under its section for this system; what Run
-  runs (the settings' program, else the scheme's).
+  settings under the folder's, under its section for this system, under the
+  chosen scheme's own section (`"schemes"`); what Run runs (the settings'
+  program, else the scheme's).
+- **Does:** reads and writes its settings, a value or a scheme's own
+  section at a time, through `UDSettingsFile`, so their text stays as it was.
 - **Collaborates with:** `UDBuildSystem`, `UDScheme`, the extensions (their
   environment, test runners, language server options).
 
@@ -114,7 +120,32 @@ do not work it out again.
   remembered), what the settings would say for it (build, clean, test; run's
   arguments, environment and directory), what it runs, and whether it runs
   anything without asking a tool.
-- **Collaborates with:** its build system, which made it.
+- **Does:** gives its Run options (`UDSchemeRunOptions`) and saves them: in
+  its section of the folder's settings, unless its build system's tool keeps
+  its schemes (an `.xcscheme`).
+- **Collaborates with:** its build system, which made it; `UDProject`, whose
+  settings keep its section.
+
+### Run options (`UDSchemeRunOptions`, `UDSchemeOption`, `UDSchemeAction`)
+- **Knows:** what a scheme runs (its title, Executable or URL; whether it
+  is set here, and what runs when it is set to nothing); whether the
+  program takes arguments; its arguments passed on launch and environment
+  variables, each on or off, and whether one turned off is kept where they
+  are saved; its pre-actions (Run Script actions; none where the scheme has
+  none), how many it may have and how they run; the words the enabled
+  arguments make, and the enabled variables.
+
+### Scheme editor (`UDSchemeEditorController`)
+- **Does:** shows a scheme's Run options as Xcode's editor: Run, and
+  Pre-actions where the scheme has them, on the left; Run's Info (what
+  runs, editable where the scheme sets it) and Arguments (two tables, only
+  where the program takes them; the on/off column only where the scheme
+  keeps those turned off); adds, edits and removes arguments, variables and
+  pre-actions, no more of these than the scheme allows; Close drops the
+  ones left empty and has the scheme save the rest, an error shown and the
+  sheet left up when it can't.
+- **Collaborates with:** `UDScheme`, `UDSchemeRunOptions`; the document
+  window, which opens it for the chosen scheme.
 
 ### Xcode build system (`UDXcodeBuildSystem`, `UDXcodeScheme`)
 - **Knows:** the folder's workspace or project; its schemes, as libs-xcode's
@@ -124,7 +155,11 @@ do not work it out again.
 - **Decides:** which schemes build for this machine (a target's SDKROOT);
   the scheme in effect among its own; the sources of its test targets, which
   the Test navigator shows.
-- **Does:** asks the tool where a scheme's runnable is built
+- **Does:** reads and writes a scheme's Run options in its `.xcscheme`'s
+  launch action (its runnable's product shown as the Executable): the
+  lists' text replaced, made by the XML library and indented as their
+  siblings, the rest of the file's text as it was;
+  asks the tool where a scheme's runnable is built
   (`-showBuildSettings`), its test targets, and how each file compiles.
 - **Collaborates with:** `XCScheme`, `PBXCoder`, `UDXcodeGroups`,
   `UDXcodeTestRunner`.
@@ -133,8 +168,73 @@ do not work it out again.
 - **Does:** lists launch.json's configurations, else the project's schemes
   (a name two build systems give followed by its build system's), shows the
   one in effect, and tells the project the one chosen, keeping it with the
-  folder; Build, Clean, Run and Test then use what the project says.
-- **Collaborates with:** `UDProject`, `UDScheme`.
+  folder; Build, Clean, Run and Test then use what the project says. Its last
+  item, under the schemes, is Edit Scheme… (the XIB's Scheme Actions menu),
+  which opens the scheme editor on the chosen scheme.
+- **Collaborates with:** `UDProject`, `UDScheme`, `UDSchemeEditorController`.
+
+### Breakpoint store (`UDBreakpointStore`)
+- **Knows:** a window's breakpoints by file, each one's condition, hit
+  count and log message, and what each session's adapter said of it; the
+  watch expressions and exception filters; the sessions, running and ended,
+  and the focused one (VS Code's debug model and focused session).
+- **Decides:** whether a breakpoint shows bound (one session bound it, or
+  none said otherwise); a new session's name, apart from the running ones';
+  which session has the focus: the one started last, one that stops while
+  no frame has it, a stopped one when the focused one ends; where the green
+  line is (the focused session's selected frame).
+- **Does:** keeps breakpoints on their lines as open files are edited; posts
+  its changes; keeps itself in the user defaults.
+- **Collaborates with:** `UDDebugSession` (tells it of starts, stops, frames
+  and ends, and what its adapter bound), `UDTextModel` (decorations).
+
+### Debug session (`UDDebugSession`)
+- **Knows:** its adapter's client, state, threads and frames, the selected
+  frame and its scopes, the watches' values, its console, its name, whether
+  it runs without debugging.
+- **Decides:** nothing of the others: what it sends follows the protocol
+  and the adapter's capabilities.
+- **Does:** starts the adapter, sends the store's breakpoints (none when run
+  without debugging) and filters, steps, evaluates, stops.
+- **Collaborates with:** `DAPClient`, `UDBreakpointStore`, its delegate (shows
+  the selected frame's file).
+
+### Debugger views (`UDDebugNavigatorViewController`, `UDDebugBarViewController`, `UDDebugAreaViewController`)
+- **Know:** the store (navigator, bar) or the session (area) they show.
+- **Decide:** nothing of the debugging: choosing a process or a frame, or a
+  process in the bar's pop-up, sets the store's focused session; the buttons
+  and Stop's menu ask a session.
+- **Collaborate with:** `UDBreakpointStore`, `UDDebugSession`.
+
+### Document window (`UDDocumentWindowController`), running beside
+- **Does:** on Run while sessions run, asks Xcode's Stop or Add; Stop waits
+  for them to end before it runs; names a session after its scheme,
+  configuration or file; shows the focused session in the debug area and
+  every running one in the activity.
+- **Collaborates with:** `UDBreakpointStore` (the sessions, the focus).
+
+### Test catalog (`UDTestCatalog`, `UDTestSuite`, `UDTest`)
+- **Knows:** a project's test suites and their tests, where each is (file
+  and line), how each last ran and what its failures said; its runners.
+- **Decides:** which runner runs a suite; which tests and suites are in a
+  file, by line (`-testsByLineInFile:`); what a run's line says of them
+  (its runners read it).
+- **Does:** makes the command running some tests, or the plan debugging
+  them, out of their runners'.
+- **Collaborates with:** `UDTestRunner`s, which `UDProject` gives it: those
+  of every build system its schemes have (the chosen scheme's first, as
+  VS Code's test controllers are all there whatever is launched), then the
+  extensions', those that only list tests (`listsOnly`) after those that
+  run them. CFamily's find XCTest cases in the sources, `.h` included for a
+  superclass between, and read xcodebuild's and xctest's output.
+
+### Editor test marks (`UDCodeEditorViewController`, `UDLineNumberGutterView`)
+- **Know:** the catalog whose tests of its file the gutter marks.
+- **Decide:** nothing of the tests: a mark shows the status the catalog
+  has; a click on one, or its menu (Run, Debug, Reveal in Test Navigator),
+  asks the test delegate.
+- **Collaborate with:** `UDTestCatalog`, the window (`UDCodeEditorTestDelegate`:
+  runs the tests, reveals them in `UDTestNavigatorViewController`).
 
 ### Language mode (`UDLanguageMode`)
 - **Knows:** its language's identifier, extensions, comments, brackets,

@@ -33,10 +33,12 @@ static char UDSourcesReadKey;
 
 + (void)addTestsInFiles:(NSArray<NSString *> *)paths toCatalog:(UDTestCatalog *)catalog {
     NSMutableDictionary *sources = [NSMutableDictionary dictionary];
+    // headers too: a test case's superclass is declared in one
     for (NSString *path in paths) {
-        if (![@[ @"m", @"mm" ] containsObject:path.pathExtension]) continue;
+        if (![@[ @"m", @"mm", @"h" ] containsObject:path.pathExtension]) continue;
         NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
-        if (text && [text rangeOfString:@"@implementation"].location != NSNotFound) sources[path] = text;
+        if (text && ([text rangeOfString:@"@implementation"].location != NSNotFound
+                     || [text rangeOfString:@"@interface"].location != NSNotFound)) sources[path] = text;
     }
     [self addTestsOfSources:sources toCatalog:catalog];
 }

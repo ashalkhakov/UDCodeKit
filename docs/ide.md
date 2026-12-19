@@ -84,6 +84,21 @@ chosen, which is kept with the folder. Until one is chosen, the first that
 runs something is in effect: in SimpleNotes, its Xcode scheme, not its
 `Makefile.apple`. The folder's settings (below) override what a scheme says.
 
+Debug › Edit Scheme… (⌘<, and the scheme pop-up's last item) is Xcode's
+scheme editor for the chosen scheme's Run. On the left, Run, and its
+Pre-actions where the scheme has them (a Cappuccino page's server, the one
+Run Script that runs alongside it). Run's Info says what runs: the
+Executable (an Xcode scheme's product, shown only; another scheme's
+program, the one it runs otherwise as the placeholder) or a page's URL.
+Run's Arguments, where the program takes them, has the arguments passed on
+launch and the environment variables, each added, edited, turned on or
+off, or removed. Close saves them. An Xcode scheme's are its `.xcscheme`'s
+launch action's, written as Xcode writes them (Xcode sees the change, and
+one turned off is kept); the file's own pre-actions are not run here, so
+not shown. Any other scheme's go in its own section of the folder's
+settings (below), which only that scheme takes; a page's, in its folder's
+`cappuccino` settings.
+
 | The folder has | On | Its schemes | Build | Run |
 |---|---|---|---|---|
 | `GNUmakefile` (or one in a folder of its own, as ProjectCenter's beside an Xcode project) | GNUstep | one for each application and tool, its `SUBPROJECTS`' too, applications first | `make debug=yes` (unoptimized, as Xcode's Run builds Debug), in GNUstep's environment | the scheme's application or tool |
@@ -140,6 +155,13 @@ each kind by the tool that runs it:
 | an Xcode project's (its scheme's test targets: the Test navigator shows theirs, as Xcode's does) | the sources' `XCTestCase`s | `xcodebuild -scheme <it> test`, in its test action's configuration (`buildtool test`) | `-only-testing:Target/Suite/test`, the target the one a folder of the test's path is named after (Xcode's layout), else the first | built for testing, the debugger waiting for the test host (or `xctest`), then `test-without-building`; with `buildtool`, `build`, then `xctest` under the debugger; for a test host, the debugger waiting for it and `xctest -host-debuggable -host` (the stack's), which lets it attach where Linux lets a debugger trace only what it started |
 | CMake's (`add_test`, GoogleTest's discovered ones among them) | `ctest --show-only=json-v1`, in the build folder (CMake Tools' `cmake.buildDirectory`, else `build/`) | `ctest` | `ctest -R '^(a\|b)$'` | one test's command, in its folder |
 | GoogleTest executables, found as C++ TestMate finds them (its `testMate.cpp.test.executables` glob, else its default, `{build,out}/**/*test*`) | each asked (`--help`, `--gtest_list_tests`) | each, in its folder | `--gtest_filter=Suite.Test` | the executable, as TestMate's `testMate.cpp.debug.configTemplate` says if there is one |
+| an extension's (Objective-J's OJUnit tests, ObjJKit: the folder's project's, or those of the projects in its folders) | as its test runner finds them | its command | its command's | as its runner says: Objective-J's under Node, which waits on a port for the extension's debugger to attach |
+
+A folder's tests are all there whichever scheme is chosen, as VS Code's
+are whatever is launched: in a server's folder with an Xcode project and
+Cappuccino applications, the XCTests run with the Xcode project's scheme
+and the applications' OJUnit tests with ojtest, while one application is
+the scheme.
 
 When none of these runs anything, tasks.json's default `"test"` task, the
 settings' own `"test"` command, or a Makefile's `check` (or `test`) target
@@ -151,6 +173,12 @@ message in its tool tip). A failed assertion is an issue at its line, in
 Issues and in its file's editor. Run (▶) and Debug (the bug) do the tests
 selected — a suite's all — or every one; so does the row's menu. A debugged
 test's breakpoints stop, in the tests and in what they test.
+
+In the editor, each test method and each test class has Xcode's diamond in
+place of its line number (VS Code's glyph): hollow until it runs, then green
+with a check or red with a cross. A click on it runs the test (the class's:
+all its tests); its menu runs it, debugs it, or reveals it in the Test
+navigator.
 
 ## A project set up for VS Code
 
@@ -165,7 +193,7 @@ read as VS Code reads them (comments and trailing commas included):
   extension's `environment`). `"lldb"`, `"lldb-dap"` and `"cppdbg"` with
   `"MIMode": "lldb"` run under lldb-dap; `"cppdbg"` with `"MIMode": "gdb"`
   and `"gdb"` under gdb (`miDebuggerPath` too). An `"attach"` attaches to
-  its `processId`.
+  its `processId`, or to what listens on its `port`.
 - `"osx"` and `"linux"` properties override the rest on that system.
 - VS Code's variables: `${workspaceFolder}`, `${workspaceFolderBasename}`,
   `${file}`, `${fileBasename}`, `${fileBasenameNoExtension}`, `${fileDirname}`,
@@ -248,6 +276,10 @@ Changes to either take effect at once.
 }
 ```
 
+- `schemes`: a scheme's own settings, by its identifier (its build system's
+  name and its own: `"Cappuccino: Desk"`), over the rest when it is the scheme
+  chosen; Edit Scheme… writes its `run`'s `program`, `arguments` and
+  `environment`.
 - `debugger`: `"lldb"`, `"gdb"`, or any debug adapter's command, as an array.
 - `languageServers`: a language mode's server, in place of its bundle's.
 - Paths are relative to the folder. An application's path runs its executable.
@@ -290,6 +322,8 @@ compiles:
 | `UDBuildRunner` | UDCodeKit `Project/` | the build command, its output, its diagnostics by file |
 | `UDBuildLogViewController` | UDCodeKit `Project/`, `UDBuildLog.xib` | the build's log and how it went |
 | `UDProjectSettingsController` | UDCodeKit `Project/`, `UDProjectSettings.xib` | the settings sheet |
+| `UDSchemeEditorController` | UDCodeKit `Project/`, `UDSchemeEditor.xib` | Edit Scheme…: a scheme's Run: what runs, its arguments and environment, its pre-actions |
+| `UDSchemeRunOptions` | UDCodeKit `Project/` | a scheme's Run arguments and environment variables, each on or off |
 | `UDTasks` | UDCodeKit `Project/` | `.vscode/tasks.json` and `launch.json`, as VS Code reads them |
 | `UDFileWatcher` | UDCodeKit `Project/` | the folder watched: FSEvents, inotify |
 | `UDSearchResultsViewController` | UDCodeKit `Project/`, `UDSearchResults.xib` | the Find navigator: workspace search, references |

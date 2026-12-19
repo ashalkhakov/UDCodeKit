@@ -8,7 +8,8 @@
 //  shown in the navigator, the bar, the gutter, the variables and the
 //  console; stepping from the bar, choosing a frame in the navigator,
 //  evaluating in the console, stopping; and a frame in a file that is not
-//  open, opened. And VS Code's features: the gutter's menus and the
+//  open, opened. Run while it runs, as Xcode's: Stop or Add; two processes
+//  in the navigator, the bar's process pop-up and Stop menu. And VS Code's features: the gutter's menus and the
 //  breakpoint box (conditions, hit counts, log messages, greyed when the
 //  adapter has not got them), conditional breakpoints and logpoints drawn;
 //  the breakpoint navigator (enabling, disabling, removing, going to,
@@ -96,8 +97,8 @@ static NSString * const UDProgram =
 }
 
 - (void)tearDown {
-    [_controller.debugSession stop];
-    UDRunUntil(!_controller.debugSession || _controller.debugSession.state == UDDebugSessionStateEnded, 5);
+    for (UDDebugSession *session in _controller.breakpoints.sessions) [session stop];
+    UDRunUntil(!_controller.breakpoints.sessions.count, 5);
     [_controller close];
     [_workspace close];
     [self forgetPanes];
@@ -208,7 +209,8 @@ static NSString * const UDProgram =
     XCTAssertGreaterThanOrEqual(_controller.navigatorControl.segmentCount, 8, @"the window's own, then the extensions' (Databases)");
     XCTAssertEqualObjects([_controller.navigatorControl.cell toolTipForSegment:1], @"Source Control navigator (⌘2)", @"second, as Xcode's ⌘2");
     UDDebugBarViewController *bar = _controller.debugBar;
-    for (NSString *outlet in @[ @"continueButton", @"stepOverButton", @"stepIntoButton", @"stepOutButton", @"stopButton", @"statusLabel" ]) {
+    for (NSString *outlet in @[ @"continueButton", @"stepOverButton", @"stepIntoButton", @"stepOutButton", @"stopButton", @"statusLabel",
+                                @"processPopUp", @"stopMenu" ]) {
         XCTAssertNotNil([bar valueForKey:outlet], @"%@ is connected in UDDebugBar.xib", outlet);
     }
     for (NSString *outlet in @[ @"variablesView", @"consoleView", @"evaluateField", @"paneSplit" ]) {
@@ -283,12 +285,13 @@ static NSString * const UDProgram =
     XCTAssertEqual(_controller.navigatorControl.selectedSegment, 5);
     XCTAssertEqualObjects(_controller.navigatorTabView.selectedTabViewItem.identifier, @"debug");
 
-    // The navigator: the threads, the stopped one's frames, its top one chosen.
+    // The navigator: the process, its threads, the stopped one's frames, its top one chosen.
     NSOutlineView *threads = _controller.debugNavigator.outlineView;
-    XCTAssertEqual(threads.numberOfRows, 3, @"Thread 1, its frame, Thread 2");
-    XCTAssertEqualObjects([self textOfRow:0 in:threads column:@"frame"], @"Thread 1  main   (breakpoint)");
-    XCTAssertEqualObjects([self textOfRow:1 in:threads column:@"frame"], @"0  main   debugged.demo:3");
-    XCTAssertEqual(threads.selectedRow, 1);
+    XCTAssertEqual(threads.numberOfRows, 4, @"the process, Thread 1, its frame, Thread 2");
+    XCTAssertTrue([[self textOfRow:0 in:threads column:@"frame"] hasPrefix:@"debugged.demo"], @"%@", [self textOfRow:0 in:threads column:@"frame"]);
+    XCTAssertEqualObjects([self textOfRow:1 in:threads column:@"frame"], @"Thread 1  main   (breakpoint)");
+    XCTAssertEqualObjects([self textOfRow:2 in:threads column:@"frame"], @"0  main   debugged.demo:3");
+    XCTAssertEqual(threads.selectedRow, 2);
 
     // The bar.
     UDDebugBarViewController *bar = _controller.debugBar;
@@ -318,11 +321,20 @@ static NSString * const UDProgram =
     XCTAssertTrue([_controller.debugArea.consoleView.string containsString:@"hello\n"]);
 
     NSMenuItem *run = [[NSMenuItem alloc] initWithTitle:@"" action:@selector(startDebugging:) keyEquivalent:@""];
-    XCTAssertFalse([_controller validateMenuItem:run], @"one session at a time");
+    XCTAssertTrue([_controller validateMenuItem:run], @"Run asks to stop or add, as Xcode's");
     NSMenuItem *pause = [[NSMenuItem alloc] initWithTitle:@"" action:@selector(debugContinueOrPause:) keyEquivalent:@""];
     XCTAssertTrue([_controller validateMenuItem:pause]);
     XCTAssertEqualObjects(pause.title, @"Continue");
     XCTAssertEqualObjects(session.selectedFrame.path, _program);
+}
+
+- (void)testQuittingStopsWhatIsBeingDebugged {
+    [self runToTheBreakpointAtLine:3];
+    UDDebugSession *session = _controller.debugSession;
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSApplicationWillTerminateNotification object:nil];
+    XCTAssertFalse(session.canStop, @"asked to disconnect at once, its debuggee with it");
+    UDRunUntil(session.state == UDDebugSessionStateEnded, 5);
+    XCTAssertEqual(session.state, UDDebugSessionStateEnded);
 }
 
 - (void)testSteppingChoosingFramesEvaluatingAndStopping {
@@ -349,10 +361,10 @@ static NSString * const UDProgram =
     [bar.stepIntoButton performClick:nil];
     [self waitForStopAtLine:5];
     NSOutlineView *threads = _controller.debugNavigator.outlineView;
-    UDRunUntil(threads.numberOfRows == 4, 5);
-    XCTAssertEqualObjects([self textOfRow:1 in:threads column:@"frame"], @"0  level1   debugged.demo:5");
-    XCTAssertEqualObjects([self textOfRow:2 in:threads column:@"frame"], @"1  main   debugged.demo:4");
-    [threads selectRowIndexes:[NSIndexSet indexSetWithIndex:2] byExtendingSelection:NO];
+    UDRunUntil(threads.numberOfRows == 5, 5);
+    XCTAssertEqualObjects([self textOfRow:2 in:threads column:@"frame"], @"0  level1   debugged.demo:5");
+    XCTAssertEqualObjects([self textOfRow:3 in:threads column:@"frame"], @"1  main   debugged.demo:4");
+    [threads selectRowIndexes:[NSIndexSet indexSetWithIndex:3] byExtendingSelection:NO];
     XCTAssertEqualObjects(session.selectedFrame.name, @"main");
     XCTAssertEqual(_controller.breakpoints.instructionPointerLine, 4, @"the pointer goes to the frame chosen");
     UDRunUntil([[self textOfRow:[self rowOfVariable:@"line"] in:variables column:@"value"] isEqual:@"4"], 5);
@@ -545,6 +557,23 @@ static NSString * const UDProgram =
     [_controller startDebugging:nil];
     UDRunUntil(_controller.debugSession.state == UDDebugSessionStateStopped && _controller.debugSession.selectedFrame, 20);
     XCTAssertEqual(_controller.debugSession.state, UDDebugSessionStateStopped);
+}
+
+/// The button a person clicks in the window's sheet: on GNUstep an alert's
+/// buttons are the templates of its panel's.
+- (NSButton *)buttonTitled:(NSString *)title inSheetOf:(NSWindow *)window {
+    UDRunUntil(window.attachedSheet != nil, 5);
+    NSMutableArray<NSView *> *views = [NSMutableArray array];
+    if (window.attachedSheet.contentView) [views addObject:window.attachedSheet.contentView];
+    while (views.count) {
+        NSView *view = views.lastObject;
+        [views removeLastObject];
+        if ([view isKindOfClass:[NSButton class]] && [[(NSButton *)view title] isEqualToString:title])
+            return (NSButton *)view;
+        [views addObjectsFromArray:view.subviews];
+    }
+    XCTFail(@"no %@ in the sheet", title);
+    return nil;
 }
 
 - (void)stopDebugging {
@@ -1015,6 +1044,87 @@ static NSString * const UDProgram =
 #ifdef __APPLE__
     XCTAssertTrue([back isHidden], @"GNUstep's menu items do not hide");
 #endif
+}
+
+// ---------------------------------------------------------------------------
+
+- (void)testRunWhileRunningAsksToStopOrAdd {
+    [self runToTheBreakpointAtLine:3];
+    UDDebugSession *first = _controller.debugSession;
+    UDDebugBarViewController *bar = _controller.debugBar;
+    NSMenuItem *run = [[NSMenuItem alloc] initWithTitle:@"" action:@selector(startDebugging:) keyEquivalent:@""];
+
+    // Run again: Xcode's question.
+    [_controller startDebugging:nil];
+    NSAlert *alert = [_controller valueForKey:@"stopOrAdd"];
+    XCTAssertNotNil(alert);
+    XCTAssertEqualObjects(alert.messageText, @"Stop “debugged.demo”?");
+    XCTAssertEqualObjects([alert.buttons valueForKey:@"title"], (@[ @"Stop", @"Add", @"Cancel" ]));
+    XCTAssertFalse([_controller validateMenuItem:run], @"not while it asks");
+
+    // Add: both run, the new one focused.
+    [[self buttonTitled:@"Add" inSheetOf:_controller.window] performClick:nil];
+    UDRunUntil(_controller.breakpoints.sessions.count == 2 && _controller.debugSession.selectedFrame, 20);
+    UDDebugSession *second = _controller.debugSession;
+    XCTAssertNotEqual(second, first);
+    XCTAssertEqualObjects(second.name, @"debugged.demo 2");
+    XCTAssertEqual(second.selectedFrame.line, 3, @"the window's breakpoints, in both");
+    XCTAssertEqual(_controller.debugArea.session, second);
+
+    // The navigator: each process, its threads.
+    NSOutlineView *outline = _controller.debugNavigator.outlineView;
+    UDRunUntil(outline.numberOfRows == 8, 5);
+    XCTAssertEqual(outline.numberOfRows, 8, @"each: the process, Thread 1, its frame, Thread 2");
+    XCTAssertEqual([outline itemAtRow:0], first);
+    XCTAssertEqual([outline itemAtRow:4], second);
+    XCTAssertEqual(outline.selectedRow, 6, @"the focused one's frame");
+
+    // The bar's process pop-up: choosing the first focuses it.
+    XCTAssertFalse([bar.processPopUp isHidden]);
+    XCTAssertEqualObjects(bar.processPopUp.itemTitles, (@[ @"debugged.demo", @"debugged.demo 2" ]));
+    XCTAssertEqualObjects(bar.processPopUp.titleOfSelectedItem, @"debugged.demo 2");
+    [bar.processPopUp selectItemAtIndex:0];
+    [bar chooseProcess:bar.processPopUp];
+    XCTAssertEqual(_controller.debugSession, first);
+    XCTAssertEqual(bar.session, first);
+    XCTAssertEqual(_controller.debugArea.session, first);
+    XCTAssertEqual(outline.selectedRow, 2);
+
+    // A frame of the second chosen in the navigator: it has the focus.
+    [outline selectRowIndexes:[NSIndexSet indexSetWithIndex:6] byExtendingSelection:NO];
+    XCTAssertEqual(_controller.debugSession, second);
+    XCTAssertEqualObjects(bar.processPopUp.titleOfSelectedItem, @"debugged.demo 2");
+
+    // Stop's menu: each process; stopping the second leaves the first, focused.
+    [bar.stopMenu.delegate menuNeedsUpdate:bar.stopMenu];
+    XCTAssertEqualObjects([bar.stopMenu.itemArray valueForKey:@"title"],
+                          (@[ @"Stop “debugged.demo”", @"Stop “debugged.demo 2”" ]));
+    XCTAssertEqual(bar.stopButton.menu, bar.stopMenu);
+    [bar stopProcess:bar.stopMenu.itemArray[1]];
+    UDRunUntil(second.state == UDDebugSessionStateEnded, 10);
+    XCTAssertEqualObjects(_controller.breakpoints.sessions, @[ first ]);
+    XCTAssertEqual(_controller.debugSession, first);
+    XCTAssertEqual(outline.numberOfRows, 4);
+
+    // Stop: the first ends before the new one runs, which takes its name.
+    [_controller startDebugging:nil];
+    alert = [_controller valueForKey:@"stopOrAdd"];
+    [[self buttonTitled:@"Stop" inSheetOf:_controller.window] performClick:nil];
+    UDRunUntil(first.state == UDDebugSessionStateEnded && _controller.breakpoints.sessions.count == 1
+               && _controller.debugSession.selectedFrame, 20);
+    XCTAssertEqual(first.state, UDDebugSessionStateEnded);
+    UDDebugSession *third = _controller.debugSession;
+    XCTAssertNotEqual(third, first);
+    XCTAssertEqualObjects(third.name, @"debugged.demo");
+    XCTAssertEqualObjects(_controller.breakpoints.sessions, @[ third ]);
+
+    // Cancel: nothing runs.
+    [_controller startDebugging:nil];
+    alert = [_controller valueForKey:@"stopOrAdd"];
+    [[self buttonTitled:@"Cancel" inSheetOf:_controller.window] performClick:nil];
+    UDRunUntil(NO, 0.2);
+    XCTAssertEqualObjects(_controller.breakpoints.sessions, @[ third ]);
+    XCTAssertNil([_controller valueForKey:@"stopOrAdd"]);
 }
 
 @end

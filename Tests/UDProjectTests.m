@@ -88,6 +88,33 @@ static Class UDPluginClass(NSString *name) {
 }
 @end
 
+/// A scheme as a Cappuccino page's: its URL, no arguments, its server a
+/// pre-action; what is saved, kept.
+@interface UDPageLikeScheme : UDScheme
+@property (nonatomic, strong) UDSchemeRunOptions *saved;
+@end
+
+@implementation UDPageLikeScheme
+
+- (UDSchemeRunOptions *)runOptions {
+    UDSchemeRunOptions *options = [[UDSchemeRunOptions alloc] init];
+    options.executableTitle = @"URL";
+    options.executable = @"http://localhost:8080/desk/";
+    options.executableEditable = YES;
+    options.takesArguments = NO;
+    options.preActions = [NSMutableArray arrayWithObject:[UDSchemeAction actionWithTitle:@"Serve" script:@"node serve.js 8080 http://127.0.0.1:8081"]];
+    options.preActionLimit = 1;
+    options.preActionNote = @"Runs while the page is open.";
+    return options;
+}
+
+- (BOOL)saveRunOptions:(UDSchemeRunOptions *)options error:(NSError **)error {
+    _saved = options;
+    return YES;
+}
+
+@end
+
 /// A build system of a tool whose messages are its own ("<tool>! <file> at
 /// <line>: <message>"), where the folder has a Toolfile; and a debugger
 /// that runs pages.
@@ -125,6 +152,24 @@ static Class UDPluginClass(NSString *name) {
     return [[NSFileManager defaultManager] fileExistsAtPath:path] ? path : nil;
 }
 
+@end
+
+/// What an editor's test marks asked for, in order.
+@interface UDTestRequests : NSObject <UDCodeEditorTestDelegate>
+@property (nonatomic, readonly) NSMutableArray<NSString *> *asked;
+@end
+
+@implementation UDTestRequests
+- (instancetype)init {
+    if ((self = [super init])) _asked = [NSMutableArray array];
+    return self;
+}
+- (void)codeEditor:(UDCodeEditorViewController *)editor runTests:(NSArray<UDTest *> *)tests debugging:(BOOL)debugging {
+    [_asked addObject:[NSString stringWithFormat:@"%@ %@", debugging ? @"debug" : @"run",
+                       [[tests valueForKey:@"name"] componentsJoinedByString:@" "]]];
+}
+- (void)codeEditor:(UDCodeEditorViewController *)editor revealTest:(id)item {
+}
 @end
 
 @implementation UDProjectTests
@@ -266,24 +311,32 @@ static Class UDPluginClass(NSString *name) {
                        @"    BUILT_PRODUCTS_DIR = /d/Build/Products/Debug\n"
                        @"    FRAMEWORK_SEARCH_PATHS = /d/Build/Products/Debug\n\n"
                        @"Build settings for action build and target Kit:\n"
+                       @"    BUILT_PRODUCTS_DIR = /d/Build/Products/Debug\n\n"
+                       @"Build settings for action test and target NotesTests:\n"
                        @"    BUILT_PRODUCTS_DIR = /d/Build/Products/Debug\n";
     NSString *all = @"Build settings for action build and target Notes:\n"
                     @"    BUILT_PRODUCTS_DIR = /p/build/Debug\n"
                     @"    FRAMEWORK_SEARCH_PATHS = /p/build/Debug\n\n"
                     @"Build settings for action build and target Notes-iOS:\n"
-                    @"    BUILT_PRODUCTS_DIR = /p/build/Debug-iphoneos\n";
+                    @"    BUILT_PRODUCTS_DIR = /p/build/Debug-iphoneos\n\n"
+                    @"Build settings for action build and target NotesTests:\n"
+                    @"    BUILT_PRODUCTS_DIR = /p/build/Debug\n";
     NSArray<NSDictionary *> *targets = [UDPlugin(UDXcodeBuildSystem) targetsOfSchemeSettings:scheme allTargetsSettings:all];
-    XCTAssertEqualObjects([targets valueForKey:@"TARGET_NAME"], (@[ @"Notes", @"Kit", @"Notes-iOS" ]));
+    XCTAssertEqualObjects([targets valueForKey:@"TARGET_NAME"], (@[ @"Notes", @"Kit", @"NotesTests", @"Notes-iOS" ]),
+                          @"the scheme's test target where its test action builds it");
     XCTAssertEqualObjects(targets[0][@"FRAMEWORK_SEARCH_PATHS"], @"/d/Build/Products/Debug", @"the scheme's");
-    XCTAssertEqualObjects(targets[2][@"BUILT_PRODUCTS_DIR"], @"/d/Build/Products/Debug", @"built where the scheme builds");
+    XCTAssertEqualObjects(targets[3][@"BUILT_PRODUCTS_DIR"], @"/d/Build/Products/Debug", @"built where the scheme builds");
     XCTAssertEqualObjects([[UDPlugin(UDXcodeBuildSystem) targetsOfSchemeSettings:@"" allTargetsSettings:all] valueForKey:@"TARGET_NAME"],
-                          (@[ @"Notes", @"Notes-iOS" ]), @"no scheme: every target's");
+                          (@[ @"Notes", @"Notes-iOS", @"NotesTests" ]), @"no scheme: every target's");
 
     NSString *products = UDRealPath(_folder);
     NSArray *flags = [UDPlugin(UDXcodeBuildSystem) flagsOfTarget:@{ @"BUILT_PRODUCTS_DIR": products } headerFolders:@[]
                                                        baseFlags:@[] folder:products];
     XCTAssertEqualObjects(flags, (@[ [@"-I" stringByAppendingString:[products stringByAppendingPathComponent:@"include"]],
                                      [@"-F" stringByAppendingString:products] ]), @"as Xcode adds them");
+    flags = [UDPlugin(UDXcodeBuildSystem) flagsOfTarget:@{ @"SYSTEM_FRAMEWORK_SEARCH_PATHS": @" /x/Developer/Library/Frameworks" } headerFolders:@[]
+                                              baseFlags:@[] folder:products];
+    XCTAssertEqualObjects(flags, (@[ @"-iframework", @"/x/Developer/Library/Frameworks" ]), @"a test target's XCTest");
 #if !(defined(GNUSTEP) && defined(_WIN32))
     [self writeXcodeProjectOfAppAndTests];
     UDProject *project = self.project;
@@ -303,7 +356,7 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects(project.testCommand, ([NSString stringWithFormat:@"xcodebuild -configuration Debug -scheme CalcApp -destination %@ test", destination]));
     UDWorkspace *workspace = nil;
     UDDocumentWindowController *controller = [self openProject:&workspace];
-    XCTAssertEqualObjects(controller.schemePopUp.itemTitles, @[ @"CalcApp" ]);
+    XCTAssertEqualObjects(controller.schemePopUp.itemTitles, (@[ @"CalcApp", @"", @"Edit Scheme…" ]));
     [controller build:nil];
     UDRunUntil(!controller.buildRunner.running, 300);
     XCTAssertTrue(controller.buildRunner.succeeded, @"%@", controller.buildRunner.output);
@@ -344,7 +397,7 @@ static Class UDPluginClass(NSString *name) {
     UDDocumentWindowController *controller = [self openProject:&workspace];
     controller.selectedScheme = nil;
     NSPopUpButton *popUp = controller.schemePopUp;
-    XCTAssertEqualObjects(popUp.itemTitles, titles);
+    XCTAssertEqualObjects(popUp.itemTitles, ([titles arrayByAddingObjectsFromArray:@[ @"", @"Edit Scheme…" ]]), @"the schemes, then Xcode's Edit Scheme…");
     XCTAssertEqualObjects(controller.project.scheme.identifier, identifiers[running], @"the first that runs something");
     XCTAssertEqual(popUp.indexOfSelectedItem, (NSInteger)running);
     [popUp selectItemAtIndex:1 - running];
@@ -440,7 +493,7 @@ static Class UDPluginClass(NSString *name) {
     UDDocumentWindowController *controller = [self openProject:&workspace];
     controller.selectedScheme = nil;
     NSPopUpButton *scheme = controller.schemePopUp;
-    XCTAssertEqualObjects(scheme.itemTitles, (@[ @"Launcher", @"Quarry", @"paktool" ]));
+    XCTAssertEqualObjects(scheme.itemTitles, (@[ @"Launcher", @"Quarry", @"paktool", @"", @"Edit Scheme…" ]));
     [scheme selectItemAtIndex:1];
     [controller selectScheme:scheme];
     XCTAssertEqualObjects(controller.project.runProgram,
@@ -1175,6 +1228,7 @@ static Class UDPluginClass(NSString *name) {
                 @"  { \"name\": \"Hello (gdb)\", \"type\": \"cppdbg\", \"request\": \"launch\", \"MIMode\": \"gdb\", \"program\": \"hello\",\n"
                 @"    \"environment\": [ { \"name\": \"B\", \"value\": \"2\" } ] },\n"
                 @"  { \"name\": \"Attach\", \"type\": \"lldb-dap\", \"request\": \"attach\", \"pid\": 42 },\n"
+                @"  { \"name\": \"Node\", \"type\": \"node\", \"request\": \"attach\", \"port\": 9229 },\n"
                 @"]}\n" to:@".vscode/launch.json"];
     UDTasks *tasks = [[UDTasks alloc] initWithFolderURL:[NSURL fileURLWithPath:_folder]
                                          currentFileURL:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"main.c"]]];
@@ -1194,7 +1248,7 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects([tasks taskLabelled:@"test"].commandLine, @"'./run tests'", @"a process's program, quoted");
 
     NSArray<UDLaunchConfiguration *> *configurations = tasks.configurations;
-    XCTAssertEqual(configurations.count, 3u);
+    XCTAssertEqual(configurations.count, 4u);
     XCTAssertEqualObjects(configurations[0].debugger, @"lldb");
     XCTAssertEqualObjects(configurations[0].program, [_folder stringByAppendingPathComponent:@"hello"]);
     XCTAssertEqualObjects(configurations[0].arguments, @[ @"main" ], @"${fileBasenameNoExtension}");
@@ -1204,6 +1258,8 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects(configurations[1].environment, @{ @"B": @"2" }, @"the C/C++ extension's environment");
     XCTAssertEqualObjects(configurations[2].request, @"attach");
     XCTAssertEqual(configurations[2].processID, 42);
+    XCTAssertEqual(configurations[3].port, 9229, @"node's attach, to its inspector");
+    XCTAssertEqual(configurations[3].processID, 0);
 }
 
 /// A project set up for VS Code alone: its launch configuration chosen, its
@@ -1629,6 +1685,21 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertNil([catalog pathOfFile:@"Missing.m"]);
 }
 
+/// A project's files: a test case whose superclass (XCTestCase's) is
+/// declared in a header is a test case too.
+- (void)testATestCasesSuperclassInAHeaderIsRead {
+    [self write:@"#import <XCTest/XCTest.h>\n@interface BaseCase : XCTestCase\n@end\n" to:@"Tests/Support.h"];
+    [self write:@"#import \"Support.h\"\n@implementation BaseCase\n@end\n" to:@"Tests/Support.m"];
+    [self write:@"#import \"Support.h\"\n@interface CanvasTests : BaseCase\n@end\n@implementation CanvasTests\n- (void)testDraws {\n}\n@end\n"
+             to:@"Tests/CanvasTests.m"];
+    UDTestCatalog *catalog = [[UDTestCatalog alloc] init];
+    [UDPlugin(UDXCTestSources) addTestsOfProject:self.project toCatalog:catalog];
+    UDTest *draws = [catalog testNamed:@"testDraws" inSuite:@"CanvasTests"];
+    XCTAssertNotNil(draws, @"%@", [catalog.allTests valueForKey:@"name"]);
+    XCTAssertEqualObjects(draws.path.lastPathComponent, @"CanvasTests.m");
+    XCTAssertEqual(draws.line, 5);
+}
+
 /// A run's output, GNUstep's xctest's and Apple's: each test marked as it
 /// went, a failure where it was said.
 - (void)testARunsOutputMarksTheTests {
@@ -1884,6 +1955,90 @@ static Class UDPluginClass(NSString *name) {
 }
 
 
+/// The tests in the editor's gutter, as Xcode's diamonds (VS Code's
+/// glyphs): the class's and each test's, not run, then as the run left
+/// them; a click on one runs it; its menu runs, debugs or reveals it.
+- (void)testTheEditorsGutterMarksAndRunsTests {
+    [self write:@"all:\n\ncheck:\n"
+                @"\t@echo \"Test Case '-[CalcTests testAdds]' started.\"\n"
+                @"\t@echo \"Test Case '-[CalcTests testAdds]' passed (0.001 seconds).\"\n"
+                @"\t@echo \"Test Case '-[CalcTests testDivides]' failed (0.001 seconds).\"\n"
+                @"\t@false\n" to:@"Makefile"];
+    [self write:@"#import <XCTest/XCTest.h>\n@interface CalcTests : XCTestCase\n@end\n\n@implementation CalcTests\n\n"
+                @"- (void)testAdds {\n    XCTAssertEqual(1 + 1, 2);\n}\n\n- (void)testDivides {\n    XCTAssertEqual(1 / 2, 1);\n}\n\n@end\n"
+             to:@"CalcTests/CalcTests.m"];
+    UDWorkspace *workspace = nil;
+    UDDocumentWindowController *controller = [self openProject:&workspace];
+    [controller openURLInNewTab:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"CalcTests/CalcTests.m"]]];
+    UDCodeEditorViewController *editor = [(id<UDWorkbench>)controller selectedEditor];
+    UDLineNumberGutterView *gutter = [editor valueForKey:@"lineNumberGutterView"];
+    id<UDLineNumberGutterViewDelegate> marks = (id<UDLineNumberGutterViewDelegate>)editor;
+    NSRange all = NSMakeRange(1, 20);
+    NSDictionary *notRun = @{ @5: @(UDGutterTestNotRun), @7: @(UDGutterTestNotRun), @11: @(UDGutterTestNotRun) };
+    XCTAssertEqualObjects([gutter.testSource testsInLines:all], notRun, @"the class's line and each test's");
+
+
+    // the menus: a test's, a class's
+    NSMenu *menu = [marks lineNumberGutterView:gutter menuForLine:7];
+    XCTAssertNotNil(menu, @"TE-test-menu is connected in UDCodeEditorViewController.xib");
+    [menu update];
+    XCTAssertEqualObjects([[menu.itemArray filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"separatorItem == NO"]] valueForKey:@"title"],
+                          (@[ @"Run Test", @"Debug Test", @"Reveal in Test Navigator" ]));
+    for (NSMenuItem *item in menu.itemArray) XCTAssertTrue(item.isSeparatorItem || item.isEnabled, @"%@", item.title);
+    menu = [marks lineNumberGutterView:gutter menuForLine:5];
+    [menu update];
+    XCTAssertEqualObjects(menu.itemArray.firstObject.title, @"Run All Tests");
+    XCTAssertEqual([marks lineNumberGutterView:gutter menuForLine:8], [editor valueForKey:@"lineMenu"], @"a line in a test: a line's");
+
+    // a click on the class's mark runs its tests; Debug Test, the test's
+    UDTestRequests *requests = [[UDTestRequests alloc] init];
+    editor.testDelegate = requests;
+    [marks lineNumberGutterView:gutter didClickTestAtLine:5];
+    [marks lineNumberGutterView:gutter menuForLine:7];
+    [NSApp sendAction:@selector(debugTestsOfLine:) to:editor from:nil];
+    XCTAssertEqualObjects(requests.asked, (@[ @"run testAdds testDivides", @"debug testAdds" ]));
+    editor.testDelegate = (id<UDCodeEditorTestDelegate>)controller;
+
+    // the marks follow a run
+    [controller test:nil];
+    UDRunUntil(!controller.buildRunner.running, 120);
+    UDRunUntil(NO, 0.3);
+    NSDictionary *ran = @{ @5: @(UDGutterTestFailed), @7: @(UDGutterTestPassed), @11: @(UDGutterTestFailed) };
+    XCTAssertEqualObjects([gutter.testSource testsInLines:all], ran, @"%@", controller.buildRunner.output);
+
+
+
+    // revealed in the Test navigator
+    [marks lineNumberGutterView:gutter menuForLine:11];
+    [NSApp sendAction:@selector(revealTestOfLine:) to:editor from:nil];
+    NSOutlineView *outline = controller.testNavigator.outlineView;
+    XCTAssertEqualObjects([controller.testNavigator textOfRow:outline.selectedRow], @"✗ testDivides");
+    [controller close];
+    [workspace close];
+}
+
+/// The Test navigator's rows in a narrow pane: a long test's name cut short
+/// at its end, beside its mark, not wrapped out of the row.
+- (void)testATestsLongNameIsCutShortInItsRow {
+    UDTestCatalog *catalog = [[UDTestCatalog alloc] init];
+    UDTestSuite *suite = [catalog addSuiteNamed:@"RDLCanvasTests"];
+    UDTest *test = [catalog addTest:@"testACellsContentsAreNotArrangedLikeItemsOnThePage" toSuite:suite];
+    test.status = UDTestStatusPassed;
+    UDTestNavigatorViewController *navigator = [[UDTestNavigatorViewController alloc] init];
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 220, 200) styleMask:NSWindowStyleMaskTitled
+                                                     backing:NSBackingStoreBuffered defer:NO];
+    window.releasedWhenClosed = NO;
+    navigator.view.frame = window.contentView.bounds;
+    [window.contentView addSubview:navigator.view];
+    navigator.catalog = catalog;
+    NSOutlineView *outline = navigator.outlineView;
+    NSAttributedString *row = [outline.dataSource outlineView:outline objectValueForTableColumn:outline.tableColumns.firstObject byItem:test];
+    NSParagraphStyle *style = [row attribute:NSParagraphStyleAttributeName atIndex:row.length - 1 effectiveRange:NULL];
+    XCTAssertEqual(style.lineBreakMode, NSLineBreakByTruncatingTail, @"the name, cut short, not wrapped");
+    XCTAssertEqual([row attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:NULL], style, @"the mark's too: one paragraph");
+    [window close];
+}
+
 /// CTest's and GoogleTest's output, as their runs print it.
 - (void)testCTestsAndGoogleTestsOutputMarksTheirTests {
     UDTestCatalog *catalog = [self catalogOfSources:@{}];
@@ -2037,13 +2192,15 @@ static Class UDPluginClass(NSString *name) {
         NSLog(@"UDProjectTests: no UD_TEST_XCODE_PROJECT; its case checks nothing");
         return;
     }
+    NSString *scheme = NSProcessInfo.processInfo.environment[@"UD_TEST_XCODE_SCHEME"];
     UDProject *project = [[UDProject alloc] initWithFolderURL:[NSURL fileURLWithPath:folder]];
+    if (scheme.length) project.preferredSchemeIdentifier = [@"Xcode: " stringByAppendingString:scheme];
     UDXcodeBuildSystem *xcode = (UDXcodeBuildSystem *)project.buildSystem;
     XCTAssertEqualObjects(xcode.name, @"Xcode");
     XCTAssertNotNil(xcode.scheme);
     XCTAssertTrue(xcode.testTargets.count > 0, @"%@", xcode.testTargets);
     XCTAssertTrue([project.testCommand containsString:@" -scheme "], @"%@", project.testCommand);
-    [self checkTestsOfXcodeProjectInFolder:folder];
+    [self checkTestsOfXcodeProjectInFolder:folder scheme:scheme];
 #else
     (void)folder;
 #endif
@@ -2052,15 +2209,41 @@ static Class UDPluginClass(NSString *name) {
 /// An Xcode project's tests from the window: all of them, one alone, one
 /// debugged.
 - (void)checkTestsOfXcodeProjectInFolder:(NSString *)folder {
+    [self checkTestsOfXcodeProjectInFolder:folder scheme:nil];
+}
+
+- (void)checkTestsOfXcodeProjectInFolder:(NSString *)folder scheme:(nullable NSString *)scheme {
     AppDelegate *delegate = [[AppDelegate alloc] init];
     UDWorkspace *workspace = [delegate openFolderAtURL:[NSURL fileURLWithPath:folder]];
     UDDocumentWindowController *controller = workspace.windowControllers.firstObject;
+    if (scheme.length) controller.selectedScheme = [@"Xcode: " stringByAppendingString:scheme];
     UDTestCatalog *catalog = controller.testCatalog;
     XCTAssertTrue(catalog.allTests.count > 0);
+    for (UDTest *test in catalog.allTests) XCTAssertNotNil(test.path, @"%@ is found in the sources", test.identifier);
     [controller test:nil];
     UDRunUntil(!controller.buildRunner.running, 600);
     XCTAssertTrue(catalog.passedCount + catalog.failedCount > 0, @"%@", controller.buildRunner.output);
     XCTAssertEqual(catalog.passedCount + catalog.failedCount, catalog.allTests.count, @"each marked: %@", controller.activityText);
+#ifdef __APPLE__
+    // the editor's flags for a test's file, as clangd gets them, compile it (XCTest, the scheme's products)
+    NSDictionary *compile = [(UDXcodeBuildSystem *)controller.project.buildSystem compileCommands][UDRealPath(catalog.allTests.firstObject.path)];
+    NSMutableArray<NSString *> *syntax = [compile[@"compilationCommand"] mutableCopy];
+    XCTAssertNotNil(syntax, @"%@ has a compile command", catalog.allTests.firstObject.path);
+    if (syntax) {
+        [syntax replaceObjectAtIndex:[syntax indexOfObject:@"-c"] withObject:@"-fsyntax-only"];
+        NSTask *clang = [[NSTask alloc] init];
+        clang.launchPath = @"/usr/bin/xcrun";
+        clang.arguments = syntax;
+        clang.currentDirectoryPath = compile[@"workingDirectory"];
+        NSPipe *said = [NSPipe pipe];
+        clang.standardError = said;
+        clang.standardOutput = [NSFileHandle fileHandleWithNullDevice];
+        [clang launch];
+        NSData *errors = [said.fileHandleForReading readDataToEndOfFile];
+        [clang waitUntilExit];
+        XCTAssertEqual(clang.terminationStatus, 0, @"%@", [[NSString alloc] initWithData:errors encoding:NSUTF8StringEncoding]);
+    }
+#endif
     UDTest *one = catalog.allTests.firstObject;
     UDTest *other = catalog.allTests.lastObject;
     [catalog resetTests:nil];
@@ -2085,7 +2268,23 @@ static Class UDPluginClass(NSString *name) {
                        || (!controller.buildRunner.running && controller.debugSession.state != UDDebugSessionStateStopped), 300);
         }
         XCTAssertFalse(controller.buildRunner.running, @"%@: %@", debugged.name, controller.buildRunner.output);
+        UDRunUntil(controller.debugSession.state == UDDebugSessionStateEnded, 60);
+        XCTAssertEqual(controller.debugSession.state, UDDebugSessionStateEnded, @"%@: %@", debugged.name, controller.debugSession.consoleText);
+        XCTAssertTrue(debugged.status == UDTestStatusPassed || debugged.status == UDTestStatusFailed, @"%@ marked: %ld %@",
+                      debugged.name, (long)debugged.status, controller.buildRunner.output);
         [controller.breakpoints removeAllBreakpoints];
+    }
+    // debugged without a breakpoint: run to its end under the debugger, marked
+    if ([UDDebugger adapterCommandForDebugger:@"lldb"]) {
+        [catalog resetTests:nil];
+        [controller runTests:@[ one ] debugging:YES];
+        UDRunUntil(controller.debugSession && controller.debugSession.state == UDDebugSessionStateEnded && !controller.buildRunner.running, 300);
+        XCTAssertEqual(controller.debugSession.state, UDDebugSessionStateEnded, @"%@ %@", controller.buildRunner.output,
+                       controller.debugSession.consoleText);
+        XCTAssertFalse(controller.buildRunner.running, @"%@", controller.buildRunner.output);
+        XCTAssertTrue(one.status == UDTestStatusPassed || one.status == UDTestStatusFailed, @"marked: %ld %@ %@",
+                      (long)one.status, controller.buildRunner.output, controller.debugSession.consoleText);
+        XCTAssertEqual(other.status, UDTestStatusNotRun, @"alone");
     }
     [controller close];
     [workspace close];
@@ -2357,6 +2556,19 @@ static Class UDPluginClass(NSString *name) {
     NSUInteger quote = [fallback indexOfObject:@"-iquote"];
     XCTAssertTrue(quote != NSNotFound && [fallback[quote + 1] hasSuffix:@"/Sources"], @"the project's headers found by name");
     XCTAssertFalse([fallback containsObject:@"-DONLY_CALC"]);
+
+    // another build system's scheme chosen (a web application beside it): clangd still told as Xcode builds
+    [UDBuildSystem registerClass:[UDToolBuildSystem class]];
+    [self write:@"" to:@"Toolfile"];
+    UDProject *beside = [[UDProject alloc] initWithFolderURL:project.folderURL];
+    for (UDScheme *scheme in beside.schemes) {
+        if ([scheme.buildSystem isKindOfClass:[UDToolBuildSystem class]]) beside.preferredSchemeIdentifier = scheme.identifier;
+    }
+    XCTAssertTrue([beside.buildSystem isKindOfClass:[UDToolBuildSystem class]]);
+    NSDictionary *besideOptions = [beside initializationOptionsForLanguageServer:@[ @"clangd" ]];
+    XCTAssertTrue([besideOptions[@"compilationDatabaseChanges"][source][@"compilationCommand"] containsObject:@"-DONLY_CALC"], @"%@", besideOptions);
+    XCTAssertTrue([besideOptions[@"fallbackFlags"] containsObject:@"-DCALC_DEBUG=1"], @"%@", besideOptions[@"fallbackFlags"]);
+    [[NSFileManager defaultManager] removeItemAtPath:[_folder stringByAppendingPathComponent:@"Toolfile"] error:NULL];
 #endif
 }
 
@@ -2569,6 +2781,247 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects(project.buildEnvironment[@"XCTEST_FLAGS"], @"-output-format apple", @"the output the catalog reads");
     [self checkTestsOfXcodeProjectInFolder:_folder];
 #endif
+}
+
+
+/// A folder with an Xcode project and a Makefile: its XCTests are run by
+/// xcodebuild, one alone, whichever scheme is chosen (VS Code's test
+/// controllers, there whatever is launched); the Makefile's runner, which
+/// only lists them, does not take them.
+- (void)testAnXcodeProjectsTestsRunWhicheverSchemeIsChosen {
+#if !(defined(GNUSTEP) && defined(_WIN32))
+    [self writeXcodeProjectOfAppAndTests];
+    [self write:@"all:\n\ttrue\ncheck:\n\ttrue\n" to:@"Makefile"];
+    UDProject *project = self.project;
+    UDScheme *other = nil;
+    for (UDScheme *scheme in project.schemes) {
+        if (![scheme.buildSystem isKindOfClass:UDPlugin(UDXcodeBuildSystem)]) other = scheme;
+    }
+    XCTAssertNotNil(other, @"the Makefile's scheme: %@", [project.schemes valueForKey:@"identifier"]);
+    project.preferredSchemeIdentifier = other.identifier;
+    XCTAssertFalse([project.buildSystem isKindOfClass:UDPlugin(UDXcodeBuildSystem)]);
+    UDTestCatalog *catalog = project.testCatalog;
+    UDTest *test = catalog.allTests.firstObject;
+    XCTAssertNotNil(test);
+    XCTAssertEqualObjects(NSStringFromClass([[catalog runnerOfSuite:test.suite] class]), @"UDXcodeTestRunner");
+    NSString *command = [catalog commandRunningTests:@[ test ]];
+    XCTAssertTrue([command containsString:@" -scheme CalcApp "] && [command containsString:@" -only-testing:"], @"%@", command);
+#endif
+}
+
+// ---------------------------------------------------------------------------
+// MARK: - Edit Scheme
+// ---------------------------------------------------------------------------
+
+/// An Xcode scheme's Run options are its .xcscheme's launch action's, as
+/// Xcode's scheme editor shows and writes them: one turned off kept, the
+/// rest of the file as it was, and what runs takes them at once.
+- (void)testAnXcodeSchemesRunOptionsAreItsFiles {
+#if !(defined(GNUSTEP) && defined(_WIN32))
+    [self writeXcodeProjectOfAppAndTests];
+    UDScheme *scheme = self.project.scheme;
+    UDSchemeRunOptions *options = [scheme runOptions];
+    XCTAssertTrue(options.keepsDisabledOptions, @"Xcode's checkboxes");
+    XCTAssertEqualObjects(options.executable, @"CalcApp.app", @"Info's Executable: the runnable's product");
+    XCTAssertFalse(options.executableEditable);
+    XCTAssertTrue(options.takesArguments);
+    XCTAssertNil(options.preActions, @"its file's are not run here, so not shown");
+    XCTAssertEqualObjects(options.arguments, (@[ [UDSchemeOption argument:@"--mode \"two words\"" enabled:YES],
+                                                 [UDSchemeOption argument:@"--off" enabled:NO] ]));
+    XCTAssertEqualObjects(options.environment, (@[ [UDSchemeOption variable:@"CALC_HOME" value:@"$(PROJECT_DIR)/App" enabled:YES] ]),
+                          @"as written, the folder not put in");
+
+    options.arguments[0].value = @"-Port 8082";
+    [options.environment addObject:[UDSchemeOption variable:@"CALC_DEBUG" value:@"1" enabled:NO]];
+    NSError *error = nil;
+    NSString *path = [_folder stringByAppendingPathComponent:@"Calc.xcodeproj/xcshareddata/xcschemes/CalcApp.xcscheme"];
+    NSString *original = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
+    XCTAssertTrue([scheme saveRunOptions:options error:&error], @"%@", error);
+    NSString *saved = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
+    NSUInteger listsStart = [original rangeOfString:@"<CommandLineArguments"].location;
+    NSUInteger listsEnd = NSMaxRange([original rangeOfString:@"</EnvironmentVariables>"]);
+    XCTAssertTrue([saved hasPrefix:[original substringToIndex:listsStart]], @"the file before the lists as it was:\n%@", saved);
+    XCTAssertTrue([saved hasSuffix:[original substringFromIndex:listsEnd]], @"and after them:\n%@", saved);
+    NSUInteger line = [original lineRangeForRange:NSMakeRange(listsStart, 0)].location;
+    NSString *indent = [original substringWithRange:NSMakeRange(line, listsStart - line)];
+    NSUInteger launchAt = [original rangeOfString:@"<LaunchAction"].location;
+    NSUInteger launchLine = [original lineRangeForRange:NSMakeRange(launchAt, 0)].location;
+    NSString *step = [indent substringFromIndex:launchAt - launchLine];
+    NSString *argumentLine = [NSString stringWithFormat:@"\n%@%@<CommandLineArgument argument=\"-Port 8082\"", indent, step];
+    NSString *variableLine = [NSString stringWithFormat:@"\n%@%@<EnvironmentVariable key=\"CALC_DEBUG\"", indent, step];
+    XCTAssertTrue([saved containsString:argumentLine], @"each on a line of its own, indented as its siblings:\n%@", saved);
+    XCTAssertTrue([saved containsString:variableLine], @"%@", saved);
+    XCScheme *read = [UDPlugin(XCScheme) schemeWithContentsOfFile:path];
+    XCTAssertEqualObjects(read.launchArguments, @[ @"-Port 8082" ], @"the enabled ones, as libs-xcode reads them");
+    XCTAssertEqualObjects(read.launchEnvironment, @{ @"CALC_HOME": @"$(PROJECT_DIR)/App" });
+    XCTAssertEqualObjects(read.runnable.blueprintName, @"CalcApp", @"the rest of the file kept");
+    XCTAssertEqualObjects(read.testTargetNames, (@[ @"CalcTests", @"AppTests" ]));
+
+    UDProject *project = self.project;
+    XCTAssertEqualObjects([project.scheme runOptions].arguments, options.arguments, @"the one turned off kept");
+    XCTAssertEqualObjects([project.scheme runOptions].environment, options.environment);
+    XCTAssertEqualObjects(project.runArguments, (@[ @"-Port", @"8082" ]), @"what runs takes them");
+    XCTAssertNil(project.settings[UDProjectSchemesKey], @"nothing in the folder's settings");
+
+    [options.arguments removeAllObjects];
+    [options.environment removeAllObjects];
+    XCTAssertTrue([project.scheme saveRunOptions:options error:&error], @"%@", error);
+    read = [UDPlugin(XCScheme) schemeWithContentsOfFile:path];
+    XCTAssertEqualObjects(read.launchArguments, @[]);
+    NSRegularExpression *lists = [NSRegularExpression regularExpressionWithPattern:
+        @"^[ \\t]*<(CommandLineArguments|EnvironmentVariables)>[\\s\\S]*?</\\1>[ \\t]*\\n" options:NSRegularExpressionAnchorsMatchLines error:NULL];
+    NSString *without = [lists stringByReplacingMatchesInString:original options:0 range:NSMakeRange(0, original.length) withTemplate:@""];
+    XCTAssertEqualObjects([NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL], without,
+                          @"none: no list, as Xcode writes it, and their lines gone; the rest as it was");
+#endif
+}
+
+/// A scheme whose build system keeps no file of its own has a section of
+/// the folder's settings, in effect over the folder's own when it is the
+/// scheme chosen, and only then.
+- (void)testASchemesOwnRunOptionsAreInEffectWhenItIsChosen {
+    [UDBuildSystem registerClass:[UDToolBuildSystem class]];
+    [self writeCProjectWith:@"int main(void) { return 0; }\n"];
+    [self write:@"" to:@"Toolfile"];
+    UDProject *project = self.project;
+    UDScheme *tool = nil, *other = nil;
+    for (UDScheme *scheme in project.schemes) {
+        if ([scheme.buildSystem isKindOfClass:[UDToolBuildSystem class]]) tool = scheme;
+        else other = scheme;
+    }
+    XCTAssertNotNil(tool);
+    XCTAssertNotNil(other);
+    project.preferredSchemeIdentifier = tool.identifier;
+    UDSchemeRunOptions *options = [tool runOptions];
+    XCTAssertFalse(options.keepsDisabledOptions, @"only those on are written");
+    XCTAssertEqual(options.arguments.count, 0u);
+    XCTAssertNil(options.executable);
+    XCTAssertEqualObjects(options.executablePlaceholder, @"hello", @"the folder's program");
+    options.executable = @"hello";
+
+    [options.arguments addObject:[UDSchemeOption argument:@"-Port 8082" enabled:YES]];
+    [options.environment addObject:[UDSchemeOption variable:@"PORT" value:@"8082" enabled:YES]];
+    NSError *error = nil;
+    XCTAssertTrue([tool saveRunOptions:options error:&error], @"%@", error);
+    XCTAssertEqualObjects(project.settings[UDProjectSchemesKey][tool.identifier][@"run"][@"arguments"], (@[ @"-Port", @"8082" ]));
+    XCTAssertNil(project.settings[UDProjectSchemesKey][tool.identifier][@"run"][@"program"], @"what runs anyway is not repeated");
+    NSString *settingsPath = [_folder stringByAppendingPathComponent:@".udcode/settings.json"];
+    NSString *text = [NSString stringWithContentsOfFile:settingsPath encoding:NSUTF8StringEncoding error:NULL];
+    NSString *mine = [@"{\n  // mine\n  \"zeta\": \"a/b\",\n" stringByAppendingString:[text substringFromIndex:2]];
+    [mine writeToFile:settingsPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    [project reloadSettings];
+    options.environment[0].value = @"8083";
+    XCTAssertTrue([tool saveRunOptions:options error:&error], @"%@", error);
+    NSString *edited = [NSString stringWithContentsOfFile:settingsPath encoding:NSUTF8StringEncoding error:NULL];
+    XCTAssertTrue([edited hasPrefix:@"{\n  // mine\n  \"zeta\": \"a/b\",\n"], @"the rest of the file as it was:\n%@", edited);
+    XCTAssertEqualObjects(project.runEnvironment[@"PORT"], @"8083");
+    options.environment[0].value = @"8082";
+    XCTAssertTrue([tool saveRunOptions:options error:&error], @"%@", error);
+    XCTAssertEqualObjects(project.runArguments, (@[ @"-Port", @"8082" ]), @"over the folder's own");
+    XCTAssertEqualObjects(project.runEnvironment[@"PORT"], @"8082");
+    XCTAssertEqualObjects(project.runProgram, [_folder stringByAppendingPathComponent:@"hello"].stringByStandardizingPath,
+                          @"the folder's program kept");
+    XCTAssertEqualObjects([[tool runOptions].arguments valueForKey:@"value"], (@[ @"-Port", @"8082" ]), @"read back, a word each");
+
+    project.preferredSchemeIdentifier = other.identifier;
+    XCTAssertEqualObjects(project.runArguments, (@[ @"one", @"two words" ]), @"another scheme: the folder's own");
+    XCTAssertNil(project.runEnvironment[@"PORT"]);
+
+    [options.arguments removeAllObjects];
+    [options.environment removeAllObjects];
+    XCTAssertTrue([tool saveRunOptions:options error:&error], @"%@", error);
+    XCTAssertNil(project.settings[UDProjectSchemesKey], @"nothing said: no section");
+    [[NSFileManager defaultManager] removeItemAtPath:[_folder stringByAppendingPathComponent:@"Toolfile"] error:NULL];
+}
+
+/// Debug › Edit Scheme…: the chosen scheme's sheet, its XIB's views
+/// connected; an argument and a variable added; Close saves them.
+- (void)testEditSchemeEditsTheChosenScheme {
+    [self writeCProjectWith:@"int main(void) { return 0; }\n"];
+    UDWorkspace *workspace = nil;
+    UDDocumentWindowController *controller = [self openProject:&workspace];
+    NSMenuItem *edit = [[NSMenuItem alloc] initWithTitle:@"" action:@selector(editScheme:) keyEquivalent:@""];
+    XCTAssertTrue([controller validateMenuItem:edit]);
+    NSMenuItem *last = controller.schemePopUp.lastItem;
+    XCTAssertEqualObjects(last.title, @"Edit Scheme…");
+    XCTAssertEqualObjects(NSStringFromSelector(last.action), @"editScheme:", @"the pop-up's, from the XIB's menu");
+
+    [controller editScheme:nil];
+    UDSchemeEditorController *sheet = controller.schemeEditor;
+    XCTAssertNotNil(sheet);
+    XCTAssertFalse([controller validateMenuItem:edit], @"not while it shows");
+    XCTAssertEqualObjects(sheet.titleField.stringValue, ([NSString stringWithFormat:@"Run “%@”", controller.project.scheme.name]));
+    XCTAssertNotNil(sheet.argumentsTable.dataSource);
+    XCTAssertNotNil(sheet.environmentTable.dataSource);
+    XCTAssertNotNil(sheet.removeArgumentButton);
+    XCTAssertNotNil(sheet.removeVariableButton);
+    XCTAssertNotNil([sheet.environmentTable tableColumnWithIdentifier:@"name"]);
+    XCTAssertNil([sheet.argumentsTable tableColumnWithIdentifier:@"enabled"], @"only those on are kept here: no checkbox");
+    XCTAssertEqual(sheet.actionsTable.numberOfRows, 1, @"Run alone: no pre-actions here");
+    XCTAssertEqualObjects([sheet.runTabs.tabViewItems valueForKey:@"identifier"], (@[ @"info", @"arguments" ]));
+    XCTAssertEqualObjects(sheet.executableTitleField.stringValue, @"Executable:");
+    XCTAssertEqualObjects(sheet.executableField.stringValue, @"", @"the scheme names none of its own");
+    XCTAssertEqualObjects([sheet.executableField.cell placeholderString], @"hello", @"what runs otherwise: the folder's");
+    XCTAssertTrue(sheet.executableField.isEditable);
+    XCTAssertFalse(sheet.addPreActionButton.isEnabled);
+    XCTAssertEqual(sheet.argumentsTable.numberOfRows, 0, @"the scheme says none of its own");
+
+    [sheet addArgument:nil];
+    [sheet addVariable:nil];
+    [sheet.window makeFirstResponder:nil];
+    XCTAssertEqual(sheet.argumentsTable.numberOfRows, 1);
+    XCTAssertTrue(sheet.removeArgumentButton.isEnabled, @"the one added, selected");
+    [sheet tableView:sheet.argumentsTable setObjectValue:@"-Port 8082"
+      forTableColumn:[sheet.argumentsTable tableColumnWithIdentifier:@"value"] row:0];
+    [sheet tableView:sheet.environmentTable setObjectValue:@"PORT"
+      forTableColumn:[sheet.environmentTable tableColumnWithIdentifier:@"name"] row:0];
+    [sheet tableView:sheet.environmentTable setObjectValue:@"8082"
+      forTableColumn:[sheet.environmentTable tableColumnWithIdentifier:@"value"] row:0];
+    [sheet addArgument:nil];
+    [sheet.window makeFirstResponder:nil];
+    [sheet close:nil];
+    UDRunUntil(controller.schemeEditor == nil, 10);
+    XCTAssertNil(controller.schemeEditor);
+    XCTAssertEqual(sheet.returnCode, NSModalResponseOK);
+    XCTAssertEqualObjects(controller.project.runArguments, (@[ @"-Port", @"8082" ]), @"the one left empty dropped");
+    XCTAssertEqualObjects(controller.project.runEnvironment[@"PORT"], @"8082");
+    XCTAssertTrue([controller validateMenuItem:edit]);
+    [controller close];
+    [workspace close];
+}
+
+
+/// A scheme as a page's: its URL for what runs, no arguments, one
+/// pre-action that runs alongside; what is saved, kept.
+- (void)testTheSchemeEditorShowsWhatTheSchemeTakes {
+    [self writeCProjectWith:@"int main(void) { return 0; }\n"];
+    UDPageLikeScheme *scheme = [[UDPageLikeScheme alloc] initWithName:@"Desk" buildSystem:self.project.buildSystem settings:@{}];
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 800, 600) styleMask:NSWindowStyleMaskTitled
+                                                     backing:NSBackingStoreBuffered defer:NO];
+    window.releasedWhenClosed = NO;
+    UDSchemeEditorController *sheet = [[UDSchemeEditorController alloc] init];
+    [sheet beginSheetForWindow:window scheme:scheme target:nil action:NULL];
+    XCTAssertEqualObjects([sheet.runTabs.tabViewItems valueForKey:@"identifier"], @[ @"info" ], @"a page takes no arguments");
+    XCTAssertEqualObjects(sheet.executableTitleField.stringValue, @"URL:");
+    XCTAssertEqualObjects(sheet.executableField.stringValue, @"http://localhost:8080/desk/");
+    XCTAssertEqual(sheet.actionsTable.numberOfRows, 2);
+    XCTAssertEqualObjects([sheet tableView:sheet.actionsTable objectValueForTableColumn:sheet.actionsTable.tableColumns.firstObject row:1],
+                          @"Pre-actions");
+    [sheet.actionsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:NO];
+    XCTAssertEqualObjects(sheet.panes.selectedTabViewItem.identifier, @"pre");
+    XCTAssertEqualObjects(sheet.preActionNoteField.stringValue, @"Runs while the page is open.");
+    XCTAssertEqual(sheet.preActionsTable.numberOfRows, 1);
+    XCTAssertFalse(sheet.addPreActionButton.isEnabled, @"one at most");
+    NSTableColumn *script = [sheet.preActionsTable tableColumnWithIdentifier:@"script"];
+    XCTAssertEqualObjects([sheet tableView:sheet.preActionsTable objectValueForTableColumn:script row:0], @"node serve.js 8080 http://127.0.0.1:8081");
+    [sheet tableView:sheet.preActionsTable setObjectValue:@"node serve.js 8080 http://127.0.0.1:8082" forTableColumn:script row:0];
+    sheet.executableField.stringValue = @"http://localhost:8080/desk/index.html";
+    [sheet close:nil];
+    UDRunUntil(window.attachedSheet == nil, 5);
+    XCTAssertEqual(sheet.returnCode, NSModalResponseOK);
+    XCTAssertEqualObjects(scheme.saved.executable, @"http://localhost:8080/desk/index.html");
+    XCTAssertEqualObjects(scheme.saved.preActions, @[ [UDSchemeAction actionWithTitle:@"Serve" script:@"node serve.js 8080 http://127.0.0.1:8082"] ]);
+    [window close];
 }
 
 @end

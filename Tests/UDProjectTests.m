@@ -2608,7 +2608,7 @@ static Class UDPluginClass(NSString *name) {
     NSError *error = nil;
     XCTAssertTrue([scheme saveRunOptions:options error:&error], @"%@", error);
     NSString *path = [_folder stringByAppendingPathComponent:@"Calc.xcodeproj/xcshareddata/xcschemes/CalcApp.xcscheme"];
-    XCScheme *read = [XCScheme schemeWithContentsOfFile:path];
+    XCScheme *read = [UDPlugin(XCScheme) schemeWithContentsOfFile:path];
     XCTAssertEqualObjects(read.launchArguments, @[ @"-Port 8082" ], @"the enabled ones, as libs-xcode reads them");
     XCTAssertEqualObjects(read.launchEnvironment, @{ @"CALC_HOME": @"$(PROJECT_DIR)/App" });
     XCTAssertEqualObjects(read.runnable.blueprintName, @"CalcApp", @"the rest of the file kept");
@@ -2623,7 +2623,7 @@ static Class UDPluginClass(NSString *name) {
     [options.arguments removeAllObjects];
     [options.environment removeAllObjects];
     XCTAssertTrue([project.scheme saveRunOptions:options error:&error], @"%@", error);
-    read = [XCScheme schemeWithContentsOfFile:path];
+    read = [UDPlugin(XCScheme) schemeWithContentsOfFile:path];
     XCTAssertEqualObjects(read.launchArguments, @[]);
     XCTAssertFalse([[NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL] containsString:@"CommandLineArguments"],
                    @"none: no list, as Xcode writes it");

@@ -2237,7 +2237,23 @@ static Class UDPluginClass(NSString *name) {
                        || (!controller.buildRunner.running && controller.debugSession.state != UDDebugSessionStateStopped), 300);
         }
         XCTAssertFalse(controller.buildRunner.running, @"%@: %@", debugged.name, controller.buildRunner.output);
+        UDRunUntil(controller.debugSession.state == UDDebugSessionStateEnded, 60);
+        XCTAssertEqual(controller.debugSession.state, UDDebugSessionStateEnded, @"%@: %@", debugged.name, controller.debugSession.consoleText);
+        XCTAssertTrue(debugged.status == UDTestStatusPassed || debugged.status == UDTestStatusFailed, @"%@ marked: %ld %@",
+                      debugged.name, (long)debugged.status, controller.buildRunner.output);
         [controller.breakpoints removeAllBreakpoints];
+    }
+    // debugged without a breakpoint: run to its end under the debugger, marked
+    if ([UDDebugger adapterCommandForDebugger:@"lldb"]) {
+        [catalog resetTests:nil];
+        [controller runTests:@[ one ] debugging:YES];
+        UDRunUntil(controller.debugSession && controller.debugSession.state == UDDebugSessionStateEnded && !controller.buildRunner.running, 300);
+        XCTAssertEqual(controller.debugSession.state, UDDebugSessionStateEnded, @"%@ %@", controller.buildRunner.output,
+                       controller.debugSession.consoleText);
+        XCTAssertFalse(controller.buildRunner.running, @"%@", controller.buildRunner.output);
+        XCTAssertTrue(one.status == UDTestStatusPassed || one.status == UDTestStatusFailed, @"marked: %ld %@ %@",
+                      (long)one.status, controller.buildRunner.output, controller.debugSession.consoleText);
+        XCTAssertEqual(other.status, UDTestStatusNotRun, @"alone");
     }
     [controller close];
     [workspace close];

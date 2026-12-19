@@ -40,10 +40,14 @@ static NSString *UDGroupTitle(NSString *group) {
     NSArray<NSArray<UDMenuEntry *> *> *_sectionEntries;
 }
 
-+ (void)runMenu:(NSString *)menu prompt:(NSString *)prompt workbench:(nullable id<UDWorkbench>)workbench {
++ (nullable UDMenuEntry *)chooseEntryOfMenu:(NSString *)menu prompt:(NSString *)prompt {
     NSArray<UDMenuEntry *> *entries = [[UDCommandRegistry sharedRegistry] entriesOfMenu:menu];
-    UDMenuEntry *chosen = entries.count == 1 ? entries.firstObject : nil;
-    if (entries.count > 1) chosen = [[[UDTemplateChooserController alloc] initWithEntries:entries prompt:prompt] runModal];
+    if (entries.count <= 1) return entries.firstObject;
+    return [[[UDTemplateChooserController alloc] initWithEntries:entries prompt:prompt] runModal];
+}
+
++ (void)runMenu:(NSString *)menu prompt:(NSString *)prompt workbench:(nullable id<UDWorkbench>)workbench {
+    UDMenuEntry *chosen = [self chooseEntryOfMenu:menu prompt:prompt];
     if (chosen) [[UDCommandRegistry sharedRegistry] executeCommand:chosen.command workbench:workbench arguments:@[]];
 }
 

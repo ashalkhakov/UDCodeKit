@@ -351,7 +351,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
             }
             [self _openTabForDocument:doc];
         }
-    } else if (!_project) {
+    } else if (!_project && !workspace.empty) {
         [self addEditorTab:nil];
     }
     workspace.primaryTextStorage = [self _sessionForDocument:_workspaceModel.documents.firstObject].textStorage;

@@ -353,8 +353,10 @@ The extension registers the command's handler as it loads
     handler:^id(id<UDWorkbench> workbench, NSArray *arguments) { … }];
 ```
 
-The handler runs for the window it was chosen in (nil: none, the Welcome
-window's), asks what it must in a dialog of its own, makes the file or the
+The handler runs for the window it was chosen in. A file's always has one:
+with no window open, File from Template… runs it in a new empty window (no
+tab), as VS Code's New File… does. A project's has none when it was chosen
+from the Welcome window. It asks what it must in a dialog of its own, makes the file or the
 project, and opens it with UDCode's commands, as a VS Code extension does:
 `vscode.open` (a file, in the window) and `vscode.openFolder` (a project).
 `executeCommand:workbench:arguments:` runs any command.

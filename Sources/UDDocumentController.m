@@ -131,6 +131,15 @@ NSNotificationName const UDDocumentControllerDidAddDocumentNotification = @"UDDo
     return nil;
 }
 
+- (id<UDWorkbench>)openEmptyWindow {
+    UDWorkspace *workspace = [[UDWorkspace alloc] init];
+    workspace.empty = YES;
+    [self addDocument:workspace];
+    [workspace makeWindowControllers];
+    [workspace showWindows];
+    return (id<UDWorkbench>)workspace.windowControllers.firstObject;
+}
+
 - (UDWorkspace *)openFolderAtURL:(NSURL *)url {
     UDWorkspace *workspace = [self workspaceOfFolderURL:url];
     if (workspace) {

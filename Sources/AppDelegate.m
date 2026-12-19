@@ -104,7 +104,10 @@
 }
 
 - (IBAction)newFileFromTemplate:(id)sender {
-    [UDTemplateChooserController runMenu:UDMenuNewFile prompt:@"Choose a template for your new file:" workbench:nil];
+    UDMenuEntry *chosen = [UDTemplateChooserController chooseEntryOfMenu:UDMenuNewFile prompt:@"Choose a template for your new file:"];
+    if (!chosen) return;
+    id<UDWorkbench> window = [[UDDocumentController sharedController] openEmptyWindow];
+    [[UDCommandRegistry sharedRegistry] executeCommand:chosen.command workbench:window arguments:@[]];
 }
 
 /// The project window of the folder at @a url (opened, or the one it has).

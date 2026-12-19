@@ -23,7 +23,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// window (or none).
 - (IBAction)newProject:(nullable id)sender;
 /// File › New › File from Template… (⌘N) with no project window: the
-/// file/newFile menu's entries, as VS Code's New File…, for no window.
+/// file/newFile menu's entries, as VS Code's New File…, the one chosen run
+/// in a new empty window, as VS Code's is.
 - (IBAction)newFileFromTemplate:(nullable id)sender;
 /// The project window of the folder at @a url (opened, or the one it has).
 - (nullable UDWorkspace *)openFolderAtURL:(NSURL *)url;

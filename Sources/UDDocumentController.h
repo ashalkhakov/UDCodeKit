@@ -11,6 +11,7 @@
 #import <Cocoa/Cocoa.h>
 
 @class UDWorkspace;
+@protocol UDWorkbench;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -25,6 +26,9 @@ extern NSNotificationName const UDDocumentControllerDidAddDocumentNotification;
 
 /// The project window of the folder at @a url: the one it has, else a new one.
 - (UDWorkspace *)openFolderAtURL:(NSURL *)url;
+
+/// VS Code's empty window: a window of no project and no tab, shown.
+- (id<UDWorkbench>)openEmptyWindow;
 
 /// The open project window of the folder at @a url, nil when there is none.
 - (nullable UDWorkspace *)workspaceOfFolderURL:(NSURL *)url;

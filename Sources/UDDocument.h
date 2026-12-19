@@ -42,6 +42,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// -writeToURL:ofType:error: when saving a plain (non-workspace) document.
 @property (nonatomic, readwrite, nullable) UDTextModelTextStorage *primaryTextStorage;
 
+/// VS Code's empty window: no tab to start with (the window File › New ›
+/// File from Template… makes when none is open).
+@property (nonatomic) BOOL empty;
+
 /// The project, when a folder was opened.
 @property (nonatomic, strong, nullable) UDProject *project;
 

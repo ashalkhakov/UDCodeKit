@@ -9,6 +9,7 @@
 #import <Cocoa/Cocoa.h>
 #import "UDCodeTestCase.h"
 #import "UDDocument.h"
+#import "UDDocumentWindowController.h"
 #import <UDCodeKit/UDCodeKit.h>
 
 @interface UDCommandsTests : UDCodeTestCase
@@ -24,6 +25,10 @@
     if (!_untitled) _untitled = [NSMutableArray array];
     [_untitled addObject:identifier];
 }
+@end
+
+@interface UDDocumentWindowController (CommandsTesting)
+@property (nonatomic, strong) UDEditorTabsController *editorTabs;
 @end
 
 @implementation UDCommandsTests {
@@ -157,6 +162,17 @@
     XCTAssertNotNil(workspace);
     [workspace close];
     [[NSFileManager defaultManager] removeItemAtPath:path error:NULL];
+}
+
+/// With no window, File from Template…'s entry runs in VS Code's empty
+/// window: no tab of its own, the new file's alone.
+- (void)testTheEmptyWindowHasNoTab {
+    UDDocumentWindowController *window = (UDDocumentWindowController *)[[UDDocumentController sharedController] openEmptyWindow];
+    XCTAssertTrue([window isKindOfClass:[UDDocumentWindowController class]]);
+    XCTAssertEqual(window.editorTabs.items.count, 0u);
+    [[UDCommandRegistry sharedRegistry] executeCommand:@"workbench.action.files.newUntitledFile" workbench:(id<UDWorkbench>)window arguments:@[]];
+    XCTAssertEqual(window.editorTabs.items.count, 1u);
+    [(NSDocument *)window.document close];
 }
 
 @end

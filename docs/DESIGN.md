@@ -100,7 +100,8 @@ do not work it out again.
   window a folder already has; which recent documents are projects (folders
   and workspace files still there).
 - **Does:** lets File › Open… choose folders too, as Xcode's; opens a
-  folder's window (the one it has, else a new one); notes a folder opened
+  folder's window (the one it has, else a new one), or VS Code's empty
+  window; notes a folder opened
   from Open…, Open Recent or the Finder among the recent documents; tells
   when a document is added.
 - **Collaborates with:** `UDWorkspace`, `UDProject`, `UDLanguageModeRegistry`

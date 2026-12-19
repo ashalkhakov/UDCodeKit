@@ -16,9 +16,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface UDTemplateChooserController : NSWindowController <NSOutlineViewDataSource, NSOutlineViewDelegate, NSWindowDelegate>
 
-/// VS Code's New File… run: @a menu's entries; none, nothing; one, its
-/// command run at once; else the chooser, the command chosen run, for
-/// @a workbench.
+/// The entry of @a menu to run, as VS Code's New File… finds it: none when
+/// the menu has none; its one entry; else the one chosen in the chooser
+/// (nil: cancelled).
++ (nullable UDMenuEntry *)chooseEntryOfMenu:(NSString *)menu prompt:(NSString *)prompt;
+/// That entry's command run for @a workbench.
 + (void)runMenu:(NSString *)menu prompt:(NSString *)prompt workbench:(nullable id<UDWorkbench>)workbench;
 
 /// A chooser of @a entries, @a prompt over them ("Choose a template for

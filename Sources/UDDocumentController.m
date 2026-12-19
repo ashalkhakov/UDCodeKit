@@ -32,7 +32,9 @@ NSNotificationName const UDDocumentControllerDidAddDocumentNotification = @"UDDo
     [commands registerCommand:@"vscode.open" handler:^id(id<UDWorkbench> workbench, NSArray *arguments) {
         NSURL *url = [arguments.firstObject isKindOfClass:[NSURL class]] ? arguments.firstObject : nil;
         if (!url) return nil;
-        if (workbench) [workbench showURL:url];
+        // a file package: the file it stands for; a folder: a project
+        NSURL *file = url.isFileURL ? [weakSelf documentURLForURL:url] : url;
+        if (file && workbench) [workbench showURL:file];
         else [weakSelf _openURL:url];
         return nil;
     }];

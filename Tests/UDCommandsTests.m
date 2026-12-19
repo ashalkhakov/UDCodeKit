@@ -15,12 +15,18 @@
 @interface UDCommandsTests : UDCodeTestCase
 @end
 
-/// A window that notes the untitled documents it is asked to open.
+/// A window that notes the untitled documents and the URLs it is asked to
+/// open.
 @interface UDNotingWorkbench : NSObject
 @property (nonatomic, strong) NSMutableArray<NSString *> *untitled;
+@property (nonatomic, strong) NSMutableArray<NSURL *> *shown;
 @end
 
 @implementation UDNotingWorkbench
+- (void)showURL:(NSURL *)url {
+    if (!_shown) _shown = [NSMutableArray array];
+    [_shown addObject:url];
+}
 - (void)openUntitledDocumentWithText:(NSString *)text languageMode:(NSString *)identifier {
     if (!_untitled) _untitled = [NSMutableArray array];
     [_untitled addObject:identifier];
@@ -157,6 +163,10 @@
     NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID UUID].UUIDString];
     [[NSFileManager defaultManager] createDirectoryAtPath:path withIntermediateDirectories:YES attributes:nil error:NULL];
     NSURL *folder = [NSURL fileURLWithPath:path];
+    NSURL *file = [folder URLByAppendingPathComponent:@"notes.txt"];
+    [@"" writeToURL:file atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    [commands executeCommand:@"vscode.open" workbench:(id<UDWorkbench>)workbench arguments:@[ file ]];
+    XCTAssertEqualObjects(workbench.shown, @[ file ], @"vscode.open: a file in the window");
     [commands executeCommand:@"vscode.openFolder" workbench:nil arguments:@[ folder ]];
     UDWorkspace *workspace = [documents workspaceOfFolderURL:folder];
     XCTAssertNotNil(workspace);

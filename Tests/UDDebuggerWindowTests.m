@@ -328,6 +328,15 @@ static NSString * const UDProgram =
     XCTAssertEqualObjects(session.selectedFrame.path, _program);
 }
 
+- (void)testQuittingStopsWhatIsBeingDebugged {
+    [self runToTheBreakpointAtLine:3];
+    UDDebugSession *session = _controller.debugSession;
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSApplicationWillTerminateNotification object:nil];
+    XCTAssertFalse(session.canStop, @"asked to disconnect at once, its debuggee with it");
+    UDRunUntil(session.state == UDDebugSessionStateEnded, 5);
+    XCTAssertEqual(session.state, UDDebugSessionStateEnded);
+}
+
 - (void)testSteppingChoosingFramesEvaluatingAndStopping {
     [self runToTheBreakpointAtLine:3];
     UDDebugSession *session = _controller.debugSession;

@@ -258,6 +258,8 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [self _putView:_debugArea.view inHost:_debugAreaHost];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_debugSessionsDidChange:)
                                                  name:UDBreakpointStoreDidChangeSessionsNotification object:_breakpoints];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_applicationWillTerminate:)
+                                                 name:NSApplicationWillTerminateNotification object:nil];
     _debugSplit.flexiblePaneIndex = 0;
     _debugSplit.minimumThicknesses = @[@200, @120];
     _debugSplit.defaultThicknesses = @[@0, @220];
@@ -729,6 +731,12 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 
 /// A session started or ended, or another is focused: the debug area shows
 /// the focused one; each one's state shows in the activity.
+/// As VS Code's sessions at shutdown: each running one is told to
+/// disconnect (a launched debuggee with it), not waited for.
+- (void)_applicationWillTerminate:(NSNotification *)note {
+    for (UDDebugSession *session in _breakpoints.sessions) [session stop];
+}
+
 - (void)_debugSessionsDidChange:(NSNotification *)note {
     UDDebugSession *focused = _breakpoints.focusedSession;
     if (_debugArea.session != focused) _debugArea.session = focused;

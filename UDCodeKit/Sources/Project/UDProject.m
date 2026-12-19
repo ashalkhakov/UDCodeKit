@@ -192,12 +192,24 @@ static NSString *UDStringOrNil(id value);
 - (UDTestCatalog *)testCatalog {
     UDTestCatalog *catalog = [[UDTestCatalog alloc] init];
     NSMutableArray<UDTestRunner *> *runners = [NSMutableArray array];
-    [runners addObjectsFromArray:self.buildSystem.testRunners ?: @[]];
+    // every build system's of its schemes, as VS Code's test controllers are all there
+    // whatever is launched: the chosen scheme's first
+    NSMutableArray<UDBuildSystem *> *systems = [NSMutableArray array];
+    if (self.buildSystem) [systems addObject:self.buildSystem];
+    for (UDScheme *scheme in self.schemes) {
+        if (scheme.buildSystem && [systems indexOfObjectIdenticalTo:scheme.buildSystem] == NSNotFound) [systems addObject:scheme.buildSystem];
+    }
+    for (UDBuildSystem *system in systems) [runners addObjectsFromArray:system.testRunners ?: @[]];
     for (id<UDExtension> extension in [UDLanguageModeRegistry sharedRegistry].extensions) {
         if ([extension respondsToSelector:@selector(testRunnersForProject:)]) {
             [runners addObjectsFromArray:[extension testRunnersForProject:self] ?: @[]];
         }
     }
+    // those that run their tests before those that only list them
+    NSIndexSet *listing = [runners indexesOfObjectsPassingTest:^BOOL(UDTestRunner *runner, NSUInteger index, BOOL *stop) { return runner.listsOnly; }];
+    NSArray *listers = [runners objectsAtIndexes:listing];
+    [runners removeObjectsAtIndexes:listing];
+    [runners addObjectsFromArray:listers];
     [runners addObject:[[UDCommandTestRunner alloc] initWithProject:self]];
     for (UDTestRunner *runner in runners) [runner addTestsToCatalog:catalog];
     catalog.runners = runners;

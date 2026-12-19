@@ -18,4 +18,8 @@
     return [suite.kind isEqualToString:UDTestKindXCTest];
 }
 
+- (BOOL)listsOnly {
+    return YES;
+}
+
 @end

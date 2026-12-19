@@ -31,6 +31,10 @@
     return NO;
 }
 
+- (BOOL)listsOnly {
+    return NO;
+}
+
 - (BOOL)runsAlone {
     return NO;
 }

@@ -221,9 +221,12 @@ do not work it out again.
   (its runners read it).
 - **Does:** makes the command running some tests, or the plan debugging
   them, out of their runners'.
-- **Collaborates with:** `UDTestRunner`s (CFamily's find XCTest cases in
-  the sources, `.h` included for a superclass between, and read xcodebuild's
-  and xctest's output).
+- **Collaborates with:** `UDTestRunner`s, which `UDProject` gives it: those
+  of every build system its schemes have (the chosen scheme's first, as
+  VS Code's test controllers are all there whatever is launched), then the
+  extensions', those that only list tests (`listsOnly`) after those that
+  run them. CFamily's find XCTest cases in the sources, `.h` included for a
+  superclass between, and read xcodebuild's and xctest's output.
 
 ### Editor test marks (`UDCodeEditorViewController`, `UDLineNumberGutterView`)
 - **Know:** the catalog whose tests of its file the gutter marks.

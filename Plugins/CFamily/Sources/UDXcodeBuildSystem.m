@@ -651,8 +651,10 @@ static NSString *UDExpandedFolderMacros(NSString *value, NSString *folder) {
             if ([self.tool isEqualToString:@"xcodebuild"]) [arguments addObject:@"-alltargets"];
             NSString *output = [project outputOf:tool arguments:arguments timeout:120] ?: @"";
             XCScheme *scheme = [self _defaultScheme].xcodeScheme;
+            // the scheme's build and test actions: its test targets in the products folder it builds them in
+            NSArray *actions = [self.tool isEqualToString:@"xcodebuild"] ? @[ @"-showBuildSettings", @"build", @"test" ] : @[ @"-showBuildSettings" ];
             NSString *schemeSettings = scheme ? [project outputOf:tool arguments:[[self argumentsOfScheme:scheme configuration:scheme.launchConfiguration]
-                                                                                   arrayByAddingObject:@"-showBuildSettings"] timeout:120] : nil;
+                                                                                   arrayByAddingObjectsFromArray:actions] timeout:120] : nil;
 #ifdef GNUSTEP
             NSArray *base = [UDGNUstepMakeBuildSystem compileFlagsForShell:project.shell];
 #else
@@ -752,6 +754,8 @@ static NSString *UDSearchFolder(NSString *word, NSString *folder) {
         [flags addObjectsFromArray:@[ @"-isystem", UDSearchFolder(path, folder) ]];
     for (NSString *path in UDSettingWords(settings, @"FRAMEWORK_SEARCH_PATHS"))
         [flags addObject:[@"-F" stringByAppendingString:UDSearchFolder(path, folder)]];
+    for (NSString *path in UDSettingWords(settings, @"SYSTEM_FRAMEWORK_SEARCH_PATHS"))
+        [flags addObjectsFromArray:@[ @"-iframework", UDSearchFolder(path, folder) ]];
     NSString *prefix = settings[@"GCC_PREFIX_HEADER"];
     if (prefix.length && [prefix rangeOfString:@"$("].location == NSNotFound)
         [flags addObjectsFromArray:@[ @"-include", UDSearchFolder(prefix, folder) ]];

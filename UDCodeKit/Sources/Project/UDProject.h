@@ -121,8 +121,9 @@ UDCODEKIT_EXPORT NSString * const UDShellDefaultsKey;
 /// nil when nothing says.
 @property (nonatomic, readonly, copy, nullable) NSString *testCommand;
 
-/// Its tests: what its build system's runners and the extensions' find,
-/// each suite with its runner; and the project's test command
+/// Its tests: what the runners of its schemes' build systems (the chosen
+/// scheme's first, those that only list tests last) and the extensions'
+/// find, each suite with its runner; and the project's test command
 /// (UDCommandTestRunner), run when no runner runs anything.
 - (UDTestCatalog *)testCatalog;
 

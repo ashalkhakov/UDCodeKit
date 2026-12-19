@@ -155,7 +155,13 @@ each kind by the tool that runs it:
 | an Xcode project's (its scheme's test targets: the Test navigator shows theirs, as Xcode's does) | the sources' `XCTestCase`s | `xcodebuild -scheme <it> test`, in its test action's configuration (`buildtool test`) | `-only-testing:Target/Suite/test`, the target the one a folder of the test's path is named after (Xcode's layout), else the first | built for testing, the debugger waiting for the test host (or `xctest`), then `test-without-building`; with `buildtool`, `build`, then `xctest` under the debugger; for a test host, the debugger waiting for it and `xctest -host-debuggable -host` (the stack's), which lets it attach where Linux lets a debugger trace only what it started |
 | CMake's (`add_test`, GoogleTest's discovered ones among them) | `ctest --show-only=json-v1`, in the build folder (CMake Tools' `cmake.buildDirectory`, else `build/`) | `ctest` | `ctest -R '^(a\|b)$'` | one test's command, in its folder |
 | GoogleTest executables, found as C++ TestMate finds them (its `testMate.cpp.test.executables` glob, else its default, `{build,out}/**/*test*`) | each asked (`--help`, `--gtest_list_tests`) | each, in its folder | `--gtest_filter=Suite.Test` | the executable, as TestMate's `testMate.cpp.debug.configTemplate` says if there is one |
-| an extension's (Objective-J's OJUnit tests, ObjJKit) | as its test runner finds them | its command | its command's | as its runner says: Objective-J's under Node, which waits on a port for the extension's debugger to attach |
+| an extension's (Objective-J's OJUnit tests, ObjJKit: the folder's project's, or those of the projects in its folders) | as its test runner finds them | its command | its command's | as its runner says: Objective-J's under Node, which waits on a port for the extension's debugger to attach |
+
+A folder's tests are all there whichever scheme is chosen, as VS Code's
+are whatever is launched: in a server's folder with an Xcode project and
+Cappuccino applications, the XCTests run with the Xcode project's scheme
+and the applications' OJUnit tests with ojtest, while one application is
+the scheme.
 
 When none of these runs anything, tasks.json's default `"test"` task, the
 settings' own `"test"` command, or a Makefile's `check` (or `test`) target

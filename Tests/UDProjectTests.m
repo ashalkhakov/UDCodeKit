@@ -311,24 +311,32 @@ static Class UDPluginClass(NSString *name) {
                        @"    BUILT_PRODUCTS_DIR = /d/Build/Products/Debug\n"
                        @"    FRAMEWORK_SEARCH_PATHS = /d/Build/Products/Debug\n\n"
                        @"Build settings for action build and target Kit:\n"
+                       @"    BUILT_PRODUCTS_DIR = /d/Build/Products/Debug\n\n"
+                       @"Build settings for action test and target NotesTests:\n"
                        @"    BUILT_PRODUCTS_DIR = /d/Build/Products/Debug\n";
     NSString *all = @"Build settings for action build and target Notes:\n"
                     @"    BUILT_PRODUCTS_DIR = /p/build/Debug\n"
                     @"    FRAMEWORK_SEARCH_PATHS = /p/build/Debug\n\n"
                     @"Build settings for action build and target Notes-iOS:\n"
-                    @"    BUILT_PRODUCTS_DIR = /p/build/Debug-iphoneos\n";
+                    @"    BUILT_PRODUCTS_DIR = /p/build/Debug-iphoneos\n\n"
+                    @"Build settings for action build and target NotesTests:\n"
+                    @"    BUILT_PRODUCTS_DIR = /p/build/Debug\n";
     NSArray<NSDictionary *> *targets = [UDPlugin(UDXcodeBuildSystem) targetsOfSchemeSettings:scheme allTargetsSettings:all];
-    XCTAssertEqualObjects([targets valueForKey:@"TARGET_NAME"], (@[ @"Notes", @"Kit", @"Notes-iOS" ]));
+    XCTAssertEqualObjects([targets valueForKey:@"TARGET_NAME"], (@[ @"Notes", @"Kit", @"NotesTests", @"Notes-iOS" ]),
+                          @"the scheme's test target where its test action builds it");
     XCTAssertEqualObjects(targets[0][@"FRAMEWORK_SEARCH_PATHS"], @"/d/Build/Products/Debug", @"the scheme's");
-    XCTAssertEqualObjects(targets[2][@"BUILT_PRODUCTS_DIR"], @"/d/Build/Products/Debug", @"built where the scheme builds");
+    XCTAssertEqualObjects(targets[3][@"BUILT_PRODUCTS_DIR"], @"/d/Build/Products/Debug", @"built where the scheme builds");
     XCTAssertEqualObjects([[UDPlugin(UDXcodeBuildSystem) targetsOfSchemeSettings:@"" allTargetsSettings:all] valueForKey:@"TARGET_NAME"],
-                          (@[ @"Notes", @"Notes-iOS" ]), @"no scheme: every target's");
+                          (@[ @"Notes", @"Notes-iOS", @"NotesTests" ]), @"no scheme: every target's");
 
     NSString *products = UDRealPath(_folder);
     NSArray *flags = [UDPlugin(UDXcodeBuildSystem) flagsOfTarget:@{ @"BUILT_PRODUCTS_DIR": products } headerFolders:@[]
                                                        baseFlags:@[] folder:products];
     XCTAssertEqualObjects(flags, (@[ [@"-I" stringByAppendingString:[products stringByAppendingPathComponent:@"include"]],
                                      [@"-F" stringByAppendingString:products] ]), @"as Xcode adds them");
+    flags = [UDPlugin(UDXcodeBuildSystem) flagsOfTarget:@{ @"SYSTEM_FRAMEWORK_SEARCH_PATHS": @" /x/Developer/Library/Frameworks" } headerFolders:@[]
+                                              baseFlags:@[] folder:products];
+    XCTAssertEqualObjects(flags, (@[ @"-iframework", @"/x/Developer/Library/Frameworks" ]), @"a test target's XCTest");
 #if !(defined(GNUSTEP) && defined(_WIN32))
     [self writeXcodeProjectOfAppAndTests];
     UDProject *project = self.project;
@@ -2216,6 +2224,26 @@ static Class UDPluginClass(NSString *name) {
     UDRunUntil(!controller.buildRunner.running, 600);
     XCTAssertTrue(catalog.passedCount + catalog.failedCount > 0, @"%@", controller.buildRunner.output);
     XCTAssertEqual(catalog.passedCount + catalog.failedCount, catalog.allTests.count, @"each marked: %@", controller.activityText);
+#ifdef __APPLE__
+    // the editor's flags for a test's file, as clangd gets them, compile it (XCTest, the scheme's products)
+    NSDictionary *compile = [(UDXcodeBuildSystem *)controller.project.buildSystem compileCommands][UDRealPath(catalog.allTests.firstObject.path)];
+    NSMutableArray<NSString *> *syntax = [compile[@"compilationCommand"] mutableCopy];
+    XCTAssertNotNil(syntax, @"%@ has a compile command", catalog.allTests.firstObject.path);
+    if (syntax) {
+        [syntax replaceObjectAtIndex:[syntax indexOfObject:@"-c"] withObject:@"-fsyntax-only"];
+        NSTask *clang = [[NSTask alloc] init];
+        clang.launchPath = @"/usr/bin/xcrun";
+        clang.arguments = syntax;
+        clang.currentDirectoryPath = compile[@"workingDirectory"];
+        NSPipe *said = [NSPipe pipe];
+        clang.standardError = said;
+        clang.standardOutput = [NSFileHandle fileHandleWithNullDevice];
+        [clang launch];
+        NSData *errors = [said.fileHandleForReading readDataToEndOfFile];
+        [clang waitUntilExit];
+        XCTAssertEqual(clang.terminationStatus, 0, @"%@", [[NSString alloc] initWithData:errors encoding:NSUTF8StringEncoding]);
+    }
+#endif
     UDTest *one = catalog.allTests.firstObject;
     UDTest *other = catalog.allTests.lastObject;
     [catalog resetTests:nil];
@@ -2755,6 +2783,31 @@ static Class UDPluginClass(NSString *name) {
 #endif
 }
 
+
+/// A folder with an Xcode project and a Makefile: its XCTests are run by
+/// xcodebuild, one alone, whichever scheme is chosen (VS Code's test
+/// controllers, there whatever is launched); the Makefile's runner, which
+/// only lists them, does not take them.
+- (void)testAnXcodeProjectsTestsRunWhicheverSchemeIsChosen {
+#if !(defined(GNUSTEP) && defined(_WIN32))
+    [self writeXcodeProjectOfAppAndTests];
+    [self write:@"all:\n\ttrue\ncheck:\n\ttrue\n" to:@"Makefile"];
+    UDProject *project = self.project;
+    UDScheme *other = nil;
+    for (UDScheme *scheme in project.schemes) {
+        if (![scheme.buildSystem isKindOfClass:UDPlugin(UDXcodeBuildSystem)]) other = scheme;
+    }
+    XCTAssertNotNil(other, @"the Makefile's scheme: %@", [project.schemes valueForKey:@"identifier"]);
+    project.preferredSchemeIdentifier = other.identifier;
+    XCTAssertFalse([project.buildSystem isKindOfClass:UDPlugin(UDXcodeBuildSystem)]);
+    UDTestCatalog *catalog = project.testCatalog;
+    UDTest *test = catalog.allTests.firstObject;
+    XCTAssertNotNil(test);
+    XCTAssertEqualObjects(NSStringFromClass([[catalog runnerOfSuite:test.suite] class]), @"UDXcodeTestRunner");
+    NSString *command = [catalog commandRunningTests:@[ test ]];
+    XCTAssertTrue([command containsString:@" -scheme CalcApp "] && [command containsString:@" -only-testing:"], @"%@", command);
+#endif
+}
 
 // ---------------------------------------------------------------------------
 // MARK: - Edit Scheme

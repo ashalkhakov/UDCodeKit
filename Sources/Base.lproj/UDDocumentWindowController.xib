@@ -39,6 +39,7 @@
                 <outlet property="inspectorLineEndings" destination="WS-insp-eol" id="WS-o-insp-eol"/>
                 <outlet property="schemePopUp" destination="TB-scheme-popup" id="TB-o-scheme"/>
                 <outlet property="schemeActionsMenu" destination="TB-scheme-actions" id="TB-o-scheme-actions"/>
+                <outlet property="compareMenu" destination="WS-compare-menu" id="WS-o-compare-menu"/>
                 <outlet property="activityLabel" destination="TB-activity-label" id="TB-o-activity"/>
             </connections>
         </customObject>
@@ -49,6 +50,20 @@
                 <menuItem title="Edit Scheme…" id="TB-edit-scheme">
                     <connections>
                         <action selector="editScheme:" target="-1" id="TB-edit-scheme-a"/>
+                    </connections>
+                </menuItem>
+            </items>
+        </menu>
+        <menu title="Compare" id="WS-compare-menu" userLabel="Compare">
+            <items>
+                <menuItem title="Select for Compare" id="WS-select-compare">
+                    <connections>
+                        <action selector="selectForCompare:" target="-2" id="WS-select-compare-a"/>
+                    </connections>
+                </menuItem>
+                <menuItem title="Compare with Selected" id="WS-compare-selected">
+                    <connections>
+                        <action selector="compareWithSelected:" target="-2" id="WS-compare-selected-a"/>
                     </connections>
                 </menuItem>
             </items>

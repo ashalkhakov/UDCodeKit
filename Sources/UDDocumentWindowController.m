@@ -56,6 +56,9 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 @property (nonatomic, weak) IBOutlet NSPopUpButton      *schemePopUp;
 /// What the scheme pop-up ends with, under its schemes (Edit Scheme…).
 @property (nonatomic, strong) IBOutlet NSMenu           *schemeActionsMenu;
+/// The file navigator's Select for Compare and Compare with Selected, copied
+/// for the file right-clicked.
+@property (nonatomic, strong) IBOutlet NSMenu           *compareMenu;
 @property (nonatomic, weak) IBOutlet NSTextField        *activityLabel;
 @property (nonatomic, strong, readwrite) UDSearchResultsViewController *searchResults;
 @property (nonatomic, strong, readwrite, nullable) UDOpenQuicklyController *openQuickly;
@@ -2349,11 +2352,11 @@ static NSString *UDExtensionOfName(NSString *name) {
 
 /// The file navigator's Select for Compare, then Compare with Selected: the
 /// one selected first on the left, both editable (VS Code's Explorer).
-- (void)_selectForCompare:(NSMenuItem *)sender {
+- (IBAction)selectForCompare:(NSMenuItem *)sender {
     self.selectedForCompare = sender.representedObject;
 }
 
-- (void)_compareWithSelected:(NSMenuItem *)sender {
+- (IBAction)compareWithSelected:(NSMenuItem *)sender {
     NSURL *originalURL = self.selectedForCompare, *modifiedURL = sender.representedObject;
     if (!originalURL || !modifiedURL) return;
     UDCodeDocument *original = [self _documentOpeningURL:originalURL], *modified = [self _documentOpeningURL:modifiedURL];
@@ -2376,15 +2379,12 @@ static NSString *UDExtensionOfName(NSString *name) {
 - (NSArray<NSMenuItem *> *)fileNavigator:(UDFileNavigatorViewController *)navigator menuItemsForURL:(NSURL *)url {
     BOOL folder = NO;
     if (![[NSFileManager defaultManager] fileExistsAtPath:url.path isDirectory:&folder] || folder) return @[];
-    NSMenuItem *select = [[NSMenuItem alloc] initWithTitle:@"Select for Compare" action:@selector(_selectForCompare:) keyEquivalent:@""];
-    select.target = self;
+    NSMenuItem *select = [[_compareMenu itemAtIndex:0] copy];
     select.representedObject = url;
     NSMutableArray<NSMenuItem *> *items = [NSMutableArray arrayWithObject:select];
     if (self.selectedForCompare && ![self.selectedForCompare isEqual:url]) {
-        NSMenuItem *compare = [[NSMenuItem alloc]
-            initWithTitle:[NSString stringWithFormat:@"Compare with “%@”", self.selectedForCompare.lastPathComponent]
-                   action:@selector(_compareWithSelected:) keyEquivalent:@""];
-        compare.target = self;
+        NSMenuItem *compare = [[_compareMenu itemAtIndex:1] copy];
+        compare.title = [NSString stringWithFormat:@"Compare with “%@”", self.selectedForCompare.lastPathComponent];
         compare.representedObject = url;
         [items addObject:compare];
     }

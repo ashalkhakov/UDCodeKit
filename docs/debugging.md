@@ -297,7 +297,7 @@ unsuccessfully.
 
 ## UDCode
 
-Debug > Run (⌘R) debugs the selected file (saved: the adapter reads it from
+Product > Run (⌘R) debugs the selected file (saved: the adapter reads it from
 disk) with its language's adapter, or with the demo adapter: UDCode itself,
 started as `UDCode --debug-adapter`, which "runs" a text file a line at a
 time — each line a statement, `print …` lines printing, `throw …` and
@@ -310,5 +310,5 @@ gotoTargets, the clipboard context, stepping back. `--without=a,b` after the
 option leaves those capabilities out. The tests use the same adapter, in
 their own process over pipes and as a process. Its breakpoints, watch
 expressions and filters are kept in the user defaults by the workspace's
-path; View > Breakpoints (⌘8) shows the breakpoint navigator, Debug > Run to
-Cursor (⌃⌘C), Jump to Cursor and Step Back are in the Debug menu.
+path; View > Navigators > Breakpoints (⌘8) shows the breakpoint navigator, and Debug > Continue To
+Current Line (⌃⌘C), Jump to Cursor and Step Back are in the Debug menu.

@@ -32,6 +32,16 @@ our own under the same names, from `scripts/draw-gnustep-images.swift` into
 `Images/GNUstep/`. A segment's image in a XIB needs the gnustep-patches stack
 with `xib-segment-image`.
 
+## The menus
+
+Xcode 26's, in its order (UDCode, File, Edit, View, Find, Navigate, Editor,
+Product, Debug, Integrate, Window, Help), with its titles and its keys. What
+Xcode has and UDCode can't do (Profile, Analyze, Archive, Packages,
+Playgrounds, Devices, Organizer, Xcode Cloud) is left out. UDCode's own
+commands stand where Xcode keeps their kind: the launch configurations under
+Product › Scheme, Run Task and Run Without Debugging under Product › Perform
+Action, Extensions… in the UDCode menu.
+
 ## On a Linux without build tools (Bazzite, SteamOS)
 
 An immutable system has no compiler to install, by design; it has Distrobox
@@ -67,7 +77,7 @@ DAP); the box is privileged, as Distrobox makes them, so lldb launches there.
 
 ## Opening a project
 
-File › Open Folder… (⌥⌘O) opens a folder as a project. Its files are in the
+File › Open Folder… opens a folder as a project. Its files are in the
 navigator's Files tab, folders first, hidden files left out; a click opens one.
 ⌘S saves the tab's file, and Build saves every edited one first.
 
@@ -84,7 +94,7 @@ chosen, which is kept with the folder. Until one is chosen, the first that
 runs something is in effect: in SimpleNotes, its Xcode scheme, not its
 `Makefile.apple`. The folder's settings (below) override what a scheme says.
 
-Debug › Edit Scheme… (⌘<, and the scheme pop-up's last item) is Xcode's
+Product › Scheme › Edit Scheme… (⌘<, and the scheme pop-up's last item) is Xcode's
 scheme editor for the chosen scheme's Run. On the left, Run, and its
 Pre-actions where the scheme has them (a Cappuccino page's server, the one
 Run Script that runs alongside it). Run's Info says what runs: the
@@ -108,7 +118,7 @@ settings (below), which only that scheme takes; a page's, in its folder's
 | `Makefile` | both | one | `make` | asked |
 | `CMakeLists.txt` | both | one | `cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build` (`-G Ninja` where there is no make) | asked |
 
-"Asked": the first Run opens Debug › Project Settings…, where the program is
+"Asked": the first Run opens File › Project Settings…, where the program is
 named once.
 
 In a folder with an `.xcodeproj`, the project navigator (the first tab)
@@ -134,11 +144,11 @@ settings can say otherwise.
 
 | | | |
 |---|---|---|
-| Debug › Build | ⌘B | the build command; its log in the navigator's Build tab, its errors and warnings in Issues (and in the open file's editor) |
-| Debug › Clean | ⇧⌘K | the clean command |
-| Debug › Run | ⌘R | builds, then runs the program under the debugger: breakpoints, stepping, threads, variables, the console |
-| Debug › Run Without Debugging | ⌃⌘R | builds, then runs it, its output in the console |
-| Debug › Stop | ⌘. | stops the build, or the program |
+| Product › Build | ⌘B | the build command; its log in the navigator's Build tab, its errors and warnings in Issues (and in the open file's editor) |
+| Product › Clean Build Folder | ⇧⌘K | the clean command |
+| Product › Run | ⌘R | builds, then runs the program under the debugger: breakpoints, stepping, threads, variables, the console |
+| Product › Perform Action › Run Without Debugging | ⌃⌘R | builds, then runs it, its output in the console |
+| Product › Stop | ⌘. | stops the build, or the program |
 
 The debugger is lldb-dap on macOS and gdb on Linux, each falling back on the
 other. lldb can't launch a program where address randomization can't be
@@ -146,7 +156,7 @@ turned off, a container among them.
 
 ## Tests
 
-Debug › Test (⌘U) runs the project's tests, as Xcode's Product › Test does,
+Product › Test (⌘U) runs the project's tests, as Xcode's does,
 each kind by the tool that runs it:
 
 | Tests | Found | Run | One alone | Debugged |
@@ -190,8 +200,8 @@ A folder with `.vscode/tasks.json` and `.vscode/launch.json` works as it is,
 read as VS Code reads them (comments and trailing commas included):
 
 - **Build** runs the default build task (`"group": { "kind": "build",
-  "isDefault": true }`), what it `dependsOn` first; Debug › Run Task runs any.
-- **Run** uses the launch configuration chosen in Debug › Launch
+  "isDefault": true }`), what it `dependsOn` first; Product › Perform Action › Run Task runs any.
+- **Run** uses the launch configuration chosen in Product › Scheme › Launch
   Configuration (launch.json's first until one is chosen): its
   `preLaunchTask`, then its `program`, `args`, `cwd` and `env` (or the C/C++
   extension's `environment`). `"lldb"`, `"lldb-dap"` and `"cppdbg"` with
@@ -211,12 +221,12 @@ As in Xcode, with the language server doing the work:
 
 | | | |
 |---|---|---|
-| Navigate › Open Quickly… | ⇧⌘O | a file by the letters of its name (ripgrep's list, so `.gitignore`'s files are left out), or a symbol (`workspace/symbol`) |
+| File › Open Quickly… | ⇧⌘O | a file by the letters of its name (ripgrep's list, so `.gitignore`'s files are left out), or a symbol (`workspace/symbol`) |
 | Navigate › Jump to Definition | ⌃⌘J | where the symbol at the caret is defined |
-| Navigate › Find References | ⇧⌃⌘F | everywhere it is used, in the Find navigator |
-| Edit › Find › Find in Workspace… | ⇧⌘F | the folder's files searched (ripgrep, else grep), the matches by file in the Find navigator (⌘3) |
-| Editor › Rename Symbol | ⌃⌘E | edited where it stands, as in Xcode: every place it is in the file changes as you type; Return, and the other files change too (open ones through their editors, the others on disk); Escape puts it back |
-| Editor › Format Document | ⌃⇧I | the server's formatting (clangd follows the project's `.clang-format`) |
+| Find › Find Selected Symbol in Workspace | ⇧⌃⌘F | everywhere it is used, in the Find navigator |
+| Find › Find in Workspace… | ⇧⌘F | the folder's files searched (ripgrep, else grep), the matches by file in the Find navigator (⌘4) |
+| Editor › Refactor › Rename… | ⌃⌘E | edited where it stands, as in Xcode: every place it is in the file changes as you type; Return, and the other files change too (open ones through their editors, the others on disk); Escape puts it back |
+| Editor › Structure › Format File | ⌃⇧I | the server's formatting (clangd follows the project's `.clang-format`) |
 | Editor › Change Language Mode… | ⌘K M | VS Code's language pick (also the inspector's Language): a language for the document until it closes, Auto Detect for its file's own, or Configure File Association to set `files.associations` for its extension (in the folder's `.vscode/settings.json` if that has it, else in yours) |
 | Editor › Fix Issue at Cursor | ⌃⌥⌘F | the caret's issue and the server's fixes for it (then its refactorings), in a Fix-its panel at the issue, as Xcode's: Return or a click applies one, the arrows choose, Escape puts it away |
 
@@ -231,7 +241,7 @@ in the file, the places it is assigned to in a warmer colour.
 
 ## The terminal
 
-View › Terminal (⌃`) opens a shell in the bottom area: the switch at the
+View › Debug Area › Terminal (⌃`) opens a shell in the bottom area: the switch at the
 right of its bar goes between the debugger's variables and console, the
 terminal, and what extensions show there (a SQL document's results). The shell is your login shell (`$SHELL`), in the project's folder;
 on GNUstep it gets the build's environment (GNUstep.sh's), so `make` there
@@ -251,7 +261,7 @@ servers are told.
 
 ## Settings
 
-What can't be guessed is set in Debug › Project Settings…, or in the folder's
+What can't be guessed is set in File › Project Settings…, or in the folder's
 `.udcode/settings.json`, which goes with the project. One file serves both
 systems: a `"macos"` or `"gnustep"` section overrides the rest on that system,
 as VS Code's `launch.json` has `"osx"` and `"linux"`. Project Settings writes

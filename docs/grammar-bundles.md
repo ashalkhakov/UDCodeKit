@@ -119,7 +119,7 @@ output, framed as LSP is; the host starts one per debugging session. See
 [debugging.md](debugging.md).
 
 A mode with a preview (Markdown's) gets a Source | Preview switch at the tab
-bar's right, and View › Show Preview (⌥⌘↩): the editor shows the rendering in
+bar's right, and Editor › Show Preview (⌥⌘↩): the editor shows the rendering in
 place of the text, in the same tab, and renders again a moment after each
 edit. Markdown's renders its own parse of the text (`UDMarkdownRenderer`), so
 a preview is plain AppKit text, the same on GNUstep.

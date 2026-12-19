@@ -11,7 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface AppDelegate : NSObject <NSApplicationDelegate, NSMenuDelegate>
 
-/// UDCode > Preferences…: the window of what the user chooses for every project.
+/// UDCode > Settings…: the window of what the user chooses for every project.
 - (IBAction)showPreferences:(nullable id)sender;
 /// UDCode > Extensions…: those built in and installed (VS Code's Extensions view).
 - (IBAction)showExtensions:(nullable id)sender;

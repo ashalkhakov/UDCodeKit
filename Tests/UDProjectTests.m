@@ -1352,7 +1352,7 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertEqualObjects([model getValue], @"one 2\n3\n");
 }
 
-/// Edit > Find > Find in Workspace: the folder's files searched, the
+/// Find > Find in Workspace: the folder's files searched, the
 /// matches by file in the Find navigator; one chosen, its place shown.
 - (void)testFindInWorkspaceShowsWhereTheTextIs {
     [self write:@"nothing here\nthe Needle is here\n" to:@"Sources/one.txt"];
@@ -1567,7 +1567,7 @@ static Class UDPluginClass(NSString *name) {
 }
 
 
-/// View > Terminal: a shell in the bottom area, in the project's folder.
+/// View > Debug Area > Terminal: a shell in the bottom area, in the project's folder.
 - (void)testTheTerminalOpensInTheProjectsFolder {
     UDWorkspace *workspace = nil;
     UDDocumentWindowController *controller = [self openProject:&workspace];
@@ -1874,7 +1874,7 @@ static Class UDPluginClass(NSString *name) {
 }
 
 /// A GNUstep project's tests, written as UDCalc's are (an XCTest bundle in a
-/// folder of its own): Debug › Test builds and runs them, the Test navigator
+/// folder of its own): Product › Test builds and runs them, the Test navigator
 /// marks each, a failure is an issue at its line; one test runs alone.
 - (void)testTestsRunFromTheWindow {
 #ifdef GNUSTEP
@@ -3027,7 +3027,7 @@ static Class UDPluginClass(NSString *name) {
     [[NSFileManager defaultManager] removeItemAtPath:[_folder stringByAppendingPathComponent:@"Toolfile"] error:NULL];
 }
 
-/// Debug › Edit Scheme…: the chosen scheme's sheet, its XIB's views
+/// Product › Scheme › Edit Scheme…: the chosen scheme's sheet, its XIB's views
 /// connected; an argument and a variable added; Close saves them.
 - (void)testEditSchemeEditsTheChosenScheme {
     [self writeCProjectWith:@"int main(void) { return 0; }\n"];

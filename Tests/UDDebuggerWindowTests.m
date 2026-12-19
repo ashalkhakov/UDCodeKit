@@ -4,7 +4,7 @@
 //  The debugger in the workspace window, driven through its own views: the
 //  XIBs (the debug navigator, the debug bar, the debug area); breakpoints
 //  set, disabled and removed with clicks in the gutter, and drawn there;
-//  Debug > Run with the demo adapter (UDCode itself, as a process), its stop
+//  Product > Run with the demo adapter (UDCode itself, as a process), its stop
 //  shown in the navigator, the bar, the gutter, the variables and the
 //  console; stepping from the bar, choosing a frame in the navigator,
 //  evaluating in the console, stopping; and a frame in a file that is not
@@ -258,7 +258,7 @@ static NSString * const UDProgram =
     [self clickGutterAt:[self pointOfLine:3] releasingAt:off];
     XCTAssertNil([store breakpointAtLine:3 inFile:_program]);
 
-    // Debug > Toggle Breakpoint, at the caret's line.
+    // Debug > Breakpoints > Create Breakpoint at Current Line, at the caret's line.
     UDDiagnosticTextView *textView = [self editor].textView;
     textView.selectedRange = NSMakeRange([UDProgram rangeOfString:@"fourth"].location + 2, 0);
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"" action:@selector(toggleBreakpoint:) keyEquivalent:@""];

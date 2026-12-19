@@ -145,7 +145,7 @@ FOUNDATION_EXPORT NSNotificationName const UDCodeEditorPreviewDidChangeNotificat
 - (void)testsDidChange;
 @property (nonatomic, weak, nullable) id<UDCodeEditorTestDelegate> testDelegate;
 
-/// Debug > Toggle Breakpoint (⌘\): a breakpoint at the caret's line, added
+/// Debug > Breakpoints > Create Breakpoint at Current Line (⌘\): a breakpoint at the caret's line, added
 /// or removed.
 - (IBAction)toggleBreakpoint:(nullable id)sender;
 
@@ -189,7 +189,7 @@ FOUNDATION_EXPORT NSNotificationName const UDCodeEditorPreviewDidChangeNotificat
 /// The preview's text view, once shown.
 @property (nonatomic, readonly, nullable) NSTextView *previewTextView;
 
-/// View > Show Preview (⌥⌘↩): Preview, or the text again.
+/// Editor > Show Preview (⌥⌘↩): Preview, or the text again.
 - (IBAction)togglePreview:(nullable id)sender;
 
 /// Opens the preview's links: other files (another Markdown file, read or

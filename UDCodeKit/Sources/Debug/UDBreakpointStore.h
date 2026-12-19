@@ -117,7 +117,7 @@ UDCODEKIT_EXPORT NSString * const UDInstructionPointerDecorationOwner;
 /// A click in the gutter, as Xcode's: no breakpoint there, one is added;
 /// one there is disabled, or enabled again.
 - (void)clickBreakpointAtLine:(NSInteger)line inFile:(NSString *)path;
-/// Debug > Toggle Breakpoint (⌘\): added, or removed.
+/// Debug > Breakpoints > Create Breakpoint at Current Line (⌘\): added, or removed.
 - (void)toggleBreakpointAtLine:(NSInteger)line inFile:(NSString *)path;
 
 /// @a path's breakpoints follow @a textModel's edits from now on (the

@@ -532,7 +532,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 }
 
 // ---------------------------------------------------------------------------
-// MARK: - Tests (Debug › Test, the Test navigator)
+// MARK: - Tests (Product › Test, the Test navigator)
 // ---------------------------------------------------------------------------
 
 /// The project's tests, as its sources have them; what the last runs left
@@ -616,7 +616,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [_testNavigator revealItem:item];
 }
 
-/// Debug › Test (⌘U): all the tests.
+/// Product › Test (⌘U): all the tests.
 - (IBAction)test:(nullable id)sender {
     [self runTests:nil debugging:NO];
 }
@@ -1113,7 +1113,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [self _showURL:found.url line:found.line column:found.column length:found.length];
 }
 
-/// Navigate > Find References (⇧⌃⌘F): in the Find navigator.
+/// Find > Find Selected Symbol in Workspace (⇧⌃⌘F): in the Find navigator.
 - (IBAction)findReferences:(nullable id)sender {
     UDCodeEditorViewController *editor = [self _selectedEditor];
     UDLSPCoordinator *lsp = [self _activeSession].lspCoordinator;
@@ -1152,7 +1152,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [self showFindNavigator:nil];
 }
 
-/// Edit > Find > Find in Workspace (⇧⌘F): the selection's text, or what is typed.
+/// Find > Find in Workspace (⇧⌘F): the selection's text, or what is typed.
 - (IBAction)findInWorkspace:(nullable id)sender {
     [self showFindNavigator:nil];
     NSTextView *textView = [self _selectedEditor].textView;
@@ -1174,7 +1174,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     else [self _showFile:result.url.path];
 }
 
-/// Navigate > Open Quickly (⇧⌘O): the project's files, the server's symbols.
+/// File > Open Quickly (⇧⌘O): the project's files, the server's symbols.
 - (IBAction)openQuickly:(nullable id)sender {
     if (!_openQuickly) {
         _openQuickly = [[UDOpenQuicklyController alloc] init];
@@ -1197,7 +1197,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     return changed.count > 0;
 }
 
-/// Editor > Rename Symbol (⌃⌘E), as Xcode's: the symbol edited where it
+/// Editor > Refactor > Rename… (⌃⌘E), as Xcode's: the symbol edited where it
 /// stands, every place it is in this file with it; Return, and the other
 /// files take the name too; Escape puts it back.
 ///
@@ -1298,7 +1298,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     return _rename.active ? _rename : nil;
 }
 
-/// Editor > Format Document (⌃⇧I): the server's formatting, one undoable edit.
+/// Editor > Structure > Format File (⌃⇧I): the server's formatting, one undoable edit.
 - (IBAction)formatDocument:(nullable id)sender {
     UDLSPCoordinator *lsp = [self _activeSession].lspCoordinator;
     NSDictionary *options = @{ @"options": @{ @"tabSize": @4, @"insertSpaces": @YES } };
@@ -1597,7 +1597,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     return document.fileURL ? document.fileURL.path.stringByDeletingLastPathComponent : NSHomeDirectory();
 }
 
-/// View > Terminal (⌃`): the bottom area's terminal, a shell started in it
+/// View > Debug Area > Terminal (⌃`): the bottom area's terminal, a shell started in it
 /// (the project's environment, GNUstep's included) when none runs.
 - (IBAction)showTerminal:(nullable id)sender {
     if (!_terminal) {
@@ -2508,7 +2508,7 @@ static NSString *UDExtensionOfName(NSString *name) {
     return head && memchr(head.bytes, 0, head.length) == NULL;
 }
 
-/// View > Show Preview (⌥⌘↩), wherever the focus is.
+/// Editor > Show Preview (⌥⌘↩), wherever the focus is.
 - (IBAction)togglePreview:(nullable id)sender {
     [[self _selectedEditor] togglePreview:sender];
 }

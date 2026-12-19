@@ -8,7 +8,7 @@
  *    • Opened from a plain file (e.g. .json) → single-tab workspace (backwards-compat).
  *    • Opened from a folder (File > Open Folder…) → a project (UDProject): its
  *      files in the navigator, built, run and debugged as its folder says.
- *    • File > New                        → blank workspace with one empty editor tab.
+ *    • File > New > Empty File                       → blank workspace with one empty editor tab.
  *
  *  The class is intentionally thin.  All per-window editor setup — tabs, syntax
  *  highlighting, diagnostics, LSP — lives in UDDocumentWindowController.

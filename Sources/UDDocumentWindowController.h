@@ -71,14 +71,14 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, readonly, nullable) UDProject *project;
 /// Its files, in the navigator's Files tab (nil without a project).
 @property (nonatomic, strong, readonly, nullable) UDFileNavigatorViewController *fileNavigator;
-/// Its build (Debug > Build), whose log is the navigator's Build tab.
+/// Its build (Product > Build), whose log is the navigator's Build tab.
 @property (nonatomic, strong, readonly, nullable) UDBuildRunner *buildRunner;
 
-/// Debug > Build (⌘B) and Clean (⇧⌘K): the project's own commands, the
+/// Product > Build (⌘B) and Clean (⇧⌘K): the project's own commands, the
 /// edited files saved first; the build's errors in the Issues navigator.
 - (IBAction)build:(nullable id)sender;
 - (IBAction)clean:(nullable id)sender;
-/// Debug > Run Without Debugging (⌃⌘R): built, then run, its output in the console.
+/// Product > Perform Action > Run Without Debugging (⌃⌘R): built, then run, its output in the console.
 - (IBAction)runWithoutDebugging:(nullable id)sender;
 - (IBAction)showBuildNavigator:(nullable id)sender;
 /// The folder's .vscode/tasks.json and launch.json, read now (with the
@@ -87,7 +87,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// The launch configuration Run uses (its name), remembered for the project:
 /// the one chosen, else launch.json's first; nil when it has none.
 @property (nonatomic, copy, nullable) NSString *selectedLaunchConfiguration;
-/// The Debug menu's Launch Configuration and Run Task items: a menu item's
+/// Product › Scheme › Launch Configuration and Product › Perform Action › Run Task: a menu item's
 /// representedObject is the configuration's name, the task's label.
 - (IBAction)selectLaunchConfiguration:(nullable id)sender;
 /// Without a launch.json, the scheme Run, Build and Test follow, among the
@@ -101,11 +101,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)validateToolbarItem:(NSToolbarItem *)toolbarItem;
 - (IBAction)runTask:(nullable id)sender;
 
-/// Debug > Project Settings…: what can't be guessed, for this system (a sheet).
+/// File > Project Settings…: what can't be guessed, for this system (a sheet).
 - (IBAction)showProjectSettings:(nullable id)sender;
 /// The sheet, while it shows.
 @property (nonatomic, strong, readonly, nullable) UDProjectSettingsController *projectSettings;
-/// Debug › Edit Scheme… (⌘<, and the scheme pop-up's last item): the chosen
+/// Product › Scheme › Edit Scheme… (⌘<, and the scheme pop-up's last item): the chosen
 /// scheme's Run arguments and environment, as Xcode's scheme editor (a sheet).
 - (IBAction)editScheme:(nullable id)sender;
 /// The sheet, while it shows.
@@ -173,18 +173,18 @@ NS_ASSUME_NONNULL_BEGIN
 /// or add another; every running one is in the debug navigator.
 @property (nonatomic, strong, readonly, nullable) UDDebugSession *debugSession;
 
-/// The adapter Debug > Run starts for a language whose grammar bundle has
+/// The adapter Product > Run starts for a language whose grammar bundle has
 /// none: UDCode itself, as the demo adapter (UDCode --debug-adapter).
 @property (nonatomic, copy) NSArray<NSString *> *debugAdapterCommand;
 
-/// Debug > Run: a session for the selected file (saved: the adapter reads
+/// Product > Run: a session for the selected file (saved: the adapter reads
 /// it), with the adapter its language's bundle gives, or the demo's.
 - (IBAction)startDebugging:(nullable id)sender;
 - (IBAction)stopDebugging:(nullable id)sender;
 - (IBAction)toggleDebugArea:(nullable id)sender;
-/// View > Terminal (⌃`): a shell in the bottom area, in the project's folder.
+/// View > Debug Area > Terminal (⌃`): a shell in the bottom area, in the project's folder.
 - (IBAction)showTerminal:(nullable id)sender;
-/// Debug › Test (⌘U): the project's tests, run; the Test navigator says how they went.
+/// Product › Test (⌘U): the project's tests, run; the Test navigator says how they went.
 - (IBAction)test:(nullable id)sender;
 - (IBAction)showTestNavigator:(nullable id)sender;
 /// Runs (or debugs) @a tests; nil: all of them.

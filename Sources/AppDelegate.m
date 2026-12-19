@@ -150,7 +150,7 @@
     return YES;
 }
 
-/// Debug > Launch Configuration and Run Task: the key project window's
+/// Product > Scheme > Launch Configuration and Product > Perform Action > Run Task: the key project window's
 /// launch.json configurations and tasks.json tasks, as they are when the menu opens.
 - (void)menuNeedsUpdate:(NSMenu *)menu {
     BOOL configurations = [menu.title isEqualToString:@"Launch Configuration"];

@@ -1,7 +1,7 @@
 /*---------------------------------------------------------------------------------------------
  *  UDSchemeEditorController.h
  *
- *  Xcode's scheme editor (Debug › Edit Scheme…, ⌘<, and the toolbar's scheme
+ *  Xcode's scheme editor (Product › Scheme › Edit Scheme…, ⌘<, and the toolbar's scheme
  *  pop-up) as a sheet, for the chosen scheme's Run: its actions on the left
  *  (Run, and its Pre-actions where the scheme has them); Run's Info (what
  *  runs: the Executable, a page's URL) and Arguments (the arguments passed

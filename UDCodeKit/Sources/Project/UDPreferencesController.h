@@ -1,7 +1,7 @@
 /*---------------------------------------------------------------------------------------------
  *  UDPreferencesController.h
  *
- *  UDCode > Preferences…: what the user chooses for every project. The
+ *  UDCode > Settings…: what the user chooses for every project. The
  *  shell builds and terminals run in (UDShellDefaultsKey), when the one found
  *  is not it: MSYS2 somewhere else on Windows, another MSYS2 environment, a
  *  shell other than $SHELL. Empty, the field shows the one found; a

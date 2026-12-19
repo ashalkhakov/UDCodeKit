@@ -97,10 +97,12 @@ do not work it out again.
 - **Knows:** the app's documents, a project window among them.
 - **Decides:** what a URL opens as: a folder as a project, a file package as
   the file it stands for, any other file as a document; which project
-  window a folder already has.
+  window a folder already has; which recent documents are projects (folders
+  and workspace files still there).
 - **Does:** lets File › Open… choose folders too, as Xcode's; opens a
   folder's window (the one it has, else a new one); notes a folder opened
-  from Open…, Open Recent or the Finder among the recent documents.
+  from Open…, Open Recent or the Finder among the recent documents; tells
+  when a document is added.
 - **Collaborates with:** `UDWorkspace`, `UDProject`, `UDLanguageModeRegistry`
   (packages); `AppDelegate` hands it what the system asks to open.
 
@@ -117,6 +119,19 @@ do not work it out again.
   summary under them, and gives the one chosen (the chooser).
 - **Collaborates with:** the extensions; `AppDelegate` and the window
   controller, which open what was made (`UDDocumentController`, a tab).
+
+### Welcome window (`UDWelcomeWindowController`)
+- **Knows:** the recent projects it lists; whether it shows at launch (the
+  user's choice, in the defaults).
+- **Decides:** nothing of its own: the projects listed are the document
+  controller's, the clones the source control extensions'.
+- **Does:** shows the app's icon, name and version, Create New Project…,
+  Clone Git Repository…, Open Existing Project… and the recent projects;
+  opens the one double-clicked; closes once a document is added.
+- **Collaborates with:** `UDDocumentController`; the extensions'
+  `-sourceControlMenuItemsForHost:` (it is the host of a window of no
+  project); `AppDelegate`, which shows it at launch and from Window ›
+  Welcome to UDCode, and makes the new project.
 
 ### Project (`UDProject`)
 - **Knows:** its folder, its settings (`.udcode/settings.json`, a section for

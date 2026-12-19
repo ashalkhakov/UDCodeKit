@@ -7,8 +7,33 @@
 #import "UDDemoDebugAdapter.h"
 #import "UDDocumentController.h"
 #import <UDCodeKit/UDPaths.h>
+#import <objc/runtime.h>
 
-@implementation UDCodeTestCase
+@implementation UDRecentsNotingController
+
+- (NSMutableArray<NSURL *> *)noted {
+    NSMutableArray<NSURL *> *noted = objc_getAssociatedObject(self, @selector(noted));
+    if (!noted) {
+        noted = [NSMutableArray array];
+        objc_setAssociatedObject(self, @selector(noted), noted, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return noted;
+}
+
+- (void)noteNewRecentDocumentURL:(NSURL *)url {
+    [self.noted removeObject:url];
+    [self.noted insertObject:url atIndex:0];
+}
+
+- (NSArray<NSURL *> *)recentDocumentURLs {
+    return [self.noted copy];
+}
+
+@end
+
+@implementation UDCodeTestCase {
+    Class _documentControllerClass;
+}
 
 // Per case rather than +setUp, which GNUstep's XCTest does not call.
 // -sharedApplication is idempotent, and so is the document controller: the
@@ -17,6 +42,23 @@
     [super setUp];
     [NSApplication sharedApplication];
     [UDDocumentController sharedDocumentController];
+}
+
+- (UDRecentsNotingController *)recentsKeepingController {
+    UDDocumentController *documents = [UDDocumentController sharedController];
+    if (!_documentControllerClass) _documentControllerClass = object_getClass(documents);
+    object_setClass(documents, [UDRecentsNotingController class]);
+    return (UDRecentsNotingController *)documents;
+}
+
+- (void)tearDown {
+    if (_documentControllerClass) {
+        UDDocumentController *documents = [UDDocumentController sharedController];
+        objc_setAssociatedObject(documents, @selector(noted), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        object_setClass(documents, _documentControllerClass);
+        _documentControllerClass = Nil;
+    }
+    [super tearDown];
 }
 
 + (DAPClient *)clientOfAdapter:(UDDemoDebugAdapter * __strong *)adapter {

@@ -11,6 +11,7 @@
 #import "UDDocument.h"
 #import "UDDocumentWindowController.h"
 #import "UDDocumentController.h"
+#import "UDWelcomeWindowController.h"
 #import <UDCodeKit/UDCodeKit.h>
 
 @interface AppDelegate () <UDFileWatcherDelegate>
@@ -19,6 +20,7 @@
 @property (nonatomic, strong, nullable) UDFileWatcher *userSettingsWatcher;
 @property (nonatomic, strong, nullable) UDPreferencesController *preferences;
 @property (nonatomic, strong, nullable) UDExtensionsWindowController *extensionsWindow;
+@property (nonatomic, strong, nullable) UDWelcomeWindowController *welcome;
 @end
 
 @implementation AppDelegate
@@ -88,6 +90,11 @@
 - (IBAction)showExtensions:(id)sender {
     if (!self.extensionsWindow) self.extensionsWindow = [[UDExtensionsWindowController alloc] init];
     [self.extensionsWindow showWindow:sender];
+}
+
+- (IBAction)showWelcomeWindow:(id)sender {
+    if (!self.welcome) self.welcome = [[UDWelcomeWindowController alloc] init];
+    [self.welcome showWindow:sender];
 }
 
 - (IBAction)newProject:(id)sender {
@@ -213,9 +220,13 @@
     return YES;
 }
 
+/// At launch with nothing to open, and when the Dock's icon is clicked with
+/// no window: the Welcome window, else (the user turned it off) an untitled
+/// document.
 - (BOOL)applicationShouldOpenUntitledFile:(NSApplication *)sender {
-    // Open one untitled document on launch if no other document is opened.
-    return YES;
+    if (![UDWelcomeWindowController showsAtLaunch]) return YES;
+    [self showWelcomeWindow:nil];
+    return NO;
 }
 
 - (void)applicationWillTerminate:(NSNotification *)notification {

@@ -157,6 +157,7 @@ static void UDEachItem(NSMenu *menu, NSArray *path, void (^block)(NSMenuItem *, 
         @"Integrate/Commit…": @"⌥⌘c",
         @"Window/Minimize": @"⌘m",
         @"Window/Minimize All": @"⌥⌘m",
+        @"Window/Welcome to UDCode": @"⇧⌘1",
     };
     [keys enumerateKeysAndObjectsUsingBlock:^(NSString *path, NSString *key, BOOL *stop) {
         NSMenuItem *item = UDItemAt(menu, [path componentsSeparatedByString:@"/"]);

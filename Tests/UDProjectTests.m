@@ -10,7 +10,6 @@
 
 #import <XCTest/XCTest.h>
 #import "UDProjectTests.h"
-#import <objc/runtime.h>
 #import <UDCodeKit/UDCodeKit.h>
 #import "AppDelegate.h"
 #import "UDDocument.h"
@@ -44,29 +43,6 @@ static Class UDPluginClass(NSString *name) {
 - (void)_openDocuments:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)reply;
 @end
 #endif
-
-/// The app's document controller (its class, while a test runs), the
-/// recent documents it notes kept here rather than in the user's.
-@interface UDRecentsNotingController : UDDocumentController
-@property (nonatomic, readonly) NSMutableArray<NSURL *> *noted;
-@end
-
-@implementation UDRecentsNotingController
-
-- (NSMutableArray<NSURL *> *)noted {
-    NSMutableArray<NSURL *> *noted = objc_getAssociatedObject(self, @selector(noted));
-    if (!noted) {
-        noted = [NSMutableArray array];
-        objc_setAssociatedObject(self, @selector(noted), noted, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    return noted;
-}
-
-- (void)noteNewRecentDocumentURL:(NSURL *)url {
-    [self.noted addObject:url];
-}
-
-@end
 
 @interface UDDocumentWindowController (ProjectTesting)
 @property (nonatomic, strong) UDEditorTabsController *editorTabs;
@@ -721,8 +697,7 @@ static Class UDPluginClass(NSString *name) {
 /// recent documents for Open Recent; a file is a document's.
 - (void)testOpenOpensAFolderAsAProject {
     [self write:@"int main(void) { return 0; }\n" to:@"main.c"];
-    UDRecentsNotingController *documents = (UDRecentsNotingController *)[UDDocumentController sharedController];
-    object_setClass(documents, [UDRecentsNotingController class]);
+    UDRecentsNotingController *documents = [self recentsKeepingController];
     NSURL *folder = [NSURL fileURLWithPath:_folder];
     NSURL *file = [folder URLByAppendingPathComponent:@"main.c"];
     XCTAssertNil([documents documentURLForURL:folder], @"a project");
@@ -747,8 +722,6 @@ static Class UDPluginClass(NSString *name) {
     }];
     [opened close];
     XCTAssertNil([documents workspaceOfFolderURL:folder]);
-    objc_setAssociatedObject(documents, @selector(noted), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    object_setClass(documents, [UDDocumentController class]);
 }
 
 /// File › Close Other Tabs: every tab but the selected one. Show in Finder

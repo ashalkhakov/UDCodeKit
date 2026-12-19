@@ -12,6 +12,7 @@
 
 #import <XCTest/XCTest.h>
 #import <LSPKit/LSPKit.h>
+#import "UDDocumentController.h"
 
 @class UDDemoDebugAdapter;
 
@@ -22,7 +23,18 @@
         [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode                                    \
                                  beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]]
 
+/// The app's document controller while a case runs -recentsKeepingController:
+/// the recent documents it notes kept here, the latest first, rather than in
+/// the user's Open Recent.
+@interface UDRecentsNotingController : UDDocumentController
+@property (nonatomic, readonly) NSMutableArray<NSURL *> *noted;
+@end
+
 @interface UDCodeTestCase : XCTestCase
+
+/// The app's document controller, a UDRecentsNotingController until the
+/// case ends.
+- (UDRecentsNotingController *)recentsKeepingController;
 
 /// A client of a demo debug adapter in this process (returned in @a adapter).
 + (DAPClient *)clientOfAdapter:(UDDemoDebugAdapter * __strong *)adapter;

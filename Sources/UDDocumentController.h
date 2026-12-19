@@ -14,6 +14,10 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// Posted (object: the controller) when a document, a project's window or a
+/// file's, is added: opened or made.
+extern NSNotificationName const UDDocumentControllerDidAddDocumentNotification;
+
 @interface UDDocumentController : NSDocumentController
 
 /// The shared controller, made by the app as it starts.
@@ -24,6 +28,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// The open project window of the folder at @a url, nil when there is none.
 - (nullable UDWorkspace *)workspaceOfFolderURL:(NSURL *)url;
+
+/// The recent documents that are projects, as the Welcome window lists
+/// them: folders, and workspace files (.udworkspace), those still there;
+/// the latest first.
+@property (nonatomic, readonly, copy) NSArray<NSURL *> *recentProjectURLs;
 
 /// The file a document opens for @a url: the file itself, the file a package
 /// stands for; nil for a folder, which opens as a project.

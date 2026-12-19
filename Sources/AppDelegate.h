@@ -15,6 +15,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)showPreferences:(nullable id)sender;
 /// UDCode > Extensions…: those built in and installed (VS Code's Extensions view).
 - (IBAction)showExtensions:(nullable id)sender;
+/// Window › Welcome to UDCode (⇧⌘1): Xcode's Welcome window, also shown
+/// at launch in place of an untitled document unless the user turned it off.
+- (IBAction)showWelcomeWindow:(nullable id)sender;
 /// File › New › Project… (⇧⌘N): Xcode's chooser of the extensions' project
 /// templates and the empty project; what the template makes (beside the
 /// main window's project) opens as a project.

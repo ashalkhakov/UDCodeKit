@@ -7,12 +7,29 @@
 #import <UDCodeKit/UDCodeKit.h>
 #import <UDCodeKit/UDPaths.h>
 
+NSNotificationName const UDDocumentControllerDidAddDocumentNotification = @"UDDocumentControllerDidAddDocumentNotification";
+
 @implementation UDDocumentController
 
 + (UDDocumentController *)sharedController {
     id shared = [self sharedDocumentController];
     NSAssert([shared isKindOfClass:[UDDocumentController class]], @"the app's document controller is %@", [shared class]);
     return shared;
+}
+
+- (void)addDocument:(NSDocument *)document {
+    [super addDocument:document];
+    [[NSNotificationCenter defaultCenter] postNotificationName:UDDocumentControllerDidAddDocumentNotification object:self];
+}
+
+- (NSArray<NSURL *> *)recentProjectURLs {
+    NSMutableArray<NSURL *> *projects = [NSMutableArray array];
+    for (NSURL *url in self.recentDocumentURLs) {
+        BOOL folder = NO;
+        if (!url.isFileURL || ![[NSFileManager defaultManager] fileExistsAtPath:url.path isDirectory:&folder]) continue;
+        if ((folder && ![self documentURLForURL:url]) || [url.pathExtension isEqualToString:@"udworkspace"]) [projects addObject:url];
+    }
+    return projects;
 }
 
 - (nullable NSURL *)documentURLForURL:(NSURL *)url {

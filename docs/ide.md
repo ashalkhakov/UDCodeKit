@@ -77,6 +77,14 @@ DAP); the box is privileged, as Distrobox makes them, so lldb launches there.
 
 ## Opening a project
 
+UDCode opens on its Welcome window, as Xcode does: Create New Project…
+(File › New › Project…), Clone Git Repository… (the clone opens as a
+project), Open Existing Project… (File › Open…), and the recent projects,
+the latest first; a double click opens one. It closes when a project or a
+file opens, and Window › Welcome to UDCode (⇧⌘1) shows it again. With "Show
+this window when UDCode launches" off, UDCode opens on an untitled document
+instead.
+
 File › Open… (⌘O) opens a folder as a project, as Xcode's opens one, and a
 file as a document; File › Open Recent lists both. Its files are in the
 navigator's Files tab, folders first, hidden files left out; a click opens one.
@@ -362,5 +370,6 @@ compiles:
 | `UDTerminalView` | UDCodeKit `Terminal/` | libvterm's screen, drawn; keys, selection, paste |
 | `UDPseudoTerminal` | UDCodeKit `Terminal/` | a program on a pseudo-terminal of its own (forkpty) |
 | `UDDocumentWindowController` | UDCode | the project window: navigator, tabs, the menus' actions |
+| `UDWelcomeWindowController` | UDCode, `UDWelcomeWindow.xib` | the Welcome window: new, clone, open, the recent projects |
 
 How this compares with VS Code: [architecture.md](architecture.md).

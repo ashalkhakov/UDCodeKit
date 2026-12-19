@@ -95,6 +95,11 @@ static NSColor *UDTestColor(UDTestStatus status) {
     NSString *name = suite ? ((UDTestSuite *)item).name : ((UDTest *)item).name;
     [row appendAttributedString:[[NSAttributedString alloc] initWithString:name
         attributes:@{ NSForegroundColorAttributeName: [NSColor labelColor], NSFontAttributeName: font }]];
+    // one line, cut short at its end: an attributed value wraps by words
+    // (the cell's own line break mode aside), a long name off the row
+    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
+    style.lineBreakMode = NSLineBreakByTruncatingTail;
+    [row addAttribute:NSParagraphStyleAttributeName value:style range:NSMakeRange(0, row.length)];
     return row;
 }
 

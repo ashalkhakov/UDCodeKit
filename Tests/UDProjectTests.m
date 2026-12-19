@@ -2006,6 +2006,28 @@ static Class UDPluginClass(NSString *name) {
     [workspace close];
 }
 
+/// The Test navigator's rows in a narrow pane: a long test's name cut short
+/// at its end, beside its mark, not wrapped out of the row.
+- (void)testATestsLongNameIsCutShortInItsRow {
+    UDTestCatalog *catalog = [[UDTestCatalog alloc] init];
+    UDTestSuite *suite = [catalog addSuiteNamed:@"RDLCanvasTests"];
+    UDTest *test = [catalog addTest:@"testACellsContentsAreNotArrangedLikeItemsOnThePage" toSuite:suite];
+    test.status = UDTestStatusPassed;
+    UDTestNavigatorViewController *navigator = [[UDTestNavigatorViewController alloc] init];
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 220, 200) styleMask:NSWindowStyleMaskTitled
+                                                     backing:NSBackingStoreBuffered defer:NO];
+    window.releasedWhenClosed = NO;
+    navigator.view.frame = window.contentView.bounds;
+    [window.contentView addSubview:navigator.view];
+    navigator.catalog = catalog;
+    NSOutlineView *outline = navigator.outlineView;
+    NSAttributedString *row = [outline.dataSource outlineView:outline objectValueForTableColumn:outline.tableColumns.firstObject byItem:test];
+    NSParagraphStyle *style = [row attribute:NSParagraphStyleAttributeName atIndex:row.length - 1 effectiveRange:NULL];
+    XCTAssertEqual(style.lineBreakMode, NSLineBreakByTruncatingTail, @"the name, cut short, not wrapped");
+    XCTAssertEqual([row attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:NULL], style, @"the mark's too: one paragraph");
+    [window close];
+}
+
 /// CTest's and GoogleTest's output, as their runs print it.
 - (void)testCTestsAndGoogleTestsOutputMarksTheirTests {
     UDTestCatalog *catalog = [self catalogOfSources:@{}];

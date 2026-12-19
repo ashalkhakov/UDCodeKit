@@ -37,7 +37,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// The editor switched between its text and Preview; the object is the editor.
 FOUNDATION_EXPORT NSNotificationName const UDCodeEditorPreviewDidChangeNotification;
 
-@class UDCodeEditorViewController;
+@class UDCodeEditorViewController, UDTestCatalog, UDTest;
 
 /// What a link in the preview opens: the host's to say, as it has the tabs.
 @protocol UDCodeEditorLinkDelegate <NSObject>
@@ -53,6 +53,14 @@ FOUNDATION_EXPORT NSNotificationName const UDCodeEditorPreviewDidChangeNotificat
 - (void)codeEditor:(UDCodeEditorViewController *)editor stageText:(NSString *)indexText;
 /// Show Change: the file's Code Review.
 - (void)codeEditorShowChanges:(UDCodeEditorViewController *)editor;
+@end
+
+/// What the gutter's test marks ask for: their tests run, debugged, or
+/// shown in the Test navigator.
+@protocol UDCodeEditorTestDelegate <NSObject>
+- (void)codeEditor:(UDCodeEditorViewController *)editor runTests:(NSArray<UDTest *> *)tests debugging:(BOOL)debugging;
+/// @a item: a UDTest or a UDTestSuite.
+- (void)codeEditor:(UDCodeEditorViewController *)editor revealTest:(id)item;
 @end
 
 @interface UDCodeEditorViewController : NSViewController
@@ -127,6 +135,15 @@ FOUNDATION_EXPORT NSNotificationName const UDCodeEditorPreviewDidChangeNotificat
 - (void)showBreakpointsOfStore:(nullable UDBreakpointStore *)store forFile:(nullable NSString *)path;
 @property (nonatomic, strong, readonly, nullable) UDBreakpointStore *breakpointStore;
 @property (nonatomic, copy, readonly, nullable) NSString *breakpointFile;
+
+/// Shows @a catalog's tests of the file at @a path in the gutter, as
+/// Xcode's diamonds (VS Code's glyphs): how each test, and each test class,
+/// last ran. A click on one runs it; its menu runs, debugs or reveals it,
+/// through the test delegate. nil: none shown.
+- (void)showTestsOfCatalog:(nullable UDTestCatalog *)catalog forFile:(nullable NSString *)path;
+/// The tests' marks again: a run marked them.
+- (void)testsDidChange;
+@property (nonatomic, weak, nullable) id<UDCodeEditorTestDelegate> testDelegate;
 
 /// Debug > Toggle Breakpoint (⌘\): a breakpoint at the caret's line, added
 /// or removed.

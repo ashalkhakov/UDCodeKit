@@ -36,6 +36,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, weak, readonly) IBOutlet NSOutlineView *outlineView;
 @property (nonatomic, weak, readonly) IBOutlet NSTextField *summaryLabel;
 
+/// @a item (a UDTest or a UDTestSuite) selected and scrolled to.
+- (void)revealItem:(id)item;
+
 /// The tests selected (a suite: its tests); empty: none selected.
 @property (nonatomic, readonly, copy) NSArray<UDTest *> *selectedTests;
 /// A row's text, as shown ("✓ testAdd").

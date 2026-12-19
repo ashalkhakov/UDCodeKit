@@ -213,6 +213,26 @@ do not work it out again.
   every running one in the activity.
 - **Collaborates with:** `UDBreakpointStore` (the sessions, the focus).
 
+### Test catalog (`UDTestCatalog`, `UDTestSuite`, `UDTest`)
+- **Knows:** a project's test suites and their tests, where each is (file
+  and line), how each last ran and what its failures said; its runners.
+- **Decides:** which runner runs a suite; which tests and suites are in a
+  file, by line (`-testsByLineInFile:`); what a run's line says of them
+  (its runners read it).
+- **Does:** makes the command running some tests, or the plan debugging
+  them, out of their runners'.
+- **Collaborates with:** `UDTestRunner`s (CFamily's find XCTest cases in
+  the sources, `.h` included for a superclass between, and read xcodebuild's
+  and xctest's output).
+
+### Editor test marks (`UDCodeEditorViewController`, `UDLineNumberGutterView`)
+- **Know:** the catalog whose tests of its file the gutter marks.
+- **Decide:** nothing of the tests: a mark shows the status the catalog
+  has; a click on one, or its menu (Run, Debug, Reveal in Test Navigator),
+  asks the test delegate.
+- **Collaborate with:** `UDTestCatalog`, the window (`UDCodeEditorTestDelegate`:
+  runs the tests, reveals them in `UDTestNavigatorViewController`).
+
 ### Language mode (`UDLanguageMode`)
 - **Knows:** its language's identifier, extensions, comments, brackets,
   queries, and the first-line pattern that tells its files when no name or

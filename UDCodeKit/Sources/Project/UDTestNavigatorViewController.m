@@ -48,6 +48,14 @@ static NSColor *UDTestColor(UDTestStatus status) {
     [self _updateSummary];
 }
 
+- (void)revealItem:(id)item {
+    if ([item isKindOfClass:[UDTest class]]) [_outlineView expandItem:((UDTest *)item).suite];
+    NSInteger row = [_outlineView rowForItem:item];
+    if (row < 0) return;
+    [_outlineView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+    [_outlineView scrollRowToVisible:row];
+}
+
 - (void)_updateSummary {
     NSUInteger tests = _catalog.allTests.count, passed = _catalog.passedCount, failed = _catalog.failedCount;
     if (!tests) {

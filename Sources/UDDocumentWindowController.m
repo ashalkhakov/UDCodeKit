@@ -36,7 +36,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 @interface UDDocumentWindowController () <UDDiagnosticTextViewDelegate, UDErrorsViewControllerDelegate,
                                           UDEditorTabsControllerDelegate, UDDebugSessionDelegate,
                                           UDBreakpointNavigatorDelegate, UDFileNavigatorDelegate, UDBuildRunnerDelegate,
-                                          UDFileWatcherDelegate, UDSearchResultsDelegate, UDSourceControlNavigatorDelegate, UDHistoryDelegate, UDCodeEditorSourceControlDelegate, UDSourceControlHost, UDJumpBarControllerDelegate, UDWorkbench, UDWorkspaceEditDocuments, UDOpenQuicklyDelegate, UDLinkedEditingDelegate, UDIssuePopupDelegate, UDTestNavigatorDelegate,
+                                          UDFileWatcherDelegate, UDSearchResultsDelegate, UDSourceControlNavigatorDelegate, UDHistoryDelegate, UDCodeEditorSourceControlDelegate, UDCodeEditorTestDelegate, UDSourceControlHost, UDJumpBarControllerDelegate, UDWorkbench, UDWorkspaceEditDocuments, UDOpenQuicklyDelegate, UDLinkedEditingDelegate, UDIssuePopupDelegate, UDTestNavigatorDelegate,
                                           UDCodeEditorLinkDelegate, NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate>
 
 // The window's layout, all in the XIB.
@@ -546,6 +546,30 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     }
     _testCatalogStore = catalog;
     _testNavigator.catalog = catalog;
+    for (UDCodeDocument *document in _workspaceModel.documents) {
+        if (!document.fileURL) continue;
+        for (UDCodeEditorViewController *editor in [self editorsOfDocument:document]) {
+            [editor showTestsOfCatalog:catalog forFile:document.fileURL.path];
+            [editor testsDidChange];
+        }
+    }
+}
+
+/// The tests' marks again, in the Test navigator and the editors' gutters.
+- (void)_testsDidChange {
+    [_testNavigator reload];
+    for (UDCodeDocument *document in _workspaceModel.documents) {
+        for (UDCodeEditorViewController *editor in [self editorsOfDocument:document]) [editor testsDidChange];
+    }
+}
+
+- (void)codeEditor:(UDCodeEditorViewController *)editor runTests:(NSArray<UDTest *> *)tests debugging:(BOOL)debugging {
+    [self runTests:tests debugging:debugging];
+}
+
+- (void)codeEditor:(UDCodeEditorViewController *)editor revealTest:(id)item {
+    [self showTestNavigator:nil];
+    [_testNavigator revealItem:item];
 }
 
 /// Debug › Test (⌘U): all the tests.
@@ -568,7 +592,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     }
     UDTestCatalog *catalog = self.testCatalog;
     [catalog resetTests:tests];
-    [_testNavigator reload];
+    [self _testsDidChange];
     [self showTestNavigator:nil];
     if (debugging) {
         [self _debugTests:tests];
@@ -626,8 +650,8 @@ static const NSInteger UDAfterBuildDebugTests = 3;
                            atPath:path.stringByStandardizingPath];
         }
     }
-    [NSObject cancelPreviousPerformRequestsWithTarget:_testNavigator selector:@selector(reload) object:nil];
-    [_testNavigator performSelector:@selector(reload) withObject:nil afterDelay:0.1
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_testsDidChange) object:nil];
+    [self performSelector:@selector(_testsDidChange) withObject:nil afterDelay:0.1
                             inModes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
     return placed;
 }
@@ -842,7 +866,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         // the tests' end: their marks, what failed, how it went
         _testing = NO;
         [self _showBuildIssues];
-        [_testNavigator reload];
+        [self _testsDidChange];
         [self _updateActivity];
         [self _projectFilesDidChange];
         if (!_testCatalogStore.failedCount && !_testCatalogStore.passedCount && runner.errorCount) [self showIssuesNavigator:nil];
@@ -1875,8 +1899,10 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     editor.previewBaseURL = document.fileURL;
     editor.linkDelegate = self;
     editor.sourceControlDelegate = self;
+    editor.testDelegate = self;
     editor.textView.delegate = self;
     [self _updateQuickDiffOfDocument:document];
+    if (_project && document.fileURL) [editor showTestsOfCatalog:self.testCatalog forFile:document.fileURL.path];
     // a file's by its path, a provider's document's by its URL
     if (document.URL) [editor showBreakpointsOfStore:_breakpoints forFile:UDLocationOfURL(document.URL)];
 }
@@ -3646,6 +3672,7 @@ static const NSInteger UDContributedMenuItemTag = 0x5C;
     [_stopOrAdd.window orderOut:nil];
     _stopping = nil;
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_runAfterStopping) object:nil];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_testsDidChange) object:nil];
     for (UDDebugSession *session in _breakpoints.sessions) [session stop];
     [_fileWatcher stop];
     if (_project) [[UDLanguageModeRegistry sharedRegistry] setFileAssociations:nil ofFolderURL:_project.folderURL];

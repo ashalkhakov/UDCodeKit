@@ -154,6 +154,24 @@ static Class UDPluginClass(NSString *name) {
 
 @end
 
+/// What an editor's test marks asked for, in order.
+@interface UDTestRequests : NSObject <UDCodeEditorTestDelegate>
+@property (nonatomic, readonly) NSMutableArray<NSString *> *asked;
+@end
+
+@implementation UDTestRequests
+- (instancetype)init {
+    if ((self = [super init])) _asked = [NSMutableArray array];
+    return self;
+}
+- (void)codeEditor:(UDCodeEditorViewController *)editor runTests:(NSArray<UDTest *> *)tests debugging:(BOOL)debugging {
+    [_asked addObject:[NSString stringWithFormat:@"%@ %@", debugging ? @"debug" : @"run",
+                       [[tests valueForKey:@"name"] componentsJoinedByString:@" "]]];
+}
+- (void)codeEditor:(UDCodeEditorViewController *)editor revealTest:(id)item {
+}
+@end
+
 @implementation UDProjectTests
 
 - (void)setUp {
@@ -1925,6 +1943,68 @@ static Class UDPluginClass(NSString *name) {
     [workspace close];
 }
 
+
+/// The tests in the editor's gutter, as Xcode's diamonds (VS Code's
+/// glyphs): the class's and each test's, not run, then as the run left
+/// them; a click on one runs it; its menu runs, debugs or reveals it.
+- (void)testTheEditorsGutterMarksAndRunsTests {
+    [self write:@"all:\n\ncheck:\n"
+                @"\t@echo \"Test Case '-[CalcTests testAdds]' started.\"\n"
+                @"\t@echo \"Test Case '-[CalcTests testAdds]' passed (0.001 seconds).\"\n"
+                @"\t@echo \"Test Case '-[CalcTests testDivides]' failed (0.001 seconds).\"\n"
+                @"\t@false\n" to:@"Makefile"];
+    [self write:@"#import <XCTest/XCTest.h>\n@interface CalcTests : XCTestCase\n@end\n\n@implementation CalcTests\n\n"
+                @"- (void)testAdds {\n    XCTAssertEqual(1 + 1, 2);\n}\n\n- (void)testDivides {\n    XCTAssertEqual(1 / 2, 1);\n}\n\n@end\n"
+             to:@"CalcTests/CalcTests.m"];
+    UDWorkspace *workspace = nil;
+    UDDocumentWindowController *controller = [self openProject:&workspace];
+    [controller openURLInNewTab:[NSURL fileURLWithPath:[_folder stringByAppendingPathComponent:@"CalcTests/CalcTests.m"]]];
+    UDCodeEditorViewController *editor = [(id<UDWorkbench>)controller selectedEditor];
+    UDLineNumberGutterView *gutter = [editor valueForKey:@"lineNumberGutterView"];
+    id<UDLineNumberGutterViewDelegate> marks = (id<UDLineNumberGutterViewDelegate>)editor;
+    NSRange all = NSMakeRange(1, 20);
+    NSDictionary *notRun = @{ @5: @(UDGutterTestNotRun), @7: @(UDGutterTestNotRun), @11: @(UDGutterTestNotRun) };
+    XCTAssertEqualObjects([gutter.testSource testsInLines:all], notRun, @"the class's line and each test's");
+
+
+    // the menus: a test's, a class's
+    NSMenu *menu = [marks lineNumberGutterView:gutter menuForLine:7];
+    XCTAssertNotNil(menu, @"TE-test-menu is connected in UDCodeEditorViewController.xib");
+    [menu update];
+    XCTAssertEqualObjects([[menu.itemArray filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"separatorItem == NO"]] valueForKey:@"title"],
+                          (@[ @"Run Test", @"Debug Test", @"Reveal in Test Navigator" ]));
+    for (NSMenuItem *item in menu.itemArray) XCTAssertTrue(item.isSeparatorItem || item.isEnabled, @"%@", item.title);
+    menu = [marks lineNumberGutterView:gutter menuForLine:5];
+    [menu update];
+    XCTAssertEqualObjects(menu.itemArray.firstObject.title, @"Run All Tests");
+    XCTAssertEqual([marks lineNumberGutterView:gutter menuForLine:8], [editor valueForKey:@"lineMenu"], @"a line in a test: a line's");
+
+    // a click on the class's mark runs its tests; Debug Test, the test's
+    UDTestRequests *requests = [[UDTestRequests alloc] init];
+    editor.testDelegate = requests;
+    [marks lineNumberGutterView:gutter didClickTestAtLine:5];
+    [marks lineNumberGutterView:gutter menuForLine:7];
+    [NSApp sendAction:@selector(debugTestsOfLine:) to:editor from:nil];
+    XCTAssertEqualObjects(requests.asked, (@[ @"run testAdds testDivides", @"debug testAdds" ]));
+    editor.testDelegate = (id<UDCodeEditorTestDelegate>)controller;
+
+    // the marks follow a run
+    [controller test:nil];
+    UDRunUntil(!controller.buildRunner.running, 120);
+    UDRunUntil(NO, 0.3);
+    NSDictionary *ran = @{ @5: @(UDGutterTestFailed), @7: @(UDGutterTestPassed), @11: @(UDGutterTestFailed) };
+    XCTAssertEqualObjects([gutter.testSource testsInLines:all], ran, @"%@", controller.buildRunner.output);
+
+
+
+    // revealed in the Test navigator
+    [marks lineNumberGutterView:gutter menuForLine:11];
+    [NSApp sendAction:@selector(revealTestOfLine:) to:editor from:nil];
+    NSOutlineView *outline = controller.testNavigator.outlineView;
+    XCTAssertEqualObjects([controller.testNavigator textOfRow:outline.selectedRow], @"✗ testDivides");
+    [controller close];
+    [workspace close];
+}
 
 /// CTest's and GoogleTest's output, as their runs print it.
 - (void)testCTestsAndGoogleTestsOutputMarksTheirTests {

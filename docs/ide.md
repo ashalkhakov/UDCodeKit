@@ -167,6 +167,12 @@ Issues and in its file's editor. Run (▶) and Debug (the bug) do the tests
 selected — a suite's all — or every one; so does the row's menu. A debugged
 test's breakpoints stop, in the tests and in what they test.
 
+In the editor, each test method and each test class has Xcode's diamond in
+place of its line number (VS Code's glyph): hollow until it runs, then green
+with a check or red with a cross. A click on it runs the test (the class's:
+all its tests); its menu runs it, debugs it, or reveals it in the Test
+navigator.
+
 ## A project set up for VS Code
 
 A folder with `.vscode/tasks.json` and `.vscode/launch.json` works as it is,

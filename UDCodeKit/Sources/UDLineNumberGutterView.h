@@ -12,7 +12,9 @@
  *  "=" when conditional and with a diamond when a logpoint, as VS Code
  *  marks them), and the debugger's instruction pointer, a green one; a
  *  click on a line number, or a breakpoint dragged off the gutter, goes to
- *  the delegate, which also gives the context menu of a line.
+ *  the delegate, which also gives the context menu of a line. And the
+ *  tests, as Xcode's diamonds in place of their lines' numbers (VS Code's
+ *  glyphs): how each last ran; a click on one runs it.
  *--------------------------------------------------------------------------------------------*/
 
 #import <AppKit/AppKit.h>
@@ -42,6 +44,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable NSMenu *)lineNumberGutterView:(UDLineNumberGutterView *)view menuForLine:(NSInteger)lineNumber;
 /// A click on line @a lineNumber's change bar (its source-control change).
 - (void)lineNumberGutterView:(UDLineNumberGutterView *)view didClickChangeAtLine:(NSInteger)lineNumber event:(NSEvent *)event;
+/// A click on line @a lineNumber's test mark (its test, or its class's tests).
+- (void)lineNumberGutterView:(UDLineNumberGutterView *)view didClickTestAtLine:(NSInteger)lineNumber;
 @end
 
 /// A line's source-control change, as Xcode's change bars show it.
@@ -73,6 +77,22 @@ typedef NS_ENUM(NSInteger, UDGutterBreakpoint) {
 - (NSDictionary<NSNumber *, NSNumber *> *)breakpointsInLines:(NSRange)lines;
 /// The line the debugger stands at in this text, 0 when it is not in it.
 - (NSInteger)instructionPointerLine;
+@end
+
+/// A line's test mark, as Xcode's diamonds: how its test (or its class's
+/// tests) last ran.
+typedef NS_ENUM(NSInteger, UDGutterTest) {
+    UDGutterTestNotRun = 1,
+    UDGutterTestRunning,
+    UDGutterTestPassed,
+    UDGutterTestFailed,
+};
+
+/// What the gutter asks about tests, for the lines it draws.
+@protocol UDLineNumberGutterTestSource <NSObject>
+/// The lines (1-based) among @a lines where a test or a test class is:
+/// line → UDGutterTest.
+- (NSDictionary<NSNumber *, NSNumber *> *)testsInLines:(NSRange)lines;
 @end
 
 /// What the gutter asks about folding, for the lines it draws.
@@ -107,6 +127,10 @@ UDCODEKIT_EXPORT const CGFloat UDLineNumberGutterWidth;
 /// The breakpoints and the instruction pointer to draw. Asked for the
 /// visible lines only, on each draw.
 @property (nonatomic, weak, nullable) id<UDLineNumberGutterBreakpointSource> breakpointSource;
+
+/// The tests to mark, in place of their lines' numbers. Asked for the
+/// visible lines only, on each draw.
+@property (nonatomic, weak, nullable) id<UDLineNumberGutterTestSource> testSource;
 
 /// The lines changed (since the file's index, say): line number →
 /// UDGutterChange; lines deleted after line L: −L (0: before the first),

@@ -85,12 +85,19 @@ runs something is in effect: in SimpleNotes, its Xcode scheme, not its
 `Makefile.apple`. The folder's settings (below) override what a scheme says.
 
 Debug › Edit Scheme… (⌘<, and the scheme pop-up's last item) is Xcode's
-scheme editor for the chosen scheme's Run: the arguments passed on launch
-and the environment variables, each added, edited, turned on or off, or
-removed; Close saves them. An Xcode scheme's are its `.xcscheme`'s launch
-action's, written as Xcode writes them (Xcode sees the change, and one
-turned off is kept). Any other scheme's go in its own section of the
-folder's settings (below), which only that scheme takes.
+scheme editor for the chosen scheme's Run. On the left, Run, and its
+Pre-actions where the scheme has them (a Cappuccino page's server, the one
+Run Script that runs alongside it). Run's Info says what runs: the
+Executable (an Xcode scheme's product, shown only; another scheme's
+program, the one it runs otherwise as the placeholder) or a page's URL.
+Run's Arguments, where the program takes them, has the arguments passed on
+launch and the environment variables, each added, edited, turned on or
+off, or removed. Close saves them. An Xcode scheme's are its `.xcscheme`'s
+launch action's, written as Xcode writes them (Xcode sees the change, and
+one turned off is kept); the file's own pre-actions are not run here, so
+not shown. Any other scheme's go in its own section of the folder's
+settings (below), which only that scheme takes; a page's, in its folder's
+`cappuccino` settings.
 
 | The folder has | On | Its schemes | Build | Run |
 |---|---|---|---|---|
@@ -258,7 +265,8 @@ Changes to either take effect at once.
 
 - `schemes`: a scheme's own settings, by its identifier (its build system's
   name and its own: `"Cappuccino: Desk"`), over the rest when it is the scheme
-  chosen; Edit Scheme… writes its `run`'s `arguments` and `environment`.
+  chosen; Edit Scheme… writes its `run`'s `program`, `arguments` and
+  `environment`.
 - `debugger`: `"lldb"`, `"gdb"`, or any debug adapter's command, as an array.
 - `languageServers`: a language mode's server, in place of its bundle's.
 - Paths are relative to the folder. An application's path runs its executable.
@@ -301,7 +309,7 @@ compiles:
 | `UDBuildRunner` | UDCodeKit `Project/` | the build command, its output, its diagnostics by file |
 | `UDBuildLogViewController` | UDCodeKit `Project/`, `UDBuildLog.xib` | the build's log and how it went |
 | `UDProjectSettingsController` | UDCodeKit `Project/`, `UDProjectSettings.xib` | the settings sheet |
-| `UDSchemeEditorController` | UDCodeKit `Project/`, `UDSchemeEditor.xib` | Edit Scheme…: a scheme's Run arguments and environment |
+| `UDSchemeEditorController` | UDCodeKit `Project/`, `UDSchemeEditor.xib` | Edit Scheme…: a scheme's Run: what runs, its arguments and environment, its pre-actions |
 | `UDSchemeRunOptions` | UDCodeKit `Project/` | a scheme's Run arguments and environment variables, each on or off |
 | `UDTasks` | UDCodeKit `Project/` | `.vscode/tasks.json` and `launch.json`, as VS Code reads them |
 | `UDFileWatcher` | UDCodeKit `Project/` | the folder watched: FSEvents, inotify |

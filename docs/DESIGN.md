@@ -122,18 +122,24 @@ do not work it out again.
 - **Collaborates with:** its build system, which made it; `UDProject`, whose
   settings keep its section.
 
-### Run options (`UDSchemeRunOptions`, `UDSchemeOption`)
-- **Knows:** a scheme's arguments passed on launch and environment
+### Run options (`UDSchemeRunOptions`, `UDSchemeOption`, `UDSchemeAction`)
+- **Knows:** what a scheme runs (its title, Executable or URL; whether it
+  is set here, and what runs when it is set to nothing); whether the
+  program takes arguments; its arguments passed on launch and environment
   variables, each on or off, and whether one turned off is kept where they
-  are saved; the words the enabled arguments make, and the enabled
-  variables.
+  are saved; its pre-actions (Run Script actions; none where the scheme has
+  none), how many it may have and how they run; the words the enabled
+  arguments make, and the enabled variables.
 
 ### Scheme editor (`UDSchemeEditorController`)
-- **Does:** shows a scheme's Run options in two tables (as Xcode's Run ›
-  Arguments), the on/off column only where the scheme keeps those turned
-  off; adds, edits and removes them; Close drops the ones left empty and has
-  the scheme save the rest, an error shown and the sheet left up when it
-  can't.
+- **Does:** shows a scheme's Run options as Xcode's editor: Run, and
+  Pre-actions where the scheme has them, on the left; Run's Info (what
+  runs, editable where the scheme sets it) and Arguments (two tables, only
+  where the program takes them; the on/off column only where the scheme
+  keeps those turned off); adds, edits and removes arguments, variables and
+  pre-actions, no more of these than the scheme allows; Close drops the
+  ones left empty and has the scheme save the rest, an error shown and the
+  sheet left up when it can't.
 - **Collaborates with:** `UDScheme`, `UDSchemeRunOptions`; the document
   window, which opens it for the chosen scheme.
 
@@ -146,7 +152,8 @@ do not work it out again.
   the scheme in effect among its own; the sources of its test targets, which
   the Test navigator shows.
 - **Does:** reads and writes a scheme's Run options in its `.xcscheme`'s
-  launch action, the rest of the file as it was;
+  launch action, the rest of the file as it was (its runnable's product
+  shown as the Executable);
   asks the tool where a scheme's runnable is built
   (`-showBuildSettings`), its test targets, and how each file compiles.
 - **Collaborates with:** `XCScheme`, `PBXCoder`, `UDXcodeGroups`,

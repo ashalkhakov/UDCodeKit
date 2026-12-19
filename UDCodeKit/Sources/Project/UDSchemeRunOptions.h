@@ -1,10 +1,11 @@
 /*---------------------------------------------------------------------------------------------
  *  UDSchemeRunOptions.h
  *
- *  What a scheme's Run passes the program, as Xcode's scheme editor shows it
- *  (Run › Arguments): the arguments passed on launch and the environment
- *  variables, each on or off. A scheme gives them and saves them
- *  (UDScheme -runOptions, -saveRunOptions:error:).
+ *  A scheme's Run, as Xcode's scheme editor shows it: what runs (Info's
+ *  Executable, or a page's URL), the arguments passed on launch and the
+ *  environment variables, each on or off (Arguments), and the scripts run
+ *  first (Run's Pre-actions). A scheme gives them, saying which of them it
+ *  takes, and saves them (UDScheme -runOptions, -saveRunOptions:error:).
  *--------------------------------------------------------------------------------------------*/
 
 #import <Foundation/Foundation.h>
@@ -26,7 +27,37 @@ NS_ASSUME_NONNULL_BEGIN
 
 @end
 
+/// A Run Script pre-action: its command line, run in the scheme's folder.
+@interface UDSchemeAction : NSObject <NSCopying>
+
++ (instancetype)actionWithTitle:(NSString *)title script:(NSString *)script;
+
+/// What the list shows ("Run Script", "Serve").
+@property (nonatomic, copy) NSString *title;
+@property (nonatomic, copy) NSString *script;
+
+@end
+
 @interface UDSchemeRunOptions : NSObject
+
+/// What Info's field is called: "Executable", "URL".
+@property (nonatomic, copy) NSString *executableTitle;
+/// What runs, as the field shows it; nil: nothing is said.
+@property (nonatomic, copy, nullable) NSString *executable;
+/// Whether it is set here; NO: shown only (an Xcode scheme's product).
+@property (nonatomic) BOOL executableEditable;
+/// What runs when it is set to nothing (the field's placeholder).
+@property (nonatomic, copy, nullable) NSString *executablePlaceholder;
+/// Whether the program takes arguments and environment variables (the
+/// Arguments tab); NO for a page.
+@property (nonatomic) BOOL takesArguments;
+/// The pre-actions, run before what runs; nil: the scheme has none to edit.
+@property (nonatomic, strong, nullable) NSMutableArray<UDSchemeAction *> *preActions;
+/// How many pre-actions it takes; 0: any number.
+@property (nonatomic) NSUInteger preActionLimit;
+/// What the pre-actions' list says of how they run ("Runs while the page
+/// is open"); nil: Xcode's way, each to its end before the program starts.
+@property (nonatomic, copy, nullable) NSString *preActionNote;
 
 @property (nonatomic, readonly) NSMutableArray<UDSchemeOption *> *arguments;
 @property (nonatomic, readonly) NSMutableArray<UDSchemeOption *> *environment;

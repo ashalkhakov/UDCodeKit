@@ -31,7 +31,10 @@
 - (UDSchemeRunOptions *)runOptions {
     UDSchemeRunOptions *options = [[UDSchemeRunOptions alloc] init];
     NSDictionary *run = [self.buildSystem.project settingsOfScheme:self][@"run"];
-    if (![run isKindOfClass:[NSDictionary class]]) return options;
+    if (![run isKindOfClass:[NSDictionary class]]) run = @{};
+    options.executableEditable = YES;
+    options.executable = [run[@"program"] isKindOfClass:[NSString class]] ? run[@"program"] : nil;
+    options.executablePlaceholder = [self _programWithoutItsSection];
     id arguments = run[@"arguments"];
     if ([arguments isKindOfClass:[NSString class]]) arguments = [UDProject argumentsOfCommandLine:arguments];
     if ([arguments isKindOfClass:[NSArray class]]) {
@@ -48,10 +51,25 @@
     return options;
 }
 
+/// What it runs when its section names nothing: this system's section's
+/// program, else the folder's, else its own.
+- (nullable NSString *)_programWithoutItsSection {
+    NSDictionary *settings = self.buildSystem.project.settings;
+    for (id section in @[ settings[UDProjectPlatformKey] ?: @{}, settings ]) {
+        id run = [section isKindOfClass:[NSDictionary class]] ? section[@"run"] : nil;
+        id program = [run isKindOfClass:[NSDictionary class]] ? run[@"program"] : nil;
+        if ([program isKindOfClass:[NSString class]] && [program length]) return program;
+    }
+    return self.program;
+}
+
 - (BOOL)saveRunOptions:(UDSchemeRunOptions *)options error:(NSError **)error {
     UDProject *project = self.buildSystem.project;
     NSMutableDictionary *section = [[project settingsOfScheme:self] mutableCopy];
     NSMutableDictionary *run = [section[@"run"] isKindOfClass:[NSDictionary class]] ? [section[@"run"] mutableCopy] : [NSMutableDictionary dictionary];
+    NSString *program = [options.executable stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if (program.length && ![program isEqualToString:[self _programWithoutItsSection] ?: @""]) run[@"program"] = program;
+    else [run removeObjectForKey:@"program"];
     NSArray<NSString *> *words = options.enabledArgumentWords;
     NSDictionary *environment = options.enabledEnvironment;
     if (words.count) run[@"arguments"] = words;

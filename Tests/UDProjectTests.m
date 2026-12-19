@@ -88,6 +88,33 @@ static Class UDPluginClass(NSString *name) {
 }
 @end
 
+/// A scheme as a Cappuccino page's: its URL, no arguments, its server a
+/// pre-action; what is saved, kept.
+@interface UDPageLikeScheme : UDScheme
+@property (nonatomic, strong) UDSchemeRunOptions *saved;
+@end
+
+@implementation UDPageLikeScheme
+
+- (UDSchemeRunOptions *)runOptions {
+    UDSchemeRunOptions *options = [[UDSchemeRunOptions alloc] init];
+    options.executableTitle = @"URL";
+    options.executable = @"http://localhost:8080/desk/";
+    options.executableEditable = YES;
+    options.takesArguments = NO;
+    options.preActions = [NSMutableArray arrayWithObject:[UDSchemeAction actionWithTitle:@"Serve" script:@"node serve.js 8080 http://127.0.0.1:8081"]];
+    options.preActionLimit = 1;
+    options.preActionNote = @"Runs while the page is open.";
+    return options;
+}
+
+- (BOOL)saveRunOptions:(UDSchemeRunOptions *)options error:(NSError **)error {
+    _saved = options;
+    return YES;
+}
+
+@end
+
 /// A build system of a tool whose messages are its own ("<tool>! <file> at
 /// <line>: <message>"), where the folder has a Toolfile; and a debugger
 /// that runs pages.
@@ -2598,6 +2625,10 @@ static Class UDPluginClass(NSString *name) {
     UDScheme *scheme = self.project.scheme;
     UDSchemeRunOptions *options = [scheme runOptions];
     XCTAssertTrue(options.keepsDisabledOptions, @"Xcode's checkboxes");
+    XCTAssertEqualObjects(options.executable, @"CalcApp.app", @"Info's Executable: the runnable's product");
+    XCTAssertFalse(options.executableEditable);
+    XCTAssertTrue(options.takesArguments);
+    XCTAssertNil(options.preActions, @"its file's are not run here, so not shown");
     XCTAssertEqualObjects(options.arguments, (@[ [UDSchemeOption argument:@"--mode \"two words\"" enabled:YES],
                                                  [UDSchemeOption argument:@"--off" enabled:NO] ]));
     XCTAssertEqualObjects(options.environment, (@[ [UDSchemeOption variable:@"CALC_HOME" value:@"$(PROJECT_DIR)/App" enabled:YES] ]),
@@ -2649,12 +2680,16 @@ static Class UDPluginClass(NSString *name) {
     UDSchemeRunOptions *options = [tool runOptions];
     XCTAssertFalse(options.keepsDisabledOptions, @"only those on are written");
     XCTAssertEqual(options.arguments.count, 0u);
+    XCTAssertNil(options.executable);
+    XCTAssertEqualObjects(options.executablePlaceholder, @"hello", @"the folder's program");
+    options.executable = @"hello";
 
     [options.arguments addObject:[UDSchemeOption argument:@"-Port 8082" enabled:YES]];
     [options.environment addObject:[UDSchemeOption variable:@"PORT" value:@"8082" enabled:YES]];
     NSError *error = nil;
     XCTAssertTrue([tool saveRunOptions:options error:&error], @"%@", error);
     XCTAssertEqualObjects(project.settings[UDProjectSchemesKey][tool.identifier][@"run"][@"arguments"], (@[ @"-Port", @"8082" ]));
+    XCTAssertNil(project.settings[UDProjectSchemesKey][tool.identifier][@"run"][@"program"], @"what runs anyway is not repeated");
     XCTAssertEqualObjects(project.runArguments, (@[ @"-Port", @"8082" ]), @"over the folder's own");
     XCTAssertEqualObjects(project.runEnvironment[@"PORT"], @"8082");
     XCTAssertEqualObjects(project.runProgram, [_folder stringByAppendingPathComponent:@"hello"].stringByStandardizingPath,
@@ -2695,6 +2730,13 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertNotNil(sheet.removeVariableButton);
     XCTAssertNotNil([sheet.environmentTable tableColumnWithIdentifier:@"name"]);
     XCTAssertNil([sheet.argumentsTable tableColumnWithIdentifier:@"enabled"], @"only those on are kept here: no checkbox");
+    XCTAssertEqual(sheet.actionsTable.numberOfRows, 1, @"Run alone: no pre-actions here");
+    XCTAssertEqualObjects([sheet.runTabs.tabViewItems valueForKey:@"identifier"], (@[ @"info", @"arguments" ]));
+    XCTAssertEqualObjects(sheet.executableTitleField.stringValue, @"Executable:");
+    XCTAssertEqualObjects(sheet.executableField.stringValue, @"", @"the scheme names none of its own");
+    XCTAssertEqualObjects([sheet.executableField.cell placeholderString], @"hello", @"what runs otherwise: the folder's");
+    XCTAssertTrue(sheet.executableField.isEditable);
+    XCTAssertFalse(sheet.addPreActionButton.isEnabled);
     XCTAssertEqual(sheet.argumentsTable.numberOfRows, 0, @"the scheme says none of its own");
 
     [sheet addArgument:nil];
@@ -2719,6 +2761,40 @@ static Class UDPluginClass(NSString *name) {
     XCTAssertTrue([controller validateMenuItem:edit]);
     [controller close];
     [workspace close];
+}
+
+
+/// A scheme as a page's: its URL for what runs, no arguments, one
+/// pre-action that runs alongside; what is saved, kept.
+- (void)testTheSchemeEditorShowsWhatTheSchemeTakes {
+    [self writeCProjectWith:@"int main(void) { return 0; }\n"];
+    UDPageLikeScheme *scheme = [[UDPageLikeScheme alloc] initWithName:@"Desk" buildSystem:self.project.buildSystem settings:@{}];
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 800, 600) styleMask:NSWindowStyleMaskTitled
+                                                     backing:NSBackingStoreBuffered defer:NO];
+    window.releasedWhenClosed = NO;
+    UDSchemeEditorController *sheet = [[UDSchemeEditorController alloc] init];
+    [sheet beginSheetForWindow:window scheme:scheme target:nil action:NULL];
+    XCTAssertEqualObjects([sheet.runTabs.tabViewItems valueForKey:@"identifier"], @[ @"info" ], @"a page takes no arguments");
+    XCTAssertEqualObjects(sheet.executableTitleField.stringValue, @"URL:");
+    XCTAssertEqualObjects(sheet.executableField.stringValue, @"http://localhost:8080/desk/");
+    XCTAssertEqual(sheet.actionsTable.numberOfRows, 2);
+    XCTAssertEqualObjects([sheet tableView:sheet.actionsTable objectValueForTableColumn:sheet.actionsTable.tableColumns.firstObject row:1],
+                          @"Pre-actions");
+    [sheet.actionsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:NO];
+    XCTAssertEqualObjects(sheet.panes.selectedTabViewItem.identifier, @"pre");
+    XCTAssertEqualObjects(sheet.preActionNoteField.stringValue, @"Runs while the page is open.");
+    XCTAssertEqual(sheet.preActionsTable.numberOfRows, 1);
+    XCTAssertFalse(sheet.addPreActionButton.isEnabled, @"one at most");
+    NSTableColumn *script = [sheet.preActionsTable tableColumnWithIdentifier:@"script"];
+    XCTAssertEqualObjects([sheet tableView:sheet.preActionsTable objectValueForTableColumn:script row:0], @"node serve.js 8080 http://127.0.0.1:8081");
+    [sheet tableView:sheet.preActionsTable setObjectValue:@"node serve.js 8080 http://127.0.0.1:8082" forTableColumn:script row:0];
+    sheet.executableField.stringValue = @"http://localhost:8080/desk/index.html";
+    [sheet close:nil];
+    UDRunUntil(window.attachedSheet == nil, 5);
+    XCTAssertEqual(sheet.returnCode, NSModalResponseOK);
+    XCTAssertEqualObjects(scheme.saved.executable, @"http://localhost:8080/desk/index.html");
+    XCTAssertEqualObjects(scheme.saved.preActions, @[ [UDSchemeAction actionWithTitle:@"Serve" script:@"node serve.js 8080 http://127.0.0.1:8082"] ]);
+    [window close];
 }
 
 @end

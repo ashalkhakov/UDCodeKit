@@ -64,6 +64,7 @@ static BOOL UDXcodeEnabled(NSXMLElement *element) {
     if (!launch) return [super runOptions];
     UDSchemeRunOptions *options = [[UDSchemeRunOptions alloc] init];
     options.keepsDisabledOptions = YES;
+    options.executable = _xcodeScheme.runnable.buildableName ?: _xcodeScheme.runnablePath.lastPathComponent;
     for (NSXMLElement *list in [launch elementsForName:@"CommandLineArguments"]) {
         for (NSXMLElement *argument in [list elementsForName:@"CommandLineArgument"]) {
             [options.arguments addObject:[UDSchemeOption argument:[[argument attributeForName:@"argument"] stringValue] ?: @""

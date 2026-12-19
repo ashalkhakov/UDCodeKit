@@ -50,12 +50,50 @@
 
 @end
 
+@implementation UDSchemeAction
+
++ (instancetype)actionWithTitle:(NSString *)title script:(NSString *)script {
+    UDSchemeAction *action = [[self alloc] init];
+    action.title = title;
+    action.script = script;
+    return action;
+}
+
+- (instancetype)init {
+    if ((self = [super init])) {
+        _title = @"Run Script";
+        _script = @"";
+    }
+    return self;
+}
+
+- (id)copyWithZone:(NSZone *)zone {
+    return [[self class] actionWithTitle:_title script:_script];
+}
+
+- (BOOL)isEqual:(id)other {
+    return [other isKindOfClass:[UDSchemeAction class]] && [[other title] isEqualToString:_title]
+        && [[other script] isEqualToString:_script];
+}
+
+- (NSUInteger)hash {
+    return _script.hash;
+}
+
+- (NSString *)description {
+    return [NSString stringWithFormat:@"<%@: %@>", _title, _script];
+}
+
+@end
+
 @implementation UDSchemeRunOptions
 
 - (instancetype)init {
     if ((self = [super init])) {
         _arguments = [NSMutableArray array];
         _environment = [NSMutableArray array];
+        _executableTitle = @"Executable";
+        _takesArguments = YES;
     }
     return self;
 }
@@ -77,7 +115,8 @@
 }
 
 - (NSString *)description {
-    return [NSString stringWithFormat:@"<%@ arguments %@ environment %@>", NSStringFromClass([self class]), _arguments, _environment];
+    return [NSString stringWithFormat:@"<%@ %@ %@ arguments %@ environment %@ pre-actions %@>", NSStringFromClass([self class]),
+            _executableTitle, _executable, _arguments, _environment, _preActions];
 }
 
 @end

@@ -24,8 +24,8 @@ NSNotificationName const UDDocumentControllerDidAddDocumentNotification = @"UDDo
 }
 
 /// VS Code's commands UDCode has (vscode.open, vscode.openFolder, New
-/// File…'s Text File) and its own Empty project, with their entries in
-/// File › New's menus.
+/// File… and its Text File) and its own Empty project, with their entries
+/// in File › New's menus.
 - (void)_registerCommands {
     UDCommandRegistry *commands = [UDCommandRegistry sharedRegistry];
     __weak UDDocumentController *weakSelf = self;
@@ -42,6 +42,17 @@ NSNotificationName const UDDocumentControllerDidAddDocumentNotification = @"UDDo
         NSURL *url = [arguments.firstObject isKindOfClass:[NSURL class]] ? arguments.firstObject : nil;
         if (url) [weakSelf _openURL:url];
         return nil;
+    }];
+    // New File…: the template chooser, the entry of the command given (back
+    // from its options, Xcode's Previous) selected; with no window, the one
+    // chosen runs in an empty one
+    [commands registerCommand:UDCommandShowNewFileEntries handler:^id(id<UDWorkbench> workbench, NSArray *arguments) {
+        NSString *selecting = [arguments.firstObject isKindOfClass:[NSString class]] ? arguments.firstObject : nil;
+        UDMenuEntry *chosen = [UDTemplateChooserController chooseEntryOfMenu:UDMenuNewFile prompt:@"Choose a template for your new file:"
+                                                                   selecting:selecting];
+        if (!chosen) return nil;
+        id<UDWorkbench> target = workbench ?: [weakSelf openEmptyWindow];
+        return [[UDCommandRegistry sharedRegistry] executeCommand:chosen.command workbench:target arguments:@[]];
     }];
     [commands registerCommand:@"workbench.action.files.newUntitledFile" handler:^id(id<UDWorkbench> workbench, NSArray *arguments) {
         if (workbench) [workbench openUntitledDocumentWithText:@"" languageMode:@"plaintext"];

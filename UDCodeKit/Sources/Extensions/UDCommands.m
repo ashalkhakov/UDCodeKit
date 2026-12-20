@@ -6,6 +6,7 @@
 
 NSString *const UDMenuNewFile = @"file/newFile";
 NSString *const UDMenuNewProject = @"file/newProject";
+NSString *const UDCommandShowNewFileEntries = @"welcome.showNewFileEntries";
 NSString *const UDCommandSourceBuiltIn = @"Built-In";
 
 @implementation UDMenuEntry

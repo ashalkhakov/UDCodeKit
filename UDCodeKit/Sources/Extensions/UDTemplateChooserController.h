@@ -20,8 +20,14 @@ NS_ASSUME_NONNULL_BEGIN
 /// the menu has none; its one entry; else the one chosen in the chooser
 /// (nil: cancelled).
 + (nullable UDMenuEntry *)chooseEntryOfMenu:(NSString *)menu prompt:(NSString *)prompt;
+/// The same, back from @a command's options (Xcode's Previous): the
+/// chooser, @a command's entry selected, however many the menu has.
++ (nullable UDMenuEntry *)chooseEntryOfMenu:(NSString *)menu prompt:(NSString *)prompt
+                                 selecting:(nullable NSString *)command;
 /// That entry's command run for @a workbench.
 + (void)runMenu:(NSString *)menu prompt:(NSString *)prompt workbench:(nullable id<UDWorkbench>)workbench;
++ (void)runMenu:(NSString *)menu prompt:(NSString *)prompt workbench:(nullable id<UDWorkbench>)workbench
+      selecting:(nullable NSString *)command;
 
 /// A chooser of @a entries, @a prompt over them ("Choose a template for
 /// your new project:").
@@ -37,6 +43,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// The entry selected: the first, until another is.
 @property (nonatomic, strong, nullable) UDMenuEntry *selectedEntry;
+/// The entry whose command is @a command selected; NO when it has none.
+- (BOOL)selectEntryWithCommand:(NSString *)command;
 
 @property (nonatomic, weak) IBOutlet NSTextField *promptField;
 @property (nonatomic, weak) IBOutlet NSOutlineView *outlineView;

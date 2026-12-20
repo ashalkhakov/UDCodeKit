@@ -1902,7 +1902,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 }
 
 - (IBAction)newFileFromTemplate:(nullable id)sender {
-    [UDTemplateChooserController runMenu:UDMenuNewFile prompt:@"Choose a template for your new file:" workbench:self];
+    [[UDCommandRegistry sharedRegistry] executeCommand:UDCommandShowNewFileEntries workbench:self arguments:@[]];
 }
 
 - (IBAction)closeOtherEditorTabs:(nullable id)sender {

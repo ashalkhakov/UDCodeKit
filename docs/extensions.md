@@ -361,6 +361,12 @@ project, and opens it with UDCode's commands, as a VS Code extension does:
 `vscode.open` (a file, in the window) and `vscode.openFolder` (a project).
 `executeCommand:workbench:arguments:` runs any command.
 
+A dialog of options for a new file is Xcode's "Choose options for your new
+file", and its **Previous** goes back to the chooser: it ends the dialog
+and runs New File… itself, `welcome.showNewFileEntries`
+(`UDCommandShowNewFileEntries`), with its own command as the argument, and
+the chooser shows again with that entry selected.
+
 The chooser shows the entries as VS Code's quick pick does. An entry's
 title is its command's `shortTitle`, else its `title`, and its group is
 its section (`file` is titled File, `project` Project). The `file` group

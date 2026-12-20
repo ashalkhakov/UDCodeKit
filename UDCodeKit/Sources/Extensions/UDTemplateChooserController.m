@@ -41,13 +41,25 @@ static NSString *UDGroupTitle(NSString *group) {
 }
 
 + (nullable UDMenuEntry *)chooseEntryOfMenu:(NSString *)menu prompt:(NSString *)prompt {
+    return [self chooseEntryOfMenu:menu prompt:prompt selecting:nil];
+}
+
++ (nullable UDMenuEntry *)chooseEntryOfMenu:(NSString *)menu prompt:(NSString *)prompt
+                                 selecting:(nullable NSString *)command {
     NSArray<UDMenuEntry *> *entries = [[UDCommandRegistry sharedRegistry] entriesOfMenu:menu];
-    if (entries.count <= 1) return entries.firstObject;
-    return [[[UDTemplateChooserController alloc] initWithEntries:entries prompt:prompt] runModal];
+    if (entries.count == 0 || (entries.count == 1 && !command)) return entries.firstObject;
+    UDTemplateChooserController *chooser = [[UDTemplateChooserController alloc] initWithEntries:entries prompt:prompt];
+    if (command) [chooser selectEntryWithCommand:command];
+    return [chooser runModal];
 }
 
 + (void)runMenu:(NSString *)menu prompt:(NSString *)prompt workbench:(nullable id<UDWorkbench>)workbench {
-    UDMenuEntry *chosen = [self chooseEntryOfMenu:menu prompt:prompt];
+    [self runMenu:menu prompt:prompt workbench:workbench selecting:nil];
+}
+
++ (void)runMenu:(NSString *)menu prompt:(NSString *)prompt workbench:(nullable id<UDWorkbench>)workbench
+      selecting:(nullable NSString *)command {
+    UDMenuEntry *chosen = [self chooseEntryOfMenu:menu prompt:prompt selecting:command];
     if (chosen) [[UDCommandRegistry sharedRegistry] executeCommand:chosen.command workbench:workbench arguments:@[]];
 }
 
@@ -104,9 +116,21 @@ static NSString *UDGroupTitle(NSString *group) {
     if (self.isWindowLoaded) [self _showSelection];
 }
 
+- (BOOL)selectEntryWithCommand:(NSString *)command {
+    for (UDMenuEntry *entry in _entries)
+        if ([entry.command isEqualToString:command]) {
+            self.selectedEntry = entry;
+            return YES;
+        }
+    return NO;
+}
+
 - (void)_showSelection {
     NSInteger row = _selectedEntry ? [self.outlineView rowForItem:_selectedEntry] : -1;
-    if (row >= 0) [self.outlineView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+    if (row >= 0) {
+        [self.outlineView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+        [self.outlineView scrollRowToVisible:row];
+    }
     else [self.outlineView deselectAll:nil];
     self.summaryField.stringValue = _selectedEntry.source ?: @"";
     self.nextButton.enabled = _selectedEntry != nil;

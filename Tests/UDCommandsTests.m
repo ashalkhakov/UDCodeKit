@@ -3,7 +3,8 @@
  *
  *  VS Code's commands and contributed menus: registered and run, a
  *  manifest's contributes read, New File…'s entries in VS Code's order in
- *  Xcode's chooser, one entry run at once, UDCode's own commands.
+ *  Xcode's chooser, one entry run at once, back to the chooser from an
+ *  entry's options, UDCode's own commands.
  *--------------------------------------------------------------------------------------------*/
 
 #import <Cocoa/Cocoa.h>
@@ -141,6 +142,34 @@
     [UDTemplateChooserController runMenu:_menu prompt:@"" workbench:workbench];
     XCTAssertEqual(runs, 1);
     XCTAssertEqual(ranFor, workbench);
+}
+
+/// Back from an entry's options (Xcode's Previous): the chooser, that entry
+/// selected, even in a menu of one.
+- (void)testBackFromAnEntrysOptions {
+    UDCommandRegistry *commands = [UDCommandRegistry sharedRegistry];
+    NSString *command = [_menu stringByAppendingString:@".only"];
+    __block NSInteger runs = 0;
+    [commands registerCommand:command handler:^id(id<UDWorkbench> workbench, NSArray *arguments) {
+        runs++;
+        return nil;
+    }];
+    [commands appendMenuItemToMenu:_menu command:command title:@"Only" group:@"file" order:1];
+    __block NSString *selected = nil;
+    void (^next)(void) = ^{
+        UDTemplateChooserController *chooser = NSApp.modalWindow.windowController;
+        selected = chooser.selectedEntry.command;
+        [chooser next:nil];
+    };
+    [self performSelector:@selector(runBlock:) withObject:next afterDelay:0.2 inModes:@[ NSModalPanelRunLoopMode ]];
+    [UDTemplateChooserController runMenu:_menu prompt:@"" workbench:nil selecting:command];
+    XCTAssertEqualObjects(selected, command, @"the chooser, its entry selected");
+    XCTAssertEqual(runs, 1);
+    XCTAssertTrue([commands hasCommand:UDCommandShowNewFileEntries], @"New File… itself, for the kits' Previous");
+}
+
+- (void)runBlock:(void (^)(void))block {
+    block();
 }
 
 /// UDCode's own: Text File (File › New's, as VS Code's) an untitled

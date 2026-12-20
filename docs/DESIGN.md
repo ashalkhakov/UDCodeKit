@@ -116,10 +116,12 @@ do not work it out again.
   File…'s, and their sections, a group's (the chooser).
 - **Does:** registers and runs commands for a window; reads a manifest's
   `contributes`; runs a menu: one entry's command at once, else the one
-  chosen (the chooser).
+  chosen (the chooser), which comes back with an entry selected when its
+  options' Previous asks for it.
 - **Collaborates with:** `UDLanguageModeRegistry` (manifests),
-  `UDDocumentController` (UDCode's own commands), the extensions (theirs);
-  `AppDelegate` and the window controller, which run File › New's menus.
+  `UDDocumentController` (UDCode's own commands, New File… itself among
+  them), the extensions (theirs); `AppDelegate` and the window controller,
+  which run File › New's menus.
 
 ### Welcome window (`UDWelcomeWindowController`)
 - **Knows:** the recent projects it lists; whether it shows at launch (the

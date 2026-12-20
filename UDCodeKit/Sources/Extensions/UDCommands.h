@@ -32,6 +32,10 @@ NS_ASSUME_NONNULL_BEGIN
 UDCODEKIT_EXPORT NSString *const UDMenuNewFile;
 /// File › New › Project…'s, UDCode's.
 UDCODEKIT_EXPORT NSString *const UDMenuNewProject;
+/// VS Code's New File… itself (welcome.showNewFileEntries): the template
+/// chooser; its argument, a command, selects that command's entry, as an
+/// options sheet's Previous goes back to it.
+UDCODEKIT_EXPORT NSString *const UDCommandShowNewFileEntries;
 /// The source of UDCode's own entries (VS Code's "Built-In").
 UDCODEKIT_EXPORT NSString *const UDCommandSourceBuiltIn;
 

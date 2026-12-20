@@ -46,7 +46,7 @@
 }
 
 - (nullable NSButton *)buttonTitled:(NSString *)title {
-    for (NSView *view in _welcome.window.contentView.subviews)
+    for (NSView *view in [(NSView *)_welcome.window.contentView subviews])
         if ([view isKindOfClass:[NSButton class]] && [((NSButton *)view).title isEqualToString:title]) return (NSButton *)view;
     return nil;
 }
@@ -92,12 +92,12 @@
     NSAttributedString *row = [_welcome.recentsTable.dataSource tableView:_welcome.recentsTable
                                                 objectValueForTableColumn:[_welcome.recentsTable tableColumnWithIdentifier:@"project"] row:0];
     XCTAssertEqualObjects(row.string, ([NSString stringWithFormat:@"Latest\n%@", _folder.stringByAbbreviatingWithTildeInPath]));
-    XCTAssertTrue(_welcome.noRecentsField.hidden);
+    XCTAssertTrue([_welcome.noRecentsField isHidden]);
 
     [documents.noted removeAllObjects];
     [_welcome showWindow:nil];
     XCTAssertEqual(_welcome.recentsTable.numberOfRows, 0);
-    XCTAssertFalse(_welcome.noRecentsField.hidden);
+    XCTAssertFalse([_welcome.noRecentsField isHidden]);
     XCTAssertEqualObjects(_welcome.noRecentsField.stringValue, @"No Recent Projects");
 }
 

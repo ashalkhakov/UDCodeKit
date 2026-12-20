@@ -44,6 +44,12 @@ static Class UDPluginClass(NSString *name) {
 @end
 #endif
 
+/// The tip the outline asks its delegate for.
+@interface UDTestNavigatorViewController (TipTesting)
+- (NSString *)outlineView:(NSOutlineView *)outlineView toolTipForCell:(NSCell *)cell rect:(NSRectPointer)rect
+              tableColumn:(nullable NSTableColumn *)tableColumn item:(id)item mouseLocation:(NSPoint)mouseLocation;
+@end
+
 @interface UDDocumentWindowController (ProjectTesting)
 @property (nonatomic, strong) UDEditorTabsController *editorTabs;
 @property (nonatomic, weak) NSTableView *filesTable;
@@ -2072,7 +2078,7 @@ static Class UDPluginClass(NSString *name) {
     for (NSMenuItem *item in menu.itemArray) XCTAssertTrue(item.isSeparatorItem || item.isEnabled, @"%@", item.title);
     menu = [marks lineNumberGutterView:gutter menuForLine:5];
     [menu update];
-    XCTAssertEqualObjects(menu.itemArray.firstObject.title, @"Run All Tests");
+    XCTAssertEqualObjects([menu itemAtIndex:0].title, @"Run All Tests");
     XCTAssertEqual([marks lineNumberGutterView:gutter menuForLine:8], [editor valueForKey:@"lineMenu"], @"a line in a test: a line's");
 
     // a click on the class's mark runs its tests; Debug Test, the test's
@@ -2205,14 +2211,16 @@ static Class UDPluginClass(NSString *name) {
     NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 220, 200) styleMask:NSWindowStyleMaskTitled
                                                      backing:NSBackingStoreBuffered defer:NO];
     window.releasedWhenClosed = NO;
-    navigator.view.frame = window.contentView.bounds;
+    navigator.view.frame = [window.contentView bounds];
     [window.contentView addSubview:navigator.view];
     navigator.catalog = catalog;
     NSOutlineView *outline = navigator.outlineView;
     NSAttributedString *row = [outline.dataSource outlineView:outline objectValueForTableColumn:outline.tableColumns.firstObject byItem:test];
-    NSParagraphStyle *style = [row attribute:NSParagraphStyleAttributeName atIndex:row.length - 1 effectiveRange:NULL];
+    NSRange range;
+    NSParagraphStyle *style = [row attribute:NSParagraphStyleAttributeName atIndex:0 longestEffectiveRange:&range
+                                     inRange:NSMakeRange(0, row.length)];
     XCTAssertEqual(style.lineBreakMode, NSLineBreakByTruncatingTail, @"the name, cut short, not wrapped");
-    XCTAssertEqual([row attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:NULL], style, @"the mark's too: one paragraph");
+    XCTAssertEqual(range.length, row.length, @"the mark's too: one paragraph");
     [window close];
 }
 

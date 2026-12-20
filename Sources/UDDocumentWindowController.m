@@ -1817,7 +1817,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     } else if (sel_isEqual(action, @selector(clearTestResults:))) {
         return _project != nil && !_testing;
     } else if (sel_isEqual(action, @selector(chooseScheme:))) {
-        return _schemePopUp.enabled;
+        return [_schemePopUp isEnabled];
     } else if (sel_isEqual(action, @selector(selectNextScheme:)) || sel_isEqual(action, @selector(selectPreviousScheme:))) {
         return [self _schemeItems].count > 1;
     } else if (sel_isEqual(action, @selector(runTask:))) {

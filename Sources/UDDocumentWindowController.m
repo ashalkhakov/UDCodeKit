@@ -2115,7 +2115,6 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     editor.testDelegate = self;
     editor.textView.delegate = self;
     [self _updateQuickDiffOfDocument:document];
-    if (_testCatalogStore && document.fileURL) [editor showTestsOfCatalog:_testCatalogStore forFile:document.fileURL.path];
     // a file's by its path, a provider's document's by its URL
     if (document.URL) [editor showBreakpointsOfStore:_breakpoints forFile:UDLocationOfURL(document.URL)];
 }
@@ -2159,6 +2158,13 @@ static const NSInteger UDAfterBuildDebugTests = 3;
                                         viewController:editor];
     item.toolTip = document.fileURL.path ?: document.URL.absoluteString;
     item.dirty = document.isModified;
+    [self _showTestsInEditor:editor ofDocument:document];
+}
+
+/// The tests of @a document's file in @a editor's gutter, given once its tab
+/// is the window's.
+- (void)_showTestsInEditor:(UDCodeEditorViewController *)editor ofDocument:(UDCodeDocument *)document {
+    if (_testCatalogStore && document.fileURL) [editor showTestsOfCatalog:_testCatalogStore forFile:document.fileURL.path];
 }
 
 /// An editor of @a document's text, with its jump bar: its session made
@@ -2202,7 +2208,11 @@ static const NSInteger UDAfterBuildDebugTests = 3;
         [document.diagnosticStore clearSource:UDDiagnosticSourceParser];
         [document.diagnosticStore clearSource:UDDiagnosticSourceLSP];
     }
-    for (UDTabBarItem *item in textItems) [_editorTabs setViewController:[self _textEditorOfDocument:document] forItem:item];
+    for (UDTabBarItem *item in textItems) {
+        UDCodeEditorViewController *editor = [self _textEditorOfDocument:document];
+        [_editorTabs setViewController:editor forItem:item];
+        [self _showTestsInEditor:editor ofDocument:document];
+    }
     [self _updateInspector];
 }
 
@@ -2320,6 +2330,7 @@ static NSString *UDExtensionOfName(NSString *name) {
     item.toolTip = [NSString stringWithFormat:@"%@ ↔ %@", original.fileURL.path ?: original.displayName,
                                                           modified.fileURL.path ?: modified.displayName];
     item.dirty = modified.isModified;
+    [self _showTestsInEditor:diff.modifiedEditor ofDocument:modified];
     [diff computeDiff];
 }
 

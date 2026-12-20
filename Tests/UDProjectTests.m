@@ -341,9 +341,10 @@ static Class UDPluginClass(NSString *name) {
                                                        baseFlags:@[] folder:products];
     XCTAssertEqualObjects(flags, (@[ [@"-I" stringByAppendingString:[products stringByAppendingPathComponent:@"include"]],
                                      [@"-F" stringByAppendingString:products] ]), @"as Xcode adds them");
-    flags = [UDPlugin(UDXcodeBuildSystem) flagsOfTarget:@{ @"SYSTEM_FRAMEWORK_SEARCH_PATHS": @" /x/Developer/Library/Frameworks" } headerFolders:@[]
-                                              baseFlags:@[] folder:products];
-    XCTAssertEqualObjects(flags, (@[ @"-iframework", @"/x/Developer/Library/Frameworks" ]), @"a test target's XCTest");
+    NSString *developer = [products stringByAppendingPathComponent:@"Developer/Library/Frameworks"];
+    flags = [UDPlugin(UDXcodeBuildSystem) flagsOfTarget:@{ @"SYSTEM_FRAMEWORK_SEARCH_PATHS": [@" " stringByAppendingString:developer] }
+                                          headerFolders:@[] baseFlags:@[] folder:products];
+    XCTAssertEqualObjects(flags, (@[ @"-iframework", developer ]), @"a test target's XCTest");
 #if !(defined(GNUSTEP) && defined(_WIN32))
     [self writeXcodeProjectOfAppAndTests];
     UDProject *project = self.project;
@@ -2099,6 +2100,8 @@ static Class UDPluginClass(NSString *name) {
 
     // a source changed: the results outdated, marked so, until the next run
     NSString *source = [_folder stringByAppendingPathComponent:@"Calc.m"];
+    // a file's time to the second, as Windows gives it
+    UDRunUntil(NO, 1.1);
     [self write:@"int calc(void) { return 2; }\n" to:@"Calc.m"];
     [controller performSelector:@selector(fileWatcher:didSeeChangesAtPaths:) withObject:nil withObject:[NSSet setWithObject:source]];
     NSDictionary *outdated = @{ @5: @(UDGutterTestFailed | UDGutterTestOutdated), @7: @(UDGutterTestPassed | UDGutterTestOutdated),

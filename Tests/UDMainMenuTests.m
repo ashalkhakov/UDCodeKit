@@ -3,7 +3,8 @@
  *
  *  The main menu is Xcode 26's: its menus in Xcode's order, every item
  *  connected, Xcode's keys on the items UDCode shares with it, and no key on
- *  two items.
+ *  two items. GNUstep shows the application's menu as Info, and adds a Quit
+ *  item of its own after the menus.
  *--------------------------------------------------------------------------------------------*/
 
 #import <AppKit/AppKit.h>
@@ -40,10 +41,27 @@
     return nil;
 }
 
-/// The item at @a path, its titles from the main menu down.
+/// The application's menu's title as the main menu shows it.
+#ifdef GNUSTEP
+static NSString *const UDAppMenuTitle = @"Info";
+#else
+static NSString *const UDAppMenuTitle = @"UDCode";
+#endif
+
+/// The main menu's menus, without the items GNUstep adds after them.
+static NSArray<NSMenuItem *> *UDMenusOf(NSMenu *menu) {
+    NSMutableArray<NSMenuItem *> *menus = [NSMutableArray array];
+    for (NSMenuItem *item in menu.itemArray)
+        if (item.submenu) [menus addObject:item];
+    return menus;
+}
+
+/// The item at @a path, its titles from the main menu down; "UDCode" is
+/// the application's menu.
 static NSMenuItem *UDItemAt(NSMenu *menu, NSArray<NSString *> *path) {
     NSMenuItem *item = nil;
-    for (NSString *title in path) {
+    for (NSString *each in path) {
+        NSString *title = item == nil && [each isEqualToString:@"UDCode"] ? UDAppMenuTitle : each;
         item = [menu itemWithTitle:title];
         menu = item.submenu;
     }
@@ -72,7 +90,7 @@ static NSString *UDKeyOf(NSMenuItem *item) {
 }
 
 static void UDEachItem(NSMenu *menu, NSArray *path, void (^block)(NSMenuItem *, NSArray *)) {
-    for (NSMenuItem *item in menu.itemArray) {
+    for (NSMenuItem *item in path.count ? menu.itemArray : UDMenusOf(menu)) {
         NSArray *here = [path arrayByAddingObject:item.title];
         block(item, here);
         if (item.submenu) UDEachItem(item.submenu, here, block);
@@ -82,8 +100,8 @@ static void UDEachItem(NSMenu *menu, NSArray *path, void (^block)(NSMenuItem *, 
 - (void)testTheMenusAreXcodesInItsOrder {
     NSMenu *menu = [self loadMainMenu];
     NSMutableArray *titles = [NSMutableArray array];
-    for (NSMenuItem *item in menu.itemArray) [titles addObject:item.title];
-    XCTAssertEqualObjects(titles, (@[ @"UDCode", @"File", @"Edit", @"View", @"Find", @"Navigate", @"Editor",
+    for (NSMenuItem *item in UDMenusOf(menu)) [titles addObject:item.title];
+    XCTAssertEqualObjects(titles, (@[ UDAppMenuTitle, @"File", @"Edit", @"View", @"Find", @"Navigate", @"Editor",
                                       @"Product", @"Debug", @"Integrate", @"Window", @"Help" ]));
     // a folder is opened by Open…, as Xcode's
     XCTAssertNil([[menu itemWithTitle:@"File"].submenu itemWithTitle:@"Open Folder…"]);

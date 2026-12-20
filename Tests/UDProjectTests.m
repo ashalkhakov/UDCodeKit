@@ -2172,7 +2172,8 @@ static Class UDPluginClass(NSString *name) {
     adds.status = elsewhere.status = UDTestStatusPassed;
     XCTAssertEqualObjects([catalog markResultsOutdatedByChangesAtPaths:[NSSet setWithObject:file]], @[],
                           @"a change before they ran (seen late): none");
-    UDRunUntil(NO, 0.01);
+    // a file's time to the second, as Windows gives it
+    UDRunUntil(NO, 1.1);
     [self write:@"// changed\n" to:@"CalcTests.m"];
 
     XCTAssertTrue([catalog testsMayChangeWithPaths:[NSSet setWithObject:file]], @"a test's file");
@@ -2450,7 +2451,7 @@ static Class UDPluginClass(NSString *name) {
         for (NSUInteger stops = 0; controller.debugSession.state == UDDebugSessionStateStopped && stops < 10; stops++) {
             [controller.debugSession continueExecution];
             UDRunUntil(controller.debugSession.state == UDDebugSessionStateStopped
-                       || (!controller.buildRunner.running && controller.debugSession.state != UDDebugSessionStateStopped), 300);
+                       || (controller.debugSession.state == UDDebugSessionStateEnded && !controller.buildRunner.running), 300);
         }
         XCTAssertFalse(controller.buildRunner.running, @"%@: %@", debugged.name, controller.buildRunner.output);
         UDRunUntil(controller.debugSession.state == UDDebugSessionStateEnded, 60);

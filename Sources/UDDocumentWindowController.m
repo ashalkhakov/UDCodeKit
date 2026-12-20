@@ -138,6 +138,11 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 @property (nonatomic) BOOL lastTestRunDebugged;
 /// What runs them once the debugger waits for it (an Xcode project's).
 @property (nonatomic, copy, nullable) NSString *pendingAttachedTestCommand;
+/// The session whose program is the tests (a test bundle's runner the
+/// debugger launches): its console read for its tests, and the rest of a
+/// line it has not ended yet.
+@property (nonatomic, weak, nullable) UDDebugSession *testedSession;
+@property (nonatomic, copy, nullable) NSString *testedSessionLine;
 @property (nonatomic, weak) IBOutlet NSView             *debugNavigatorHost;
 @property (nonatomic, weak) IBOutlet NSView             *breakpointNavigatorHost;
 @property (nonatomic, strong) IBOutlet UDPaneSplitController *debugSplit;
@@ -750,9 +755,14 @@ static const NSInteger UDAfterBuildDebugTests = 3;
     [self _build:plan.buildCommand then:UDAfterBuildDebugTests];
 }
 
-/// A test run's line: its tests marked; a failure an issue at its place.
 - (BOOL)buildRunner:(UDBuildRunner *)runner didReadLine:(NSString *)line {
-    if (!_testing) return NO;
+    return _testing && [self _readTestLine:line];
+}
+
+/// A test run's line: its tests marked; a failure an issue at its place
+/// (YES: placed).
+- (BOOL)_readTestLine:(NSString *)line {
+    UDBuildRunner *runner = _buildRunner;
     UDTestFailure *failure = [_testCatalogStore readLine:line];
     BOOL placed = NO;
     if (failure && !failure.compilerStyle) {
@@ -867,6 +877,7 @@ static const NSInteger UDAfterBuildDebugTests = 3;
 }
 
 - (void)_debugSessionDidChangeState:(NSNotification *)note {
+    if (note.object == _testedSession && _testedSession.state == UDDebugSessionStateEnded) [self _testedSessionEnded];
     [self _updateActivity];
 }
 
@@ -1034,8 +1045,36 @@ static const NSInteger UDAfterBuildDebugTests = 3;
             [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_debuggerSaid:)
                                                          name:UDDebugSessionDidOutputNotification object:self.debugSession];
             [self performSelector:@selector(_startAttachedTests) withObject:nil afterDelay:10];
+        } else if (self.debugSession && self.debugSession.state != UDDebugSessionStateEnded) {
+            _testing = YES;
+            _testsRan = YES;
+            _testedSession = self.debugSession;
+            _testedSessionLine = @"";
+            [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_testedSessionSaid:)
+                                                         name:UDDebugSessionDidOutputNotification object:_testedSession];
+            [self _updateActivity];
         }
     }
+}
+
+- (void)_testedSessionSaid:(NSNotification *)notification {
+    NSString *text = [_testedSessionLine stringByAppendingString:notification.userInfo[UDDebugSessionOutputKey] ?: @""];
+    NSArray<NSString *> *lines = [text componentsSeparatedByString:@"\n"];
+    _testedSessionLine = lines.lastObject;
+    for (NSUInteger i = 0; i + 1 < lines.count; i++) [self _readTestLine:lines[i]];
+}
+
+/// The tested session ended: the tests' end, as a test run's.
+- (void)_testedSessionEnded {
+    UDDebugSession *session = _testedSession;
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:UDDebugSessionDidOutputNotification object:session];
+    if (_testedSessionLine.length) [self _readTestLine:_testedSessionLine];
+    _testedSession = nil;
+    _testedSessionLine = nil;
+    [self _testingEnded];
+    [self _showBuildIssues];
+    [self _testsDidChange];
+    [self _updateActivity];
 }
 
 - (void)_debuggerSaid:(NSNotification *)notification {

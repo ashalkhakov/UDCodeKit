@@ -10,6 +10,8 @@
 #import "UDUpdater.h"
 #import "UDDocument.h"
 #import "UDDocumentWindowController.h"
+#import "UDDocumentController.h"
+#import "UDWelcomeWindowController.h"
 #import <UDCodeKit/UDCodeKit.h>
 
 @interface AppDelegate () <UDFileWatcherDelegate>
@@ -18,11 +20,14 @@
 @property (nonatomic, strong, nullable) UDFileWatcher *userSettingsWatcher;
 @property (nonatomic, strong, nullable) UDPreferencesController *preferences;
 @property (nonatomic, strong, nullable) UDExtensionsWindowController *extensionsWindow;
+@property (nonatomic, strong, nullable) UDWelcomeWindowController *welcome;
 @end
 
 @implementation AppDelegate
 
 - (void)applicationWillFinishLaunching:(NSNotification *)notification {
+    // the app's document controller, before AppKit makes its own
+    [UDDocumentController sharedDocumentController];
     // git's credential prompts: asked by UDCode itself (VS Code's askpass)
     NSString *executable = [[NSBundle mainBundle] executablePath];
     if (executable) UDSourceControlSetCredentialEnvironment(UDAskpassEnvironment(executable));
@@ -87,39 +92,28 @@
     [self.extensionsWindow showWindow:sender];
 }
 
-/// File > Open Folder…: the folder as a project, in a window of its own (the
-/// one it has, when it is open already).
-- (IBAction)openFolder:(id)sender {
-    NSOpenPanel *panel = [NSOpenPanel openPanel];
-    panel.canChooseFiles = NO;
-    panel.canChooseDirectories = YES;
-    panel.allowsMultipleSelection = NO;
-    if ([panel runModal] != NSModalResponseOK || panel.URLs.count == 0) return;
-    [self openFolderAtURL:panel.URLs.firstObject];
+- (IBAction)showWelcomeWindow:(id)sender {
+    if (!self.welcome) self.welcome = [[UDWelcomeWindowController alloc] init];
+    [self.welcome showWindow:sender];
 }
 
+- (IBAction)newProject:(id)sender {
+    id main = NSApp.mainWindow.windowController;
+    [UDTemplateChooserController runMenu:UDMenuNewProject prompt:@"Choose a template for your new project:"
+                               workbench:[main isKindOfClass:[UDDocumentWindowController class]] ? main : nil];
+}
+
+- (IBAction)newFileFromTemplate:(id)sender {
+    [[UDCommandRegistry sharedRegistry] executeCommand:UDCommandShowNewFileEntries workbench:nil arguments:@[]];
+}
+
+/// The project window of the folder at @a url (opened, or the one it has).
 - (nullable UDWorkspace *)openFolderAtURL:(NSURL *)url {
-    NSDocumentController *documents = [NSDocumentController sharedDocumentController];
-    UDProject *project = [[UDProject alloc] initWithFolderURL:url];
-    NSString *path = project.folderURL.path;
-    for (NSDocument *document in documents.documents) {
-        if ([document isKindOfClass:[UDWorkspace class]] &&
-            [((UDWorkspace *)document).project.folderURL.path isEqualToString:path]) {
-            [document showWindows];
-            return (UDWorkspace *)document;
-        }
-    }
-    // no type: a project is a folder, not a file of any of the app's types
-    UDWorkspace *workspace = [[UDWorkspace alloc] init];
-    workspace.project = project;
-    [documents addDocument:workspace];
-    [workspace makeWindowControllers];
-    [workspace showWindows];
-    return workspace;
+    return [[UDDocumentController sharedController] openFolderAtURL:url];
 }
 
 /// What the system asks the app to open (Finder, the Dock, `open -a`, the
-/// command line): a folder as a project, as File > Open Folder… does; a file
+/// command line): a folder as a project, as File › Open… does; a file
 /// package as the file it stands for; any other file in a tab of the window
 /// VS Code would open it in, else as a document of its own.
 - (void)application:(NSApplication *)application openURLs:(NSArray<NSURL *> *)urls {
@@ -131,26 +125,22 @@
 }
 
 - (BOOL)_openURLFromOutside:(NSURL *)url {
-    BOOL folder = NO;
-    if (url.isFileURL && [[NSFileManager defaultManager] fileExistsAtPath:url.path isDirectory:&folder] && folder) {
-        NSURL *file = [[UDLanguageModeRegistry sharedRegistry] mainFileOfPackageAtURL:url];
-        if (!file) return [self openFolderAtURL:url] != nil;
-        url = file;
-    }
-    UDDocumentWindowController *window = url.isFileURL ? [UDDocumentWindowController windowControllerForFileURL:url] : nil;
+    UDDocumentController *documents = [UDDocumentController sharedController];
+    NSURL *file = [documents documentURLForURL:url];
+    UDDocumentWindowController *window = file.isFileURL ? [UDDocumentWindowController windowControllerForFileURL:file] : nil;
     if (window) {
-        [window openURLInNewTab:url];
+        [window openURLInNewTab:file];
         [window showWindow:self];
         return YES;
     }
-    [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:url display:YES
-        completionHandler:^(NSDocument *document, BOOL alreadyOpen, NSError *error) {
+    [documents openDocumentWithContentsOfURL:url display:YES
+                           completionHandler:^(NSDocument *document, BOOL alreadyOpen, NSError *error) {
         if (!document && error) [NSApp presentError:error];
     }];
     return YES;
 }
 
-/// Debug > Launch Configuration and Run Task: the key project window's
+/// Product > Scheme > Launch Configuration and Product > Perform Action > Run Task: the key project window's
 /// launch.json configurations and tasks.json tasks, as they are when the menu opens.
 - (void)menuNeedsUpdate:(NSMenu *)menu {
     BOOL configurations = [menu.title isEqualToString:@"Launch Configuration"];
@@ -216,9 +206,13 @@
     return YES;
 }
 
+/// At launch with nothing to open, and when the Dock's icon is clicked with
+/// no window: the Welcome window, else (the user turned it off) an untitled
+/// document.
 - (BOOL)applicationShouldOpenUntitledFile:(NSApplication *)sender {
-    // Open one untitled document on launch if no other document is opened.
-    return YES;
+    if (![UDWelcomeWindowController showsAtLaunch]) return YES;
+    [self showWelcomeWindow:nil];
+    return NO;
 }
 
 - (void)applicationWillTerminate:(NSNotification *)notification {

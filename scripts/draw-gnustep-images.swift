@@ -219,4 +219,10 @@ image("eye", size: 16) {
     stroke(lid)
     NSBezierPath(ovalIn: NSRect(x: 6, y: 6, width: 4, height: 4)).fill()
 }
+// The Welcome window's: 16 pixels.
+image("plus.square", size: 16) {
+    stroke(NSBezierPath(roundedRect: NSRect(x: 2, y: 2, width: 12, height: 12), xRadius: 2.5, yRadius: 2.5))
+    line(8, 5, 8, 11)
+    line(5, 8, 11, 8)
+}
 print("drawn in \(out)")

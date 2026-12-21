@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.Cocoa.XIB" version="3.0" toolsVersion="24127" targetRuntime="MacOSX.Cocoa" propertyAccessControl="none" useAutolayout="NO" customObjectInstantitationMethod="direct">
+    <dependencies>
+        <plugIn identifier="com.apple.InterfaceBuilder.CocoaPlugin" version="24127"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <objects>
+        <customObject id="-2" userLabel="File's Owner" customClass="UDWelcomeWindowController">
+            <connections>
+                <outlet property="window" destination="WW-window" id="WW-o-window"/>
+                <outlet property="versionField" destination="WW-version" id="WW-o-version"/>
+                <outlet property="recentsTable" destination="WW-recents" id="WW-o-recents"/>
+                <outlet property="noRecentsField" destination="WW-none" id="WW-o-none"/>
+                <outlet property="cloneButton" destination="WW-clone" id="WW-o-clone"/>
+                <outlet property="showsAtLaunchButton" destination="WW-shows" id="WW-o-shows"/>
+            </connections>
+        </customObject>
+        <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
+        <customObject id="-3" userLabel="Application" customClass="NSObject"/>
+        <window title="Welcome to UDCode" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" restorable="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" animationBehavior="default" id="WW-window" userLabel="Welcome">
+            <windowStyleMask key="styleMask" titled="YES" closable="YES" miniaturizable="YES"/>
+            <rect key="contentRect" x="0.0" y="0.0" width="800" height="460"/>
+            <rect key="screenRect" x="0.0" y="0.0" width="1920" height="1055"/>
+            <view key="contentView" id="WW-content">
+                <rect key="frame" x="0.0" y="0.0" width="800" height="460"/>
+                <autoresizingMask key="autoresizingMask"/>
+                <subviews>
+                    <imageView id="WW-icon" userLabel="Icon">
+                        <rect key="frame" x="176" y="300" width="128" height="128"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMinY="YES"/>
+                        <imageCell key="cell" refusesFirstResponder="YES" alignment="left" imageScaling="proportionallyUpOrDown" image="NSApplicationIcon" id="WW-icon-cell"/>
+                    </imageView>
+                    <textField verticalHuggingPriority="750" id="WW-name" userLabel="Name">
+                        <rect key="frame" x="20" y="244" width="440" height="44"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMinY="YES"/>
+                        <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="center" title="UDCode" id="WW-name-cell">
+                            <font key="font" metaFont="systemBold" size="36"/>
+                            <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+                            <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                        </textFieldCell>
+                    </textField>
+                    <textField verticalHuggingPriority="750" id="WW-version" userLabel="Version">
+                        <rect key="frame" x="20" y="220" width="440" height="18"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMinY="YES"/>
+                        <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="center" title="Version" id="WW-version-cell">
+                            <font key="font" metaFont="system"/>
+                            <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
+                            <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                        </textFieldCell>
+                    </textField>
+                    <button id="WW-new" userLabel="Create New Project…">
+                        <rect key="frame" x="110" y="156" width="260" height="32"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMinY="YES"/>
+                        <buttonCell key="cell" type="square" title="Create New Project…" bezelStyle="shadowlessSquare" image="plus.square" catalog="system" imagePosition="left" alignment="left" imageScaling="proportionallyDown" inset="2" id="WW-new-cell">
+                            <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+                            <font key="font" metaFont="systemBold"/>
+                        </buttonCell>
+                        <connections>
+                            <action selector="newProject:" target="-1" id="WW-new-a"/>
+                        </connections>
+                    </button>
+                    <button id="WW-clone" userLabel="Clone Git Repository…">
+                        <rect key="frame" x="110" y="118" width="260" height="32"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMinY="YES"/>
+                        <buttonCell key="cell" type="square" title="Clone Git Repository…" bezelStyle="shadowlessSquare" image="arrow.triangle.branch" catalog="system" imagePosition="left" alignment="left" imageScaling="proportionallyDown" inset="2" id="WW-clone-cell">
+                            <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+                            <font key="font" metaFont="systemBold"/>
+                        </buttonCell>
+                        <connections>
+                            <action selector="cloneRepository:" target="-2" id="WW-clone-a"/>
+                        </connections>
+                    </button>
+                    <button id="WW-open" userLabel="Open Existing Project…">
+                        <rect key="frame" x="110" y="80" width="260" height="32"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMinY="YES"/>
+                        <buttonCell key="cell" type="square" title="Open Existing Project…" bezelStyle="shadowlessSquare" image="folder" catalog="system" imagePosition="left" alignment="left" imageScaling="proportionallyDown" inset="2" id="WW-open-cell">
+                            <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+                            <font key="font" metaFont="systemBold"/>
+                        </buttonCell>
+                        <connections>
+                            <action selector="openDocument:" target="-1" id="WW-open-a"/>
+                        </connections>
+                    </button>
+                    <button id="WW-shows" userLabel="Shows at Launch">
+                        <rect key="frame" x="18" y="16" width="444" height="18"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMaxY="YES"/>
+                        <buttonCell key="cell" type="check" title="Show this window when UDCode launches" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="WW-shows-cell">
+                            <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+                            <font key="font" metaFont="system"/>
+                        </buttonCell>
+                        <connections>
+                            <action selector="showsAtLaunchChanged:" target="-2" id="WW-shows-a"/>
+                        </connections>
+                    </button>
+                    <scrollView borderType="none" autohidesScrollers="YES" horizontalLineScroll="44" horizontalPageScroll="10" verticalLineScroll="44" verticalPageScroll="10" hasHorizontalScroller="NO" usesPredominantAxisScrolling="NO" id="WW-scroll">
+                        <rect key="frame" x="480" y="0.0" width="320" height="460"/>
+                        <autoresizingMask key="autoresizingMask" heightSizable="YES"/>
+                        <clipView key="contentView" id="WW-clip">
+                            <rect key="frame" x="0.0" y="0.0" width="320" height="460"/>
+                            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                            <subviews>
+                                <tableView verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="lastColumnOnly" columnReordering="NO" columnResizing="NO" multipleSelection="NO" emptySelection="YES" autosaveColumns="NO" rowHeight="42" id="WW-recents" userLabel="Recent Projects">
+                                    <rect key="frame" x="0.0" y="0.0" width="320" height="460"/>
+                                    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                                    <size key="intercellSpacing" width="3" height="2"/>
+                                    <color key="backgroundColor" name="controlBackgroundColor" catalog="System" colorSpace="catalog"/>
+                                    <color key="gridColor" name="gridColor" catalog="System" colorSpace="catalog"/>
+                                    <tableColumns>
+                                        <tableColumn identifier="icon" editable="NO" width="36" minWidth="36" maxWidth="36" id="WW-col-icon">
+                                            <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border">
+                                                <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+                                                <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+                                            </tableHeaderCell>
+                                            <imageCell key="dataCell" refusesFirstResponder="YES" alignment="left" imageScaling="proportionallyDown" id="WW-icon-data"/>
+                                        </tableColumn>
+                                        <tableColumn identifier="project" editable="NO" width="275" minWidth="40" maxWidth="2000" id="WW-col-project">
+                                            <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border">
+                                                <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+                                                <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+                                            </tableHeaderCell>
+                                            <textFieldCell key="dataCell" lineBreakMode="truncatingMiddle" title="Project" id="WW-project-data">
+                                                <font key="font" metaFont="system"/>
+                                                <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+                                                <color key="backgroundColor" name="controlBackgroundColor" catalog="System" colorSpace="catalog"/>
+                                            </textFieldCell>
+                                            <tableColumnResizingMask key="resizingMask" resizeWithTable="YES"/>
+                                        </tableColumn>
+                                    </tableColumns>
+                                    <connections>
+                                        <outlet property="dataSource" destination="-2" id="WW-o-source"/>
+                                        <outlet property="delegate" destination="-2" id="WW-o-delegate"/>
+                                        <outlet property="menu" destination="WW-menu" id="WW-o-menu"/>
+                                    </connections>
+                                </tableView>
+                            </subviews>
+                        </clipView>
+                        <scroller key="horizontalScroller" hidden="YES" verticalHuggingPriority="750" horizontal="YES" id="WW-hscroll">
+                            <rect key="frame" x="-100" y="-100" width="223" height="15"/>
+                            <autoresizingMask key="autoresizingMask"/>
+                        </scroller>
+                        <scroller key="verticalScroller" hidden="YES" verticalHuggingPriority="750" horizontal="NO" id="WW-vscroll">
+                            <rect key="frame" x="-100" y="-100" width="15" height="102"/>
+                            <autoresizingMask key="autoresizingMask"/>
+                        </scroller>
+                    </scrollView>
+                    <textField verticalHuggingPriority="750" id="WW-none" userLabel="No Recent Projects">
+                        <rect key="frame" x="480" y="220" width="320" height="20"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMinY="YES" flexibleMaxY="YES"/>
+                        <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="center" title="No Recent Projects" id="WW-none-cell">
+                            <font key="font" metaFont="system"/>
+                            <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
+                            <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                        </textFieldCell>
+                    </textField>
+                </subviews>
+            </view>
+            <connections>
+                <outlet property="delegate" destination="-2" id="WW-o-window-delegate"/>
+            </connections>
+            <point key="canvasLocation" x="200" y="200"/>
+        </window>
+        <menu title="Recent Project" id="WW-menu" userLabel="Recent Project">
+            <items>
+                <menuItem title="Open" id="WW-menu-open">
+                    <modifierMask key="keyEquivalentModifierMask"/>
+                    <connections>
+                        <action selector="openRecentProject:" target="-2" id="WW-menu-open-a"/>
+                    </connections>
+                </menuItem>
+                <menuItem title="Show in Finder" id="WW-menu-finder">
+                    <modifierMask key="keyEquivalentModifierMask"/>
+                    <connections>
+                        <action selector="showInFinder:" target="-2" id="WW-menu-finder-a"/>
+                    </connections>
+                </menuItem>
+            </items>
+        </menu>
+    </objects>
+    <resources>
+        <image name="NSApplicationIcon" width="32" height="32"/>
+        <image name="plus.square" catalog="system" width="16" height="16"/>
+        <image name="arrow.triangle.branch" catalog="system" width="16" height="16"/>
+        <image name="folder" catalog="system" width="16" height="16"/>
+    </resources>
+</document>

@@ -20,7 +20,7 @@ UDCodeTests_OBJC_FILES = $(call UD_SOURCES,$(wildcard *.m) $(wildcard posix/*.m)
     $(call UD_SOURCES,$(filter-out $(APP_DIR)/main.m,$(shell find $(APP_DIR) -name '*.m' | sort)))
 # Its nibs, which it loads from the main bundle or its classes' bundle: this
 # one, where those classes now live.
-UDCodeTests_RESOURCE_FILES = $(filter-out %/MainMenu.xib,$(shell find $(APP_DIR) -name '*.xib' | sort))
+UDCodeTests_RESOURCE_FILES = $(shell find $(APP_DIR) -name '*.xib' | sort)
 UDCodeTests_NEEDS_GUI = yes
 
 # CFamily's, Git's and SQL's headers: its classes are reached by name (the bundle, UDCode.app's, is loaded)

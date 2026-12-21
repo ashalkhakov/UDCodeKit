@@ -49,14 +49,40 @@ static NSString * const UDSettingsIndent = @"    ";
 }
 
 - (BOOL)setFileAssociation:(NSString *)identifier forGlob:(NSString *)glob error:(NSError **)error {
+    return [self setValue:identifier atPath:@[ UDFileAssociationsKey, glob ] error:error];
+}
+
+- (BOOL)setValue:(id)value atPath:(NSArray<NSString *> *)path error:(NSError **)error {
     NSString *text = [NSString stringWithContentsOfURL:_URL encoding:NSUTF8StringEncoding error:NULL] ?: @"";
-    NSString *edited = [UDSettingsFile text:text settingFileAssociation:identifier forGlob:glob];
+    return [self _writeText:[UDSettingsFile text:text settingValue:value atPath:path] over:text error:error];
+}
+
+- (BOOL)setSettings:(NSDictionary *)settings error:(NSError **)error {
+    NSString *text = [NSString stringWithContentsOfURL:_URL encoding:NSUTF8StringEncoding error:NULL] ?: @"";
+    NSDictionary *now = self.settings;
+    NSMutableArray<NSString *> *keys = [[now allKeys] mutableCopy];
+    for (NSString *key in settings) {
+        if (![keys containsObject:key]) [keys addObject:key];
+    }
+    NSString *edited = text;
+    for (NSString *key in keys) {
+        if ([now[key] isEqual:settings[key]]) continue;
+        edited = [UDSettingsFile text:edited settingValue:settings[key] atPath:@[ key ]];
+        if (!edited) break;
+    }
+    return [self _writeText:edited over:text error:error];
+}
+
+/// @a edited written in place of @a text (nothing when they are the same);
+/// nil: @a text could not be edited.
+- (BOOL)_writeText:(NSString *)edited over:(NSString *)text error:(NSError **)error {
     if (!edited) {
         if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadCorruptFileError
                                             userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"%@ can't be changed: it isn't a settings object.", _URL.path],
                                                         NSFilePathErrorKey: _URL.path }];
         return NO;
     }
+    if ([edited isEqualToString:text]) return YES;
     NSURL *folder = _URL.URLByDeletingLastPathComponent;
     if (![[NSFileManager defaultManager] createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:error]) return NO;
     return [edited writeToURL:_URL atomically:YES encoding:NSUTF8StringEncoding error:error];
@@ -72,6 +98,34 @@ static NSString *UDJSONString(NSString *value) {
     NSString *array = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
     NSString *string = [array substringWithRange:NSMakeRange(1, array.length - 2)];
     return [string stringByReplacingOccurrencesOfString:@"\\/" withString:@"/"];
+}
+
+/// @a value (a property list of JSON's kinds) as JSON text, an object's or
+/// an array's entries each on a line of its own, one indent in from
+/// @a indent, an object's in its keys' order.
+static NSString *UDJSONText(id value, NSString *indent) {
+    if ([value isKindOfClass:[NSString class]]) return UDJSONString(value);
+    NSString *inner = [indent stringByAppendingString:UDSettingsIndent];
+    NSMutableArray<NSString *> *entries = [NSMutableArray array];
+    if ([value isKindOfClass:[NSDictionary class]]) {
+        for (NSString *key in [[value allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+            [entries addObject:[NSString stringWithFormat:@"%@%@: %@", inner, UDJSONString(key), UDJSONText(value[key], inner)]];
+        }
+        return entries.count ? [NSString stringWithFormat:@"{\n%@\n%@}", [entries componentsJoinedByString:@",\n"], indent] : @"{}";
+    }
+    if ([value isKindOfClass:[NSArray class]]) {
+        for (id each in value) [entries addObject:[inner stringByAppendingString:UDJSONText(each, inner)]];
+        return entries.count ? [NSString stringWithFormat:@"[\n%@\n%@]", [entries componentsJoinedByString:@",\n"], indent] : @"[]";
+    }
+    NSData *data = [NSJSONSerialization dataWithJSONObject:@[ value ?: [NSNull null] ] options:0 error:NULL];
+    NSString *array = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"[null]";
+    return [array substringWithRange:NSMakeRange(1, array.length - 2)];
+}
+
+/// @a value inside an object for each of @a path's keys, the last innermost.
+static id UDNestedValue(NSArray<NSString *> *path, id value) {
+    for (NSString *key in path.reverseObjectEnumerator) value = @{ key: value };
+    return value;
 }
 
 /// The string a JSON string node's text stands for.
@@ -116,6 +170,30 @@ static NSString *UDIndentAt(NSString *text, NSUInteger location) {
     return [text substringWithRange:NSMakeRange(start, end - start)];
 }
 
+/// How an entry added to @a object is indented: as its last pair, else one
+/// indent in from the object's line.
+static NSString *UDEntryIndent(NSString *text, UDSyntaxNode *object) {
+    UDSyntaxNode *last = [[object.namedChildren filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"type == 'pair'"]] lastObject];
+    return last ? UDIndentAt(text, last.range.location) : [UDIndentAt(text, object.range.location) stringByAppendingString:UDSettingsIndent];
+}
+
+/// @a pair of @a object taken out of @a text, with the comma between it and
+/// the pair before it (else after it); the object left empty, "{}".
+static NSString *UDTextRemovingPair(NSString *text, UDSyntaxNode *object, UDSyntaxNode *pair) {
+    NSArray *pairs = [object.namedChildren filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"type == 'pair'"]];
+    NSUInteger index = [pairs indexOfObjectIdenticalTo:pair];
+    NSRange removed;
+    if (index > 0) {
+        NSUInteger start = NSMaxRange(((UDSyntaxNode *)pairs[index - 1]).range);
+        removed = NSMakeRange(start, NSMaxRange(pair.range) - start);
+    } else if (index + 1 < pairs.count) {
+        removed = NSMakeRange(pair.range.location, ((UDSyntaxNode *)pairs[index + 1]).range.location - pair.range.location);
+    } else {
+        removed = NSMakeRange(object.range.location + 1, object.range.length - 2);
+    }
+    return [text stringByReplacingCharactersInRange:removed withString:@""];
+}
+
 /// @a entry ("key": value) added to @a object in @a text, after its last
 /// pair (and its comma, if it has one), indented as that pair; an empty
 /// object's on a line of its own, one indent in.
@@ -147,34 +225,37 @@ static NSString *UDTextAddingEntry(NSString *text, UDSyntaxNode *object, NSStrin
 }
 
 + (NSString *)text:(NSString *)text settingFileAssociation:(NSString *)identifier forGlob:(NSString *)glob {
-    NSString *entry = [NSString stringWithFormat:@"%@: %@", UDJSONString(glob), UDJSONString(identifier)];
+    return [self text:text settingValue:identifier atPath:@[ UDFileAssociationsKey, glob ]];
+}
+
++ (NSString *)text:(NSString *)text settingValue:(id)value atPath:(NSArray<NSString *> *)path {
+    if (!path.count) return nil;
     if (![text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length) {
-        return [NSString stringWithFormat:@"{\n%@%@: {\n%@%@%@\n%@}\n}\n", UDSettingsIndent, UDJSONString(UDFileAssociationsKey),
-                                          UDSettingsIndent, UDSettingsIndent, entry, UDSettingsIndent];
+        return value ? [UDJSONText(UDNestedValue(path, value), @"") stringByAppendingString:@"\n"] : text;
     }
     UDLanguageMode *json = [[UDLanguageModeRegistry sharedRegistry] modeForIdentifier:@"json"];
     UDSyntaxNode *root = [json syntaxTreeOfText:text];
     if (!root || UDHasErrorsButCommas(root, text)) return nil;
-    UDSyntaxNode *settings = nil;
+    UDSyntaxNode *object = nil;
     for (UDSyntaxNode *node in root.namedChildren) {
-        if ([node.type isEqualToString:@"object"]) settings = node;
+        if ([node.type isEqualToString:@"object"]) object = node;
     }
-    if (!settings) return nil;
-    UDSyntaxNode *associations = UDPairOfObject(settings, UDFileAssociationsKey, text);
-    UDSyntaxNode *value = [associations childForField:@"value"];
-    if (![value.type isEqualToString:@"object"]) {
-        UDSyntaxNode *last = associations ?: [[settings.namedChildren filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"type == 'pair'"]] lastObject];
-        NSString *indent = last ? UDIndentAt(text, last.range.location)
-                                : [UDIndentAt(text, settings.range.location) stringByAppendingString:UDSettingsIndent];
-        NSString *object = [NSString stringWithFormat:@"{\n%@%@%@\n%@}", indent, UDSettingsIndent, entry, indent];
-        if (value) {
-            return [text stringByReplacingCharactersInRange:value.range withString:object];
+    if (!object) return nil;
+    for (NSUInteger i = 0; i < path.count; i++) {
+        UDSyntaxNode *pair = UDPairOfObject(object, path[i], text);
+        UDSyntaxNode *existing = [pair childForField:@"value"];
+        BOOL last = i + 1 == path.count;
+        if (!last && [existing.type isEqualToString:@"object"]) {
+            object = existing;
+            continue;
         }
-        return UDTextAddingEntry(text, settings, [NSString stringWithFormat:@"%@: %@", UDJSONString(UDFileAssociationsKey), object]);
+        if (!value) return pair && last ? UDTextRemovingPair(text, object, pair) : text;
+        id its = last ? value : UDNestedValue([path subarrayWithRange:NSMakeRange(i + 1, path.count - i - 1)], value);
+        if (existing) return [text stringByReplacingCharactersInRange:existing.range withString:UDJSONText(its, UDIndentAt(text, pair.range.location))];
+        NSString *entry = [NSString stringWithFormat:@"%@: %@", UDJSONString(path[i]), UDJSONText(its, UDEntryIndent(text, object))];
+        return UDTextAddingEntry(text, object, entry);
     }
-    UDSyntaxNode *existing = [UDPairOfObject(value, glob, text) childForField:@"value"];
-    if (existing) return [text stringByReplacingCharactersInRange:existing.range withString:UDJSONString(identifier)];
-    return UDTextAddingEntry(text, value, entry);
+    return text;
 }
 
 @end

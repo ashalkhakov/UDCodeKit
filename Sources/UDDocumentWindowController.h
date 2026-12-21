@@ -18,7 +18,7 @@
 
 #import <Cocoa/Cocoa.h>
 
-@class UDDebugSession, UDBreakpointStore, UDProject, UDFileNavigatorViewController, UDBuildRunner, UDProjectSettingsController,
+@class UDDebugSession, UDBreakpointStore, UDProject, UDFileNavigatorViewController, UDBuildRunner, UDProjectSettingsController, UDSchemeEditorController,
        UDTasks, UDSearchResultsViewController, UDOpenQuicklyController, UDQuickPickController, UDLinkedEditing, UDIssuePopupController, UDTerminalViewController, UDTest, UDTestCatalog, UDTestNavigatorViewController;
 @protocol UDSourceControl;
 
@@ -67,19 +67,22 @@ NS_ASSUME_NONNULL_BEGIN
 
 // MARK: - The project
 
-/// The folder opened as a project (File > Open Folder…), nil for files alone.
+/// The folder opened as a project (File › Open…), nil for files alone.
 @property (nonatomic, strong, readonly, nullable) UDProject *project;
 /// Its files, in the navigator's Files tab (nil without a project).
 @property (nonatomic, strong, readonly, nullable) UDFileNavigatorViewController *fileNavigator;
-/// Its build (Debug > Build), whose log is the navigator's Build tab.
+/// Its build (Product > Build), whose log is the navigator's Build tab.
 @property (nonatomic, strong, readonly, nullable) UDBuildRunner *buildRunner;
 
-/// Debug > Build (⌘B) and Clean (⇧⌘K): the project's own commands, the
+/// Product > Build (⌘B) and Clean (⇧⌘K): the project's own commands, the
 /// edited files saved first; the build's errors in the Issues navigator.
 - (IBAction)build:(nullable id)sender;
 - (IBAction)clean:(nullable id)sender;
-/// Debug > Run Without Debugging (⌃⌘R): built, then run, its output in the console.
+/// Product › Perform Action › Run Without Debugging: built, then run, its output in the console.
 - (IBAction)runWithoutDebugging:(nullable id)sender;
+/// Product › Perform Action › Run Without Building (⌃⌘R): Run, its build left
+/// out (and a launch configuration's preLaunchTask).
+- (IBAction)runWithoutBuilding:(nullable id)sender;
 - (IBAction)showBuildNavigator:(nullable id)sender;
 /// The folder's .vscode/tasks.json and launch.json, read now (with the
 /// selected tab's file for ${file}); nil without a project.
@@ -87,7 +90,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// The launch configuration Run uses (its name), remembered for the project:
 /// the one chosen, else launch.json's first; nil when it has none.
 @property (nonatomic, copy, nullable) NSString *selectedLaunchConfiguration;
-/// The Debug menu's Launch Configuration and Run Task items: a menu item's
+/// Product › Scheme › Launch Configuration and Product › Perform Action › Run Task: a menu item's
 /// representedObject is the configuration's name, the task's label.
 - (IBAction)selectLaunchConfiguration:(nullable id)sender;
 /// Without a launch.json, the scheme Run, Build and Test follow, among the
@@ -95,18 +98,42 @@ NS_ASSUME_NONNULL_BEGIN
 /// identifier, kept with the project; nil: the project's own choice.
 @property (nonatomic, copy, nullable) NSString *selectedScheme;
 - (IBAction)selectScheme:(nullable id)sender;
+/// Product › Scheme › Choose Scheme (⌃0): the toolbar's scheme pop-up, open.
+- (IBAction)chooseScheme:(nullable id)sender;
+/// Product › Scheme › Select Next Scheme (⌃⌘]) and Select Previous Scheme
+/// (⌃⌘[): the pop-up's next or previous scheme (or launch configuration),
+/// round from the last to the first.
+- (IBAction)selectNextScheme:(nullable id)sender;
+- (IBAction)selectPreviousScheme:(nullable id)sender;
 /// The toolbar's activity view: the project, and what is going on ("Building",
 /// "Running hello", "Build Succeeded | 2 warnings").
 @property (nonatomic, readonly, copy) NSString *activityText;
 - (BOOL)validateToolbarItem:(NSToolbarItem *)toolbarItem;
 - (IBAction)runTask:(nullable id)sender;
 
-/// Debug > Project Settings…: what can't be guessed, for this system (a sheet).
+/// File > Project Settings…: what can't be guessed, for this system (a sheet).
 - (IBAction)showProjectSettings:(nullable id)sender;
 /// The sheet, while it shows.
 @property (nonatomic, strong, readonly, nullable) UDProjectSettingsController *projectSettings;
+/// Product › Scheme › Edit Scheme… (⌘<, and the scheme pop-up's last item): the chosen
+/// scheme's Run arguments and environment, as Xcode's scheme editor (a sheet).
+- (IBAction)editScheme:(nullable id)sender;
+/// The sheet, while it shows.
+@property (nonatomic, strong, readonly, nullable) UDSchemeEditorController *schemeEditor;
 /// File > Save in a project: the selected tab's file (and every edited one, Save All).
 - (IBAction)saveDocument:(nullable id)sender;
+/// File › New › File from Template… (⌘N): VS Code's New File… in Xcode's
+/// chooser: the file/newFile menu's entries (UDCommands.h), the one chosen
+/// run for this window.
+- (IBAction)newFileFromTemplate:(nullable id)sender;
+/// File › Close Other Tabs (⌥⌘W): every editor tab but the selected one,
+/// each edited file asked about as its tab closes.
+- (IBAction)closeOtherEditorTabs:(nullable id)sender;
+/// File › Show in Finder: the selected tab's file, selected in the file viewer.
+- (IBAction)showInFinder:(nullable id)sender;
+/// File › Open with External Editor: the selected tab's file, in the
+/// application the system opens it with.
+- (IBAction)openWithExternalEditor:(nullable id)sender;
 
 /// Xcode's Code Review: the selected tab's editor, the file as saved beside
 /// it (⌥⇧⌘↩, the button at the tab bar's right). Two files compared: the
@@ -162,27 +189,40 @@ NS_ASSUME_NONNULL_BEGIN
 /// "UDCode Debugger <the workspace's path, or Untitled>".
 @property (nonatomic, strong, readonly) UDBreakpointStore *breakpoints;
 
-/// The session Debug > Run started last (kept when it ends, for its console).
+/// The focused session (the breakpoints' focusedSession): the one the debug
+/// bar and area show, kept when it ends while none other runs, for its
+/// console. Run while sessions run asks, as Xcode does, whether to stop them
+/// or add another; every running one is in the debug navigator.
 @property (nonatomic, strong, readonly, nullable) UDDebugSession *debugSession;
 
-/// The adapter Debug > Run starts for a language whose grammar bundle has
+/// The adapter Product > Run starts for a language whose grammar bundle has
 /// none: UDCode itself, as the demo adapter (UDCode --debug-adapter).
 @property (nonatomic, copy) NSArray<NSString *> *debugAdapterCommand;
 
-/// Debug > Run: a session for the selected file (saved: the adapter reads
+/// Product > Run: a session for the selected file (saved: the adapter reads
 /// it), with the adapter its language's bundle gives, or the demo's.
 - (IBAction)startDebugging:(nullable id)sender;
 - (IBAction)stopDebugging:(nullable id)sender;
 - (IBAction)toggleDebugArea:(nullable id)sender;
-/// View > Terminal (⌃`): a shell in the bottom area, in the project's folder.
+/// View > Debug Area > Terminal (⌃`): a shell in the bottom area, in the project's folder.
 - (IBAction)showTerminal:(nullable id)sender;
-/// Debug › Test (⌘U): the project's tests, run; the Test navigator says how they went.
+/// Product › Test (⌘U): the project's tests, run; the Test navigator says how they went.
 - (IBAction)test:(nullable id)sender;
+/// Product › Perform Action › Test Selected Items (⌃⌥⌘U): the Test
+/// navigator's selected tests.
+- (IBAction)testSelectedItems:(nullable id)sender;
+/// Product › Perform Action › Test Again (⌃⌥⌘G): the last run's tests (all
+/// of them, or those chosen), run as they were (or debugged).
+- (IBAction)testAgain:(nullable id)sender;
+/// Product › Clear Test Results (⌃⌥⌘K): every test unmarked.
+- (IBAction)clearTestResults:(nullable id)sender;
 - (IBAction)showTestNavigator:(nullable id)sender;
 /// Runs (or debugs) @a tests; nil: all of them.
 - (void)runTests:(nullable NSArray<UDTest *> *)tests debugging:(BOOL)debugging;
-/// The project's tests, as its sources have them (found when first asked).
+/// The project's tests, as its sources have them: found in the background
+/// from the window's opening on; asked before they are all found, found here.
 @property (nonatomic, readonly, nullable) UDTestCatalog *testCatalog;
+/// The tests found again now.
 - (void)reloadTests;
 @property (nonatomic, strong, readonly) UDTestNavigatorViewController *testNavigator;
 /// The bottom area's switch, Debug | Terminal.

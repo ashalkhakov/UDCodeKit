@@ -11,6 +11,10 @@
 //  messages (sent as far as the adapter takes them, the rest marked), the
 //  exception filters, the watch expressions, evaluating for a hover,
 //  setting a variable, Run to Cursor, Jump to Cursor and stepping back.
+//  And several sessions over one store, as VS Code's: each sent the
+//  breakpoints, named apart, the focus and the green line going to the one
+//  that stops while no frame has it, and to another when it ends; one run
+//  without debugging sent none.
 //
 
 #import <XCTest/XCTest.h>
@@ -282,7 +286,7 @@ static NSString * const UDProgram =
 - (void)testStoppingEndsIt {
     [_store addBreakpointAtLine:3 inFile:_program];
     [self launchStoppingOnEntry:NO];
-    [_store setBreakpoint:[_store breakpointAtLine:3 inFile:_program] verified:NO message:@"x"];
+    [_store setBreakpoint:[_store breakpointAtLine:3 inFile:_program] verified:NO message:@"x" inSession:_session];
     [_session stop];
     XCTAssertFalse(_session.canStop, @"once asked");
     UDRunUntil(_ended, 5);
@@ -533,7 +537,72 @@ static NSString * const UDProgram =
     [_session jumpToLine:3 inFile:_program];
     UDRunUntil(NO, 0.1);
     XCTAssertEqual(_adapter.requests.count, requests, @"nothing sent");
-    XCTAssertEqual(_store.debugSession, _session, @"the store knows the session that runs");
+    XCTAssertEqual(_store.focusedSession, _session, @"the store knows the session that runs");
+    XCTAssertEqualObjects(_store.sessions, @[ _session ]);
+}
+
+// ---------------------------------------------------------------------------
+
+/// A second session over the same store, its own adapter in this process.
+- (UDDebugSession *)secondSession:(UDDemoDebugAdapter * __strong *)adapter {
+    UDDebugSession *session = [[UDDebugSession alloc] initWithClient:[UDCodeTestCase clientOfAdapter:adapter] breakpoints:_store];
+    session.adapterID = _session.adapterID;
+    return session;
+}
+
+- (void)testSeveralSessionsShareTheBreakpoints {
+    [_store addBreakpointAtLine:3 inFile:_program];
+    [self launchStoppingOnEntry:NO];
+    XCTAssertEqual(_session.selectedFrame.line, 3);
+    XCTAssertEqual(_store.focusedSession, _session);
+
+    UDDemoDebugAdapter *otherAdapter = nil;
+    UDDebugSession *other = [self secondSession:&otherAdapter];
+    [other launchWithArguments:@{ @"program": _program, @"stopOnEntry": @NO }];
+    XCTAssertEqualObjects(_store.sessions, (@[ _session, other ]));
+    XCTAssertEqualObjects(other.name, [_session.name stringByAppendingString:@" 2"], @"named apart from the one running");
+    XCTAssertEqual(_store.focusedSession, other, @"the one started last");
+    XCTAssertNil(_store.instructionPointerFile, @"the focused one runs: no green line");
+
+    UDRunUntil(other.state == UDDebugSessionStateStopped && other.selectedFrame, 5);
+    XCTAssertEqual(other.selectedFrame.line, 3, @"the breakpoint was sent to it too");
+    XCTAssertEqual(_store.focusedSession, other);
+    XCTAssertEqual(_store.instructionPointerLine, 3);
+
+    // Focus back: the green line is the first one's.
+    [_session stepOver];
+    UDRunUntil(_session.state == UDDebugSessionStateStopped && _session.selectedFrame.line == 4, 5);
+    XCTAssertEqual(_store.focusedSession, other, @"a stop elsewhere leaves a stopped focused session be");
+    _store.focusedSession = _session;
+    XCTAssertEqual(_store.instructionPointerLine, 4);
+
+    // A breakpoint added reaches both.
+    [_store addBreakpointAtLine:7 inFile:_program];
+    NSPredicate *both = [NSPredicate predicateWithFormat:@"command == 'setBreakpoints' AND arguments.breakpoints.@count == 2"];
+    UDRunUntil([otherAdapter.requests filteredArrayUsingPredicate:both].count == 1
+               && [_adapter.requests filteredArrayUsingPredicate:both].count == 1, 5);
+    XCTAssertEqual([otherAdapter.requests filteredArrayUsingPredicate:both].count, 1u);
+    XCTAssertEqual([_adapter.requests filteredArrayUsingPredicate:both].count, 1u);
+
+    // The focused one ends: the other, stopped, has the focus.
+    [_session stop];
+    UDRunUntil(_session.state == UDDebugSessionStateEnded, 5);
+    XCTAssertEqualObjects(_store.sessions, @[ other ]);
+    XCTAssertEqual(_store.focusedSession, other);
+    XCTAssertEqual(_store.instructionPointerLine, 3);
+    [other stop];
+    UDRunUntil(other.state == UDDebugSessionStateEnded, 5);
+    XCTAssertEqualObjects(_store.sessions, @[]);
+    XCTAssertEqual(_store.focusedSession, other, @"none running: the last one stays, for its console");
+}
+
+- (void)testARunWithoutDebuggingSendsNoBreakpoints {
+    [_store addBreakpointAtLine:3 inFile:_program];
+    [_session launchWithArguments:@{ @"program": _program, @"noDebug": @YES }];
+    UDRunUntil(_session.state == UDDebugSessionStateEnded, 5);
+    XCTAssertTrue(_session.noDebug);
+    XCTAssertFalse([[self commands] containsObject:@"setBreakpoints"]);
+    XCTAssertTrue([_store breakpointAtLine:3 inFile:_program].verified);
 }
 
 @end

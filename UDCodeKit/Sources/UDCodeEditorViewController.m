@@ -10,6 +10,7 @@
 #import "UDFindBarViewController.h"
 #import "UDJumpToLineViewController.h"
 #import "UDBreakpointStore.h"
+#import "UDTests.h"
 #import "UDDebugSession.h"
 #import "UDBreakpointEditorViewController.h"
 #import "UDDebugHoverViewController.h"
@@ -25,7 +26,7 @@
 // MARK: - Private interface
 // ---------------------------------------------------------------------------
 
-@interface UDCodeEditorViewController () <UDLineNumberGutterViewDelegate, UDLineNumberGutterBreakpointSource,
+@interface UDCodeEditorViewController () <UDLineNumberGutterViewDelegate, UDLineNumberGutterBreakpointSource, UDLineNumberGutterTestSource,
                                           UDFindBarDelegate, UDFindActionHandler, UDJumpToLineDelegate,
                                           UDDebugTextHandler, UDBreakpointEditorDelegate, NSTextViewDelegate>
 
@@ -68,6 +69,11 @@
 @property (nonatomic, strong) IBOutlet NSMenu *lineMenu;
 @property (nonatomic, strong) IBOutlet NSMenu *debugTextMenu;
 @property (nonatomic) NSInteger menuLine;
+// Tests: the catalog whose tests of the file the gutter marks; a test's
+// menu (Run, Debug, Reveal), from the XIB.
+@property (nonatomic, strong, nullable) UDTestCatalog *testCatalog;
+@property (nonatomic, copy, nullable) NSString *testFile;
+@property (nonatomic, strong) IBOutlet NSMenu *testMenu;
 // Source control's: a change bar's menu (Show, Stage, Discard Change), from
 // the XIB, and the change it is about.
 @property (nonatomic, strong) IBOutlet NSMenu *changeMenu;
@@ -404,11 +410,84 @@ static NSArray<NSString *> *UDLinesOfText(NSString *text) {
 }
 
 /// A breakpoint's menu (Edit, Disable, Delete), or a line's (Add, Add
-/// Conditional, Add Logpoint, Run to Line), as VS Code's gutter has them.
+/// Conditional, Add Logpoint, Run to Line), as VS Code's gutter has them;
+/// a test's (Run, Debug, Reveal in Test Navigator) on its line.
 - (NSMenu *)lineNumberGutterView:(UDLineNumberGutterView *)view menuForLine:(NSInteger)lineNumber {
-    if (!_breakpointFile) return nil;
     _menuLine = lineNumber;
+    if ([self _testItemAtLine:lineNumber]) return _testMenu;
+    if (!_breakpointFile) return nil;
     return [_breakpointStore breakpointAtLine:lineNumber inFile:_breakpointFile] ? _breakpointMenu : _lineMenu;
+}
+
+- (void)lineNumberGutterView:(UDLineNumberGutterView *)view didClickTestAtLine:(NSInteger)lineNumber {
+    NSArray<UDTest *> *tests = [self _testsAtLine:lineNumber];
+    if (tests.count) [_testDelegate codeEditor:self runTests:tests debugging:NO];
+}
+
+// ---------------------------------------------------------------------------
+// MARK: - Tests
+// ---------------------------------------------------------------------------
+
+- (void)showTestsOfCatalog:(UDTestCatalog *)catalog forFile:(NSString *)path {
+    (void)self.view;
+    _testCatalog = path ? catalog : nil;
+    _testFile = _testCatalog ? [path stringByStandardizingPath] : nil;
+    _lineNumberGutterView.testSource = _testCatalog ? self : nil;
+}
+
+- (void)testsDidChange {
+    [_lineNumberGutterView setNeedsDisplay:YES];
+}
+
+/// The test or the suite at @a line, nil when none is.
+- (nullable id)_testItemAtLine:(NSInteger)line {
+    return _testFile ? [_testCatalog testsByLineInFile:_testFile][@(line)] : nil;
+}
+
+/// The tests a mark at @a line stands for: its test, or its suite's.
+- (NSArray<UDTest *> *)_testsAtLine:(NSInteger)line {
+    id item = [self _testItemAtLine:line];
+    if ([item isKindOfClass:[UDTestSuite class]]) return ((UDTestSuite *)item).tests;
+    return item ? @[ item ] : @[];
+}
+
+static UDGutterTest UDGutterTestOfStatus(UDTestStatus status) {
+    switch (status) {
+        case UDTestStatusPassed: return UDGutterTestPassed;
+        case UDTestStatusFailed: return UDGutterTestFailed;
+        case UDTestStatusRunning: return UDGutterTestRunning;
+        default: return UDGutterTestNotRun;
+    }
+}
+
+- (NSDictionary<NSNumber *, NSNumber *> *)testsInLines:(NSRange)lines {
+    NSMutableDictionary *found = [NSMutableDictionary dictionary];
+    NSDictionary<NSNumber *, id> *items = _testFile ? [_testCatalog testsByLineInFile:_testFile] : @{};
+    for (NSNumber *line in items) {
+        if (!NSLocationInRange(line.unsignedIntegerValue, lines)) continue;
+        id item = items[line];
+        UDTestStatus status = [item isKindOfClass:[UDTestSuite class]] ? ((UDTestSuite *)item).status : ((UDTest *)item).status;
+        BOOL outdated = [item isKindOfClass:[UDTestSuite class]] ? ((UDTestSuite *)item).outdated : ((UDTest *)item).outdated;
+        found[line] = @(UDGutterTestOfStatus(status) | (outdated ? UDGutterTestOutdated : 0));
+    }
+    return found;
+}
+
+// The test menu's: about the line it was opened on.
+
+- (IBAction)runTestsOfLine:(id)sender {
+    NSArray<UDTest *> *tests = [self _testsAtLine:_menuLine];
+    if (tests.count) [_testDelegate codeEditor:self runTests:tests debugging:NO];
+}
+
+- (IBAction)debugTestsOfLine:(id)sender {
+    NSArray<UDTest *> *tests = [self _testsAtLine:_menuLine];
+    if (tests.count) [_testDelegate codeEditor:self runTests:tests debugging:YES];
+}
+
+- (IBAction)revealTestOfLine:(id)sender {
+    id item = [self _testItemAtLine:_menuLine];
+    if (item) [_testDelegate codeEditor:self revealTest:item];
 }
 
 // ---------------------------------------------------------------------------
@@ -595,9 +674,9 @@ static NSArray<NSString *> *UDLinesOfText(NSString *text) {
 // MARK: - The debugger in the text: hover, Run to Cursor, Add to Watch
 // ---------------------------------------------------------------------------
 
-/// The store's session, while it has not ended.
+/// The store's focused session, while it has not ended.
 - (nullable UDDebugSession *)_liveSession {
-    UDDebugSession *session = _breakpointStore.debugSession;
+    UDDebugSession *session = _breakpointStore.focusedSession;
     return session.state == UDDebugSessionStateEnded ? nil : session;
 }
 
@@ -719,6 +798,13 @@ static NSArray<NSString *> *UDLinesOfText(NSString *text) {
         sel_isEqual(action, @selector(addLogpoint:))) {
         return _breakpointFile != nil && _menuLine > 0;
     }
+    if (sel_isEqual(action, @selector(runTestsOfLine:)) || sel_isEqual(action, @selector(debugTestsOfLine:))) {
+        BOOL suite = [[self _testItemAtLine:_menuLine] isKindOfClass:[UDTestSuite class]];
+        BOOL debug = sel_isEqual(action, @selector(debugTestsOfLine:));
+        item.title = debug ? (suite ? @"Debug All Tests" : @"Debug Test") : (suite ? @"Run All Tests" : @"Run Test");
+        return _testDelegate != nil && [self _testsAtLine:_menuLine].count > 0;
+    }
+    if (sel_isEqual(action, @selector(revealTestOfLine:))) return _testDelegate != nil && [self _testItemAtLine:_menuLine] != nil;
     if (sel_isEqual(action, @selector(showChange:)) || sel_isEqual(action, @selector(stageChange:))) return _menuChange != nil;
     if (sel_isEqual(action, @selector(discardChange:))) return _menuChange != nil && _textView.isEditable;
     return YES;

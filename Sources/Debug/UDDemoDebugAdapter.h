@@ -3,7 +3,7 @@
  *
  *  A debug adapter for trying the debugger out: it "runs" a text file a line
  *  at a time, as if each line were a statement. UDCode starts itself as one
- *  (UDCode --debug-adapter: its standard input and output) for Debug > Run,
+ *  (UDCode --debug-adapter: its standard input and output) for Product > Run,
  *  and the tests talk to one over pipes.
  *
  *  What it does, in the Debug Adapter Protocol:

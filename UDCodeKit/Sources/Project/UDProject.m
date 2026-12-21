@@ -6,6 +6,7 @@
 #import "UDPaths.h"
 #import "UDToolLocator.h"
 #import "UDTasks.h"
+#import "UDSettingsFile.h"
 #import "UDTests.h"
 #import "UDBuildSystem.h"
 #import "UDScheme.h"
@@ -21,6 +22,7 @@
 NSNotificationName const UDProjectSettingsDidChangeNotification = @"UDProjectSettingsDidChangeNotification";
 
 NSString * const UDShellDefaultsKey = @"UDShell";
+NSString * const UDProjectSchemesKey = @"schemes";
 
 #ifdef GNUSTEP
 NSString * const UDProjectPlatformKey = @"gnustep";
@@ -53,9 +55,7 @@ NSString * const UDProjectPlatformKey = @"macos";
 // ---------------------------------------------------------------------------
 
 - (void)_readSettings {
-    NSData *data = [NSData dataWithContentsOfURL:_settingsURL];
-    id read = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
-    _settings = [read isKindOfClass:[NSDictionary class]] ? read : @{};
+    _settings = [[UDSettingsFile alloc] initWithURL:_settingsURL].settings;
 }
 
 - (NSDictionary *)settings {
@@ -68,17 +68,14 @@ NSString * const UDProjectPlatformKey = @"macos";
 }
 
 - (BOOL)setSettings:(NSDictionary *)settings error:(NSError **)error {
-    NSData *data = [NSJSONSerialization dataWithJSONObject:settings ?: @{}
-                                                   options:NSJSONWritingPrettyPrinted error:error];
-    if (!data) return NO;
-    NSURL *folder = _settingsURL.URLByDeletingLastPathComponent;
-    if (![[NSFileManager defaultManager] createDirectoryAtURL:folder withIntermediateDirectories:YES
-                                                   attributes:nil error:error]) {
-        return NO;
-    }
-    if (![data writeToURL:_settingsURL options:NSDataWritingAtomic error:error]) return NO;
-    _settings = [settings copy] ?: @{};
-    [[NSNotificationCenter defaultCenter] postNotificationName:UDProjectSettingsDidChangeNotification object:self];
+    if (![[[UDSettingsFile alloc] initWithURL:_settingsURL] setSettings:settings ?: @{} error:error]) return NO;
+    [self reloadSettings];
+    return YES;
+}
+
+- (BOOL)setSettingsValue:(id)value atPath:(NSArray<NSString *> *)path error:(NSError **)error {
+    if (![[[UDSettingsFile alloc] initWithURL:_settingsURL] setValue:value atPath:path error:error]) return NO;
+    [self reloadSettings];
     return YES;
 }
 
@@ -102,8 +99,23 @@ static NSDictionary *UDMergedSettings(NSDictionary *under, NSDictionary *over) {
 - (NSDictionary *)effectiveSettings {
     NSMutableDictionary *mine = [_settings mutableCopy];
     NSDictionary *platform = [mine[UDProjectPlatformKey] isKindOfClass:[NSDictionary class]] ? mine[UDProjectPlatformKey] : @{};
-    [mine removeObjectsForKeys:@[ @"macos", @"gnustep" ]];
-    return UDMergedSettings(UDMergedSettings([self inferredSettings], mine), platform);
+    [mine removeObjectsForKeys:@[ @"macos", @"gnustep", UDProjectSchemesKey ]];
+    UDScheme *scheme = self.scheme;
+    NSDictionary *its = scheme ? [self settingsOfScheme:scheme] : @{};
+    return UDMergedSettings(UDMergedSettings(UDMergedSettings([self inferredSettings], mine), platform), its);
+}
+
+- (NSDictionary *)settingsOfScheme:(UDScheme *)scheme {
+    NSDictionary *schemes = [_settings[UDProjectSchemesKey] isKindOfClass:[NSDictionary class]] ? _settings[UDProjectSchemesKey] : nil;
+    id its = schemes[scheme.identifier];
+    return [its isKindOfClass:[NSDictionary class]] ? its : @{};
+}
+
+- (BOOL)setSettings:(NSDictionary *)settings ofScheme:(UDScheme *)scheme error:(NSError **)error {
+    NSDictionary *schemes = [_settings[UDProjectSchemesKey] isKindOfClass:[NSDictionary class]] ? _settings[UDProjectSchemesKey] : @{};
+    BOOL alone = schemes.count == 0 || (schemes.count == 1 && schemes[scheme.identifier]);
+    if (!settings.count && alone) return [self setSettingsValue:nil atPath:@[ UDProjectSchemesKey ] error:error];
+    return [self setSettingsValue:settings.count ? settings : nil atPath:@[ UDProjectSchemesKey, scheme.identifier ] error:error];
 }
 
 // ---------------------------------------------------------------------------
@@ -178,17 +190,37 @@ static NSString *UDStringOrNil(id value);
 }
 
 - (UDTestCatalog *)testCatalog {
+    return [self testCatalogAsFound:nil];
+}
+
+- (UDTestCatalog *)testCatalogAsFound:(void (^)(UDTestCatalog *))found {
     UDTestCatalog *catalog = [[UDTestCatalog alloc] init];
     NSMutableArray<UDTestRunner *> *runners = [NSMutableArray array];
-    [runners addObjectsFromArray:self.buildSystem.testRunners ?: @[]];
+    // every build system's of its schemes, as VS Code's test controllers are all there
+    // whatever is launched: the chosen scheme's first
+    NSMutableArray<UDBuildSystem *> *systems = [NSMutableArray array];
+    if (self.buildSystem) [systems addObject:self.buildSystem];
+    for (UDScheme *scheme in self.schemes) {
+        if (scheme.buildSystem && [systems indexOfObjectIdenticalTo:scheme.buildSystem] == NSNotFound) [systems addObject:scheme.buildSystem];
+    }
+    for (UDBuildSystem *system in systems) [runners addObjectsFromArray:system.testRunners ?: @[]];
     for (id<UDExtension> extension in [UDLanguageModeRegistry sharedRegistry].extensions) {
         if ([extension respondsToSelector:@selector(testRunnersForProject:)]) {
             [runners addObjectsFromArray:[extension testRunnersForProject:self] ?: @[]];
         }
     }
+    // those that run their tests before those that only list them
+    NSIndexSet *listing = [runners indexesOfObjectsPassingTest:^BOOL(UDTestRunner *runner, NSUInteger index, BOOL *stop) { return runner.listsOnly; }];
+    NSArray *listers = [runners objectsAtIndexes:listing];
+    [runners removeObjectsAtIndexes:listing];
+    [runners addObjectsFromArray:listers];
     [runners addObject:[[UDCommandTestRunner alloc] initWithProject:self]];
-    for (UDTestRunner *runner in runners) [runner addTestsToCatalog:catalog];
     catalog.runners = runners;
+    for (UDTestRunner *runner in runners) {
+        NSUInteger before = catalog.allTests.count;
+        [runner addTestsToCatalog:catalog];
+        if (found && catalog.allTests.count != before) found([catalog copy]);
+    }
     return catalog;
 }
 

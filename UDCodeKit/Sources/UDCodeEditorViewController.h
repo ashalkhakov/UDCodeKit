@@ -37,7 +37,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// The editor switched between its text and Preview; the object is the editor.
 FOUNDATION_EXPORT NSNotificationName const UDCodeEditorPreviewDidChangeNotification;
 
-@class UDCodeEditorViewController;
+@class UDCodeEditorViewController, UDTestCatalog, UDTest;
 
 /// What a link in the preview opens: the host's to say, as it has the tabs.
 @protocol UDCodeEditorLinkDelegate <NSObject>
@@ -53,6 +53,14 @@ FOUNDATION_EXPORT NSNotificationName const UDCodeEditorPreviewDidChangeNotificat
 - (void)codeEditor:(UDCodeEditorViewController *)editor stageText:(NSString *)indexText;
 /// Show Change: the file's Code Review.
 - (void)codeEditorShowChanges:(UDCodeEditorViewController *)editor;
+@end
+
+/// What the gutter's test marks ask for: their tests run, debugged, or
+/// shown in the Test navigator.
+@protocol UDCodeEditorTestDelegate <NSObject>
+- (void)codeEditor:(UDCodeEditorViewController *)editor runTests:(NSArray<UDTest *> *)tests debugging:(BOOL)debugging;
+/// @a item: a UDTest or a UDTestSuite.
+- (void)codeEditor:(UDCodeEditorViewController *)editor revealTest:(id)item;
 @end
 
 @interface UDCodeEditorViewController : NSViewController
@@ -128,7 +136,16 @@ FOUNDATION_EXPORT NSNotificationName const UDCodeEditorPreviewDidChangeNotificat
 @property (nonatomic, strong, readonly, nullable) UDBreakpointStore *breakpointStore;
 @property (nonatomic, copy, readonly, nullable) NSString *breakpointFile;
 
-/// Debug > Toggle Breakpoint (⌘\): a breakpoint at the caret's line, added
+/// Shows @a catalog's tests of the file at @a path in the gutter, as
+/// Xcode's diamonds (VS Code's glyphs): how each test, and each test class,
+/// last ran. A click on one runs it; its menu runs, debugs or reveals it,
+/// through the test delegate. nil: none shown.
+- (void)showTestsOfCatalog:(nullable UDTestCatalog *)catalog forFile:(nullable NSString *)path;
+/// The tests' marks again: a run marked them.
+- (void)testsDidChange;
+@property (nonatomic, weak, nullable) id<UDCodeEditorTestDelegate> testDelegate;
+
+/// Debug > Breakpoints > Create Breakpoint at Current Line (⌘\): a breakpoint at the caret's line, added
 /// or removed.
 - (IBAction)toggleBreakpoint:(nullable id)sender;
 
@@ -141,7 +158,7 @@ FOUNDATION_EXPORT NSNotificationName const UDCodeEditorPreviewDidChangeNotificat
 /// The debug hover, once shown.
 @property (nonatomic, strong, readonly, nullable) UDDebugHoverViewController *debugHover;
 
-/// While the store's session is stopped (UDBreakpointStore.debugSession):
+/// While the store's session is stopped (UDBreakpointStore.focusedSession):
 /// Run to Cursor (VS Code's), Jump to Cursor (when the adapter has
 /// gotoTargets), at the caret's line; Add to Watch, the selection or the
 /// expression at the caret. The text's context menu has them (from this
@@ -172,7 +189,7 @@ FOUNDATION_EXPORT NSNotificationName const UDCodeEditorPreviewDidChangeNotificat
 /// The preview's text view, once shown.
 @property (nonatomic, readonly, nullable) NSTextView *previewTextView;
 
-/// View > Show Preview (⌥⌘↩): Preview, or the text again.
+/// Editor > Show Preview (⌥⌘↩): Preview, or the text again.
 - (IBAction)togglePreview:(nullable id)sender;
 
 /// Opens the preview's links: other files (another Markdown file, read or

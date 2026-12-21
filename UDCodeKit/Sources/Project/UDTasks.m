@@ -36,6 +36,7 @@ static NSString * const UDVSCodePlatformKey = @"linux";
 @property (nonatomic, readwrite, copy) NSDictionary<NSString *, NSString *> *environment;
 @property (nonatomic, readwrite, copy, nullable) NSString *preLaunchTask;
 @property (nonatomic, readwrite) NSInteger processID;
+@property (nonatomic, readwrite) NSInteger port;
 @property (nonatomic, readwrite) BOOL waitFor;
 @end
 
@@ -59,6 +60,19 @@ static NSString * const UDVSCodePlatformKey = @"linux";
     configuration.request = @"attach";
     configuration.debugger = @"lldb";
     configuration.waitFor = YES;
+    return configuration;
+}
+
++ (instancetype)configurationAttachingToPort:(NSInteger)port debugger:(NSString *)debugger directory:(NSString *)directory {
+    UDLaunchConfiguration *configuration = [[self alloc] init];
+    configuration.name = [NSString stringWithFormat:@"Port %ld", (long)port];
+    configuration.request = @"attach";
+    configuration.type = debugger;
+    configuration.debugger = debugger;
+    configuration.arguments = @[];
+    configuration.directory = directory;
+    configuration.environment = @{};
+    configuration.port = port;
     return configuration;
 }
 
@@ -375,6 +389,8 @@ static NSString *UDShellQuoted(NSString *word) {
         configuration.preLaunchTask = [item[@"preLaunchTask"] isKindOfClass:[NSString class]] ? item[@"preLaunchTask"] : nil;
         id pid = item[@"processId"] ?: item[@"pid"];
         configuration.processID = [pid respondsToSelector:@selector(integerValue)] ? [pid integerValue] : 0;
+        id port = item[@"port"];
+        configuration.port = [port respondsToSelector:@selector(integerValue)] ? [port integerValue] : 0;
         return configuration;
     }
 }

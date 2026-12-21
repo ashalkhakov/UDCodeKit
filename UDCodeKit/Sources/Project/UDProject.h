@@ -53,6 +53,8 @@ UDCODEKIT_EXPORT NSNotificationName const UDProjectSettingsDidChangeNotification
 
 /// The system's key in the settings: "macos" or "gnustep".
 UDCODEKIT_EXPORT NSString * const UDProjectPlatformKey;
+/// The key of the schemes' own sections in the settings: "schemes".
+UDCODEKIT_EXPORT NSString * const UDProjectSchemesKey;
 
 /// The user defaults' key of the shell the user chose (Preferences): its path.
 UDCODEKIT_EXPORT NSString * const UDShellDefaultsKey;
@@ -93,9 +95,19 @@ UDCODEKIT_EXPORT NSString * const UDShellDefaultsKey;
 - (NSString *)relativePath:(NSString *)path;
 
 /// The settings as the folder has them (empty when it has none), both
-/// systems' sections in them; and set: written to the folder.
+/// systems' sections in them; and set: written to the folder, each value
+/// that changed edited in its text (UDSettingsFile), the rest as it was.
 @property (nonatomic, readonly, copy) NSDictionary *settings;
 - (BOOL)setSettings:(NSDictionary *)settings error:(NSError **)error;
+/// The value at @a path (keys, outermost first) of the folder's settings
+/// set to @a value (nil: taken away), the rest of their text as it was.
+- (BOOL)setSettingsValue:(nullable id)value atPath:(NSArray<NSString *> *)path error:(NSError **)error;
+/// What the folder's settings say for @a scheme alone ("schemes": {
+/// <its identifier>: { … } }), in effect over the rest when it is the scheme
+/// chosen; empty when they say nothing.
+- (NSDictionary *)settingsOfScheme:(UDScheme *)scheme;
+/// @a settings written as @a scheme's (none: its section taken away).
+- (BOOL)setSettings:(NSDictionary *)settings ofScheme:(UDScheme *)scheme error:(NSError **)error;
 /// Reads them from the folder again (after another program changed them).
 - (void)reloadSettings;
 
@@ -109,10 +121,15 @@ UDCODEKIT_EXPORT NSString * const UDShellDefaultsKey;
 /// nil when nothing says.
 @property (nonatomic, readonly, copy, nullable) NSString *testCommand;
 
-/// Its tests: what its build system's runners and the extensions' find,
-/// each suite with its runner; and the project's test command
+/// Its tests: what the runners of its schemes' build systems (the chosen
+/// scheme's first, those that only list tests last) and the extensions'
+/// find, each suite with its runner; and the project's test command
 /// (UDCommandTestRunner), run when no runner runs anything.
 - (UDTestCatalog *)testCatalog;
+/// The same, @a found told a copy of it each time a runner has added its
+/// suites (on the thread this runs on: a window finds them in the background
+/// and shows them as they come, as Xcode's Test navigator fills).
+- (UDTestCatalog *)testCatalogAsFound:(nullable void (^)(UDTestCatalog *soFar))found;
 
 /// @a argument as a shell reads it back, quoted when it has to be.
 + (NSString *)quotedArgument:(NSString *)argument;

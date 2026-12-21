@@ -1,7 +1,7 @@
 /*---------------------------------------------------------------------------------------------
  *  UDProjectSettingsController.h
  *
- *  A project's settings as a sheet (Debug > Project Settings…), for what can't
+ *  A project's settings as a sheet (File > Project Settings…), for what can't
  *  be guessed: its build and clean commands, the program it runs, its
  *  arguments and folder, the debugger, the shell its commands run in. The fields show what is in effect on
  *  this system (what the folder says, or what is guessed, placeholders), and

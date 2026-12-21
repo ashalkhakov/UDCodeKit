@@ -20,10 +20,10 @@ and is greyed or hidden, as VS Code does.
 |-------|-------|------|
 | `LSPTransport` | LSPKit | Content-Length framed JSON over a process it starts, or two file handles; LSP's and DAP's |
 | `DAPClient` | LSPKit | the protocol: requests (seq) answered to a target and action, events to a delegate, capabilities |
-| `UDBreakpointStore` | UDCodeKit `Debug/` | a workspace's breakpoints by file (with their conditions), its watch expressions and exception filters; the debugger's line |
+| `UDBreakpointStore` | UDCodeKit `Debug/` | a workspace's breakpoints by file (with their conditions, and what each session bound), its watch expressions and exception filters; its sessions and the focused one; the debugger's line |
 | `UDDebugSession` | UDCodeKit `Debug/` | one session: state, threads, frames, scopes and variables, watches, stepping, console |
-| `UDDebugBarViewController` | UDCodeKit `Debug/`, `UDDebugBar.xib` | continue/pause, step over, into, out (back), stop, where it stands |
-| `UDDebugNavigatorViewController` | UDCodeKit `Debug/`, `UDDebugNavigator.xib` | threads and their call stacks |
+| `UDDebugBarViewController` | UDCodeKit `Debug/`, `UDDebugBar.xib` | continue/pause, step over, into, out (back), stop (its menu: each process), the process pop-up, where it stands |
+| `UDDebugNavigatorViewController` | UDCodeKit `Debug/`, `UDDebugNavigator.xib` | each process, its threads and their call stacks |
 | `UDBreakpointNavigatorViewController` | UDCodeKit `Debug/`, `UDBreakpointNavigator.xib` | the exception filters and every breakpoint (VS Code's BREAKPOINTS, as Xcode's breakpoint navigator) |
 | `UDDebugAreaViewController` | UDCodeKit `Debug/`, `UDDebugArea.xib` | the watch expressions and the variables beside the console and its evaluate line |
 | `UDBreakpointEditorViewController` | UDCodeKit `Debug/`, `UDBreakpointEditor.xib` | a breakpoint's condition, hit count and log message (VS Code's breakpoint widget) |
@@ -124,7 +124,37 @@ Not done (yet): function and data breakpoints, breakpoint modes and
 exception filter conditions (`supportsExceptionFilterOptions`), Restart Frame,
 the exceptionInfo widget (the stop's description shows in the debug bar),
 inline values, Toggle Activate Breakpoints, `setExpression` for watches,
-variable paging, the debug console's completions and multi-session.
+variable paging, the debug console's completions, and child sessions
+(`startDebugging`).
+
+---
+
+## Several processes
+
+Several sessions run over one store at once (a server under lldb and its
+web page under a browser's adapter, say), as VS Code's debug model holds
+them, shown as Xcode shows several processes:
+
+- **Every running session is a process** in the debug navigator, its
+  threads under it (`name   PID n`). Each gets the window's breakpoints;
+  each answers for its own, and a breakpoint shows bound when one of them
+  bound it (VS Code's per-session breakpoint data).
+- **One is focused** (VS Code's focused session, the process Xcode has
+  selected): the debug bar's buttons, the debug area (variables, watches,
+  console), the hover, Run to Cursor and the green line are its. The one
+  started last is focused; one that stops takes the focus only when no
+  frame has it, as in VS Code; when the focused one ends, a stopped one (or
+  another) is. Choosing a process or a frame in the navigator, or a process
+  in the bar's pop-up (the first part of Xcode's jump bar), focuses it.
+- **Stop** stops the focused one; its menu (a right click) stops any one.
+- **A name** is the scheme's, the launch configuration's or the file's; a
+  second with the same name gets " 2", as VS Code names them. An ended
+  session stays for its console until one of its name starts.
+- **Run while one runs** asks, as Xcode does, "Stop “name”?": Stop stops
+  them and runs once they have ended, Add runs beside them, Cancel runs
+  nothing.
+- **Run without debugging** is a session with `noDebug`, which sends no
+  breakpoints (VS Code's), in the navigator with the rest.
 
 ---
 
@@ -152,7 +182,8 @@ the mode's adapter, with the mode's identifier as `initialize`'s adapterID.
 
 ## A host
 
-One breakpoint store per window, shared by its editors:
+One breakpoint store per window, shared by its editors, holding its
+sessions:
 
 ```objc
 UDBreakpointStore *breakpoints = [[UDBreakpointStore alloc] init];
@@ -166,10 +197,12 @@ editors):
 
 ```objc
 UDDebugNavigatorViewController *navigator = [[UDDebugNavigatorViewController alloc] init];
+navigator.breakpoints = breakpoints;      // its processes
 UDBreakpointNavigatorViewController *breakpointNavigator = [[UDBreakpointNavigatorViewController alloc] init];
 breakpointNavigator.breakpoints = breakpoints;
 breakpointNavigator.delegate = self;      // shows a breakpoint's line, its editor's box
 UDDebugBarViewController *bar = [[UDDebugBarViewController alloc] init];
+bar.breakpoints = breakpoints;            // the focused session, the process pop-up
 UDDebugAreaViewController *area = [[UDDebugAreaViewController alloc] init];
 area.breakpoints = breakpoints;           // the watch expressions, before a session
 ```
@@ -201,9 +234,16 @@ UDDebugSession *session =
                               currentDirectoryPath:nil
                                        breakpoints:breakpoints];
 session.adapterID = @"udscript";
+session.name = @"Game";                  // the navigator's process, the bar's pop-up
 session.delegate = self;                  // shows the selected frame's file
-navigator.session = bar.session = area.session = session;
 [session launchWithArguments:@{ @"program": ..., ... }];   // or -attachWithArguments:
+```
+
+Launched, it is in the store's `sessions` and focused; the host shows the
+focused one in the debug area, on `UDBreakpointStoreDidChangeSessionsNotification`:
+
+```objc
+area.session = breakpoints.focusedSession;
 ```
 
 or, over an adapter the host talks to some other way,
@@ -219,9 +259,8 @@ one, or one picked in the navigator), opening it when it is not open:
 ```
 
 An editor opened for that file shows the breakpoints and the green line as
-soon as it is given the store; the session it runs is the store's
-`debugSession` while it runs, which the editors ask for the hover and Run to
-Cursor. The menu items (Run, Stop, Continue or Pause, Step Over/Into/Out,
+soon as it is given the store; the store's `focusedSession`, while it
+runs, is the one the editors ask for the hover and Run to Cursor. The menu items (Run, Stop, Continue or Pause, Step Over/Into/Out,
 Step Back) send the bar's actions (`-continueOrPause:`, `-stepOver:`,
 `-stepInto:`, `-stepOut:`, `-stepBack:`, `-reverseContinue:`, `-stop:`) and
 validate with `-[UDDebugBarViewController canPerformAction:]`; Run to Cursor
@@ -258,7 +297,7 @@ unsuccessfully.
 
 ## UDCode
 
-Debug > Run (⌘R) debugs the selected file (saved: the adapter reads it from
+Product > Run (⌘R) debugs the selected file (saved: the adapter reads it from
 disk) with its language's adapter, or with the demo adapter: UDCode itself,
 started as `UDCode --debug-adapter`, which "runs" a text file a line at a
 time — each line a statement, `print …` lines printing, `throw …` and
@@ -271,5 +310,5 @@ gotoTargets, the clipboard context, stepping back. `--without=a,b` after the
 option leaves those capabilities out. The tests use the same adapter, in
 their own process over pipes and as a process. Its breakpoints, watch
 expressions and filters are kept in the user defaults by the workspace's
-path; View > Breakpoints (⌘8) shows the breakpoint navigator, Debug > Run to
-Cursor (⌃⌘C), Jump to Cursor and Step Back are in the Debug menu.
+path; View > Navigators > Breakpoints (⌘8) shows the breakpoint navigator, and Debug > Continue To
+Current Line (⌃⌘C), Jump to Cursor and Step Back are in the Debug menu.

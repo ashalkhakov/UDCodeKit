@@ -32,6 +32,16 @@ our own under the same names, from `scripts/draw-gnustep-images.swift` into
 `Images/GNUstep/`. A segment's image in a XIB needs the gnustep-patches stack
 with `xib-segment-image`.
 
+## The menus
+
+Xcode 26's, in its order (UDCode, File, Edit, View, Find, Navigate, Editor,
+Product, Debug, Integrate, Window, Help), with its titles and its keys. What
+Xcode has and UDCode can't do (Profile, Analyze, Archive, Packages,
+Playgrounds, Devices, Organizer, Xcode Cloud) is left out. UDCode's own
+commands stand where Xcode keeps their kind: the launch configurations under
+Product › Scheme, Run Task and Run Without Debugging under Product › Perform
+Action, Extensions… in the UDCode menu.
+
 ## On a Linux without build tools (Bazzite, SteamOS)
 
 An immutable system has no compiler to install, by design; it has Distrobox
@@ -67,7 +77,16 @@ DAP); the box is privileged, as Distrobox makes them, so lldb launches there.
 
 ## Opening a project
 
-File › Open Folder… (⌥⌘O) opens a folder as a project. Its files are in the
+UDCode opens on its Welcome window, as Xcode does: Create New Project…
+(File › New › Project…), Clone Git Repository… (the clone opens as a
+project), Open Existing Project… (File › Open…), and the recent projects,
+the latest first; a double click opens one. It closes when a project or a
+file opens, and Window › Welcome to UDCode (⇧⌘1) shows it again. With "Show
+this window when UDCode launches" off, UDCode opens on an untitled document
+instead.
+
+File › Open… (⌘O) opens a folder as a project, as Xcode's opens one, and a
+file as a document; File › Open Recent lists both. Its files are in the
 navigator's Files tab, folders first, hidden files left out; a click opens one.
 ⌘S saves the tab's file, and Build saves every edited one first.
 
@@ -84,6 +103,21 @@ chosen, which is kept with the folder. Until one is chosen, the first that
 runs something is in effect: in SimpleNotes, its Xcode scheme, not its
 `Makefile.apple`. The folder's settings (below) override what a scheme says.
 
+Product › Scheme › Edit Scheme… (⌘<, and the scheme pop-up's last item) is Xcode's
+scheme editor for the chosen scheme's Run. On the left, Run, and its
+Pre-actions where the scheme has them (a Cappuccino page's server, the one
+Run Script that runs alongside it). Run's Info says what runs: the
+Executable (an Xcode scheme's product, shown only; another scheme's
+program, the one it runs otherwise as the placeholder) or a page's URL.
+Run's Arguments, where the program takes them, has the arguments passed on
+launch and the environment variables, each added, edited, turned on or
+off, or removed. Close saves them. An Xcode scheme's are its `.xcscheme`'s
+launch action's, written as Xcode writes them (Xcode sees the change, and
+one turned off is kept); the file's own pre-actions are not run here, so
+not shown. Any other scheme's go in its own section of the folder's
+settings (below), which only that scheme takes; a page's, in its folder's
+`cappuccino` settings.
+
 | The folder has | On | Its schemes | Build | Run |
 |---|---|---|---|---|
 | `GNUmakefile` (or one in a folder of its own, as ProjectCenter's beside an Xcode project) | GNUstep | one for each application and tool, its `SUBPROJECTS`' too, applications first | `make debug=yes` (unoptimized, as Xcode's Run builds Debug), in GNUstep's environment | the scheme's application or tool |
@@ -93,7 +127,7 @@ runs something is in effect: in SimpleNotes, its Xcode scheme, not its
 | `Makefile` | both | one | `make` | asked |
 | `CMakeLists.txt` | both | one | `cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build` (`-G Ninja` where there is no make) | asked |
 
-"Asked": the first Run opens Debug › Project Settings…, where the program is
+"Asked": the first Run opens File › Project Settings…, where the program is
 named once.
 
 In a folder with an `.xcodeproj`, the project navigator (the first tab)
@@ -119,11 +153,14 @@ settings can say otherwise.
 
 | | | |
 |---|---|---|
-| Debug › Build | ⌘B | the build command; its log in the navigator's Build tab, its errors and warnings in Issues (and in the open file's editor) |
-| Debug › Clean | ⇧⌘K | the clean command |
-| Debug › Run | ⌘R | builds, then runs the program under the debugger: breakpoints, stepping, threads, variables, the console |
-| Debug › Run Without Debugging | ⌃⌘R | builds, then runs it, its output in the console |
-| Debug › Stop | ⌘. | stops the build, or the program |
+| Product › Build | ⌘B | the build command; its log in the navigator's Build tab, its errors and warnings in Issues (and in the open file's editor) |
+| Product › Clean Build Folder | ⇧⌘K | the clean command |
+| Product › Run | ⌘R | builds, then runs the program under the debugger: breakpoints, stepping, threads, variables, the console |
+| Product › Perform Action › Run Without Building | ⌃⌘R | Run, without the build (or launch.json's preLaunchTask) first |
+| Product › Perform Action › Run Without Debugging | | builds, then runs it, its output in the console |
+| Product › Stop | ⌘. | stops the build, or the program |
+| Product › Scheme › Choose Scheme | ⌃0 | the toolbar's scheme pop-up, open |
+| Product › Scheme › Select Next / Previous Scheme | ⌃⌘] / ⌃⌘[ | the next or previous scheme (or launch configuration) |
 
 The debugger is lldb-dap on macOS and gdb on Linux, each falling back on the
 other. lldb can't launch a program where address randomization can't be
@@ -131,7 +168,7 @@ turned off, a container among them.
 
 ## Tests
 
-Debug › Test (⌘U) runs the project's tests, as Xcode's Product › Test does,
+Product › Test (⌘U) runs the project's tests, as Xcode's does,
 each kind by the tool that runs it:
 
 | Tests | Found | Run | One alone | Debugged |
@@ -140,17 +177,39 @@ each kind by the tool that runs it:
 | an Xcode project's (its scheme's test targets: the Test navigator shows theirs, as Xcode's does) | the sources' `XCTestCase`s | `xcodebuild -scheme <it> test`, in its test action's configuration (`buildtool test`) | `-only-testing:Target/Suite/test`, the target the one a folder of the test's path is named after (Xcode's layout), else the first | built for testing, the debugger waiting for the test host (or `xctest`), then `test-without-building`; with `buildtool`, `build`, then `xctest` under the debugger; for a test host, the debugger waiting for it and `xctest -host-debuggable -host` (the stack's), which lets it attach where Linux lets a debugger trace only what it started |
 | CMake's (`add_test`, GoogleTest's discovered ones among them) | `ctest --show-only=json-v1`, in the build folder (CMake Tools' `cmake.buildDirectory`, else `build/`) | `ctest` | `ctest -R '^(a\|b)$'` | one test's command, in its folder |
 | GoogleTest executables, found as C++ TestMate finds them (its `testMate.cpp.test.executables` glob, else its default, `{build,out}/**/*test*`) | each asked (`--help`, `--gtest_list_tests`) | each, in its folder | `--gtest_filter=Suite.Test` | the executable, as TestMate's `testMate.cpp.debug.configTemplate` says if there is one |
+| an extension's (Objective-J's OJUnit tests, ObjJKit: the folder's project's, or those of the projects in its folders) | as its test runner finds them | its command | its command's | as its runner says: Objective-J's under Node, which waits on a port for the extension's debugger to attach |
+
+A folder's tests are all there whichever scheme is chosen, as VS Code's
+are whatever is launched: in a server's folder with an Xcode project and
+Cappuccino applications, the XCTests run with the Xcode project's scheme
+and the applications' OJUnit tests with ojtest, while one application is
+the scheme.
 
 When none of these runs anything, tasks.json's default `"test"` task, the
 settings' own `"test"` command, or a Makefile's `check` (or `test`) target
 runs them all.
 
-The Test navigator (⌘6, the ◇ tab) lists the tests before any run, and marks
+The Test navigator (⌘6, the ◇ tab) lists the tests before any run: they
+are found as the window opens, in the background, each kind's shown as it
+is found, and found again when a test file is added or changed. It marks
 each as its last run left it: ◇ not run, ✓ passed, ✗ failed (a failure's
-message in its tool tip). A failed assertion is an issue at its line, in
+message in its tool tip). A result is outdated, its mark dimmed, when what
+the test tests changed after it ran (a test file, or for compiled tests any
+source of the project); the next run of the test makes it current. A failed assertion is an issue at its line, in
 Issues and in its file's editor. Run (▶) and Debug (the bug) do the tests
 selected — a suite's all — or every one; so does the row's menu. A debugged
 test's breakpoints stop, in the tests and in what they test.
+
+Product › Perform Action › Test Selected Items (⌃⌥⌘U) runs the Test
+navigator's selected tests, and Test Again (⌃⌥⌘G) the last run's tests, as
+that run did (debugged, if it debugged them). Product › Clear Test Results
+(⌃⌥⌘K) unmarks every test.
+
+In the editor, each test method and each test class has Xcode's diamond in
+place of its line number (VS Code's glyph): hollow until it runs, then green
+with a check or red with a cross, dimmed when the result is outdated. A click on it runs the test (the class's:
+all its tests); its menu runs it, debugs it, or reveals it in the Test
+navigator.
 
 ## A project set up for VS Code
 
@@ -158,14 +217,14 @@ A folder with `.vscode/tasks.json` and `.vscode/launch.json` works as it is,
 read as VS Code reads them (comments and trailing commas included):
 
 - **Build** runs the default build task (`"group": { "kind": "build",
-  "isDefault": true }`), what it `dependsOn` first; Debug › Run Task runs any.
-- **Run** uses the launch configuration chosen in Debug › Launch
+  "isDefault": true }`), what it `dependsOn` first; Product › Perform Action › Run Task runs any.
+- **Run** uses the launch configuration chosen in Product › Scheme › Launch
   Configuration (launch.json's first until one is chosen): its
   `preLaunchTask`, then its `program`, `args`, `cwd` and `env` (or the C/C++
   extension's `environment`). `"lldb"`, `"lldb-dap"` and `"cppdbg"` with
   `"MIMode": "lldb"` run under lldb-dap; `"cppdbg"` with `"MIMode": "gdb"`
   and `"gdb"` under gdb (`miDebuggerPath` too). An `"attach"` attaches to
-  its `processId`.
+  its `processId`, or to what listens on its `port`.
 - `"osx"` and `"linux"` properties override the rest on that system.
 - VS Code's variables: `${workspaceFolder}`, `${workspaceFolderBasename}`,
   `${file}`, `${fileBasename}`, `${fileBasenameNoExtension}`, `${fileDirname}`,
@@ -179,12 +238,12 @@ As in Xcode, with the language server doing the work:
 
 | | | |
 |---|---|---|
-| Navigate › Open Quickly… | ⇧⌘O | a file by the letters of its name (ripgrep's list, so `.gitignore`'s files are left out), or a symbol (`workspace/symbol`) |
+| File › Open Quickly… | ⇧⌘O | a file by the letters of its name (ripgrep's list, so `.gitignore`'s files are left out), or a symbol (`workspace/symbol`) |
 | Navigate › Jump to Definition | ⌃⌘J | where the symbol at the caret is defined |
-| Navigate › Find References | ⇧⌃⌘F | everywhere it is used, in the Find navigator |
-| Edit › Find › Find in Workspace… | ⇧⌘F | the folder's files searched (ripgrep, else grep), the matches by file in the Find navigator (⌘3) |
-| Editor › Rename Symbol | ⌃⌘E | edited where it stands, as in Xcode: every place it is in the file changes as you type; Return, and the other files change too (open ones through their editors, the others on disk); Escape puts it back |
-| Editor › Format Document | ⌃⇧I | the server's formatting (clangd follows the project's `.clang-format`) |
+| Find › Find Selected Symbol in Workspace | ⇧⌃⌘F | everywhere it is used, in the Find navigator |
+| Find › Find in Workspace… | ⇧⌘F | the folder's files searched (ripgrep, else grep), the matches by file in the Find navigator (⌘4) |
+| Editor › Refactor › Rename… | ⌃⌘E | edited where it stands, as in Xcode: every place it is in the file changes as you type; Return, and the other files change too (open ones through their editors, the others on disk); Escape puts it back |
+| Editor › Structure › Format File | ⌃⇧I | the server's formatting (clangd follows the project's `.clang-format`) |
 | Editor › Change Language Mode… | ⌘K M | VS Code's language pick (also the inspector's Language): a language for the document until it closes, Auto Detect for its file's own, or Configure File Association to set `files.associations` for its extension (in the folder's `.vscode/settings.json` if that has it, else in yours) |
 | Editor › Fix Issue at Cursor | ⌃⌥⌘F | the caret's issue and the server's fixes for it (then its refactorings), in a Fix-its panel at the issue, as Xcode's: Return or a click applies one, the arrows choose, Escape puts it away |
 
@@ -199,7 +258,7 @@ in the file, the places it is assigned to in a warmer colour.
 
 ## The terminal
 
-View › Terminal (⌃`) opens a shell in the bottom area: the switch at the
+View › Debug Area › Terminal (⌃`) opens a shell in the bottom area: the switch at the
 right of its bar goes between the debugger's variables and console, the
 terminal, and what extensions show there (a SQL document's results). The shell is your login shell (`$SHELL`), in the project's folder;
 on GNUstep it gets the build's environment (GNUstep.sh's), so `make` there
@@ -219,7 +278,7 @@ servers are told.
 
 ## Settings
 
-What can't be guessed is set in Debug › Project Settings…, or in the folder's
+What can't be guessed is set in File › Project Settings…, or in the folder's
 `.udcode/settings.json`, which goes with the project. One file serves both
 systems: a `"macos"` or `"gnustep"` section overrides the rest on that system,
 as VS Code's `launch.json` has `"osx"` and `"linux"`. Project Settings writes
@@ -248,6 +307,10 @@ Changes to either take effect at once.
 }
 ```
 
+- `schemes`: a scheme's own settings, by its identifier (its build system's
+  name and its own: `"Cappuccino: Desk"`), over the rest when it is the scheme
+  chosen; Edit Scheme… writes its `run`'s `program`, `arguments` and
+  `environment`.
 - `debugger`: `"lldb"`, `"gdb"`, or any debug adapter's command, as an array.
 - `languageServers`: a language mode's server, in place of its bundle's.
 - Paths are relative to the folder. An application's path runs its executable.
@@ -290,6 +353,8 @@ compiles:
 | `UDBuildRunner` | UDCodeKit `Project/` | the build command, its output, its diagnostics by file |
 | `UDBuildLogViewController` | UDCodeKit `Project/`, `UDBuildLog.xib` | the build's log and how it went |
 | `UDProjectSettingsController` | UDCodeKit `Project/`, `UDProjectSettings.xib` | the settings sheet |
+| `UDSchemeEditorController` | UDCodeKit `Project/`, `UDSchemeEditor.xib` | Edit Scheme…: a scheme's Run: what runs, its arguments and environment, its pre-actions |
+| `UDSchemeRunOptions` | UDCodeKit `Project/` | a scheme's Run arguments and environment variables, each on or off |
 | `UDTasks` | UDCodeKit `Project/` | `.vscode/tasks.json` and `launch.json`, as VS Code reads them |
 | `UDFileWatcher` | UDCodeKit `Project/` | the folder watched: FSEvents, inotify |
 | `UDSearchResultsViewController` | UDCodeKit `Project/`, `UDSearchResults.xib` | the Find navigator: workspace search, references |
@@ -305,5 +370,6 @@ compiles:
 | `UDTerminalView` | UDCodeKit `Terminal/` | libvterm's screen, drawn; keys, selection, paste |
 | `UDPseudoTerminal` | UDCodeKit `Terminal/` | a program on a pseudo-terminal of its own (forkpty) |
 | `UDDocumentWindowController` | UDCode | the project window: navigator, tabs, the menus' actions |
+| `UDWelcomeWindowController` | UDCode, `UDWelcomeWindow.xib` | the Welcome window: new, clone, open, the recent projects |
 
 How this compares with VS Code: [architecture.md](architecture.md).

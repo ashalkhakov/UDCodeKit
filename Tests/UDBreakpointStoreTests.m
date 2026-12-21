@@ -6,7 +6,8 @@
 //  follow its edits (and two that meet are one); a closed file's stay where
 //  they were; the instruction pointer, placed in an open file and when it
 //  opens; and the changes posted. A breakpoint's condition, hit count and
-//  log message; every one enabled, disabled or removed at once; the watch
+//  log message; whether it is bound, as each session's adapter says; every
+//  one enabled, disabled or removed at once; the watch
 //  expressions; the exception filters; and all of it kept, in a property
 //  list and in the user defaults.
 //
@@ -14,6 +15,7 @@
 #import <XCTest/XCTest.h>
 #import "UDCodeTestCase.h"
 #import <UDCodeKit/UDCodeKit.h>
+#import "UDDemoDebugAdapter.h"
 
 @interface UDBreakpointStoreTests : UDCodeTestCase
 @property (nonatomic, strong) UDBreakpointStore *store;
@@ -147,17 +149,34 @@
 }
 
 - (void)testVerification {
+    UDDemoDebugAdapter *serverAdapter = nil, *pageAdapter = nil;
+    UDDebugSession *server = [[UDDebugSession alloc] initWithClient:[UDCodeTestCase clientOfAdapter:&serverAdapter] breakpoints:_store];
+    UDDebugSession *page = [[UDDebugSession alloc] initWithClient:[UDCodeTestCase clientOfAdapter:&pageAdapter] breakpoints:_store];
     UDBreakpoint *breakpoint = [_store addBreakpointAtLine:3 inFile:@"/w/a.script"];
     [_changedFiles removeAllObjects];
-    [_store setBreakpoint:breakpoint verified:NO message:@"No code at this line."];
+    [_store setBreakpoint:breakpoint verified:NO message:@"No code at this line." inSession:server];
     XCTAssertFalse(breakpoint.verified);
     XCTAssertEqualObjects(breakpoint.message, @"No code at this line.");
     XCTAssertEqual(_changedFiles.count, 1u);
-    [_store setBreakpoint:breakpoint verified:NO message:@"No code at this line."];
+    [_store setBreakpoint:breakpoint verified:NO message:@"No code at this line." inSession:server];
     XCTAssertEqual(_changedFiles.count, 1u, @"the same again: nothing posted");
-    [_store resetVerification];
-    XCTAssertTrue(breakpoint.verified);
+
+    [_store setBreakpoint:breakpoint verified:YES message:nil inSession:page];
+    XCTAssertTrue(breakpoint.verified, @"bound in one session: bound");
+    XCTAssertNil(breakpoint.message, @"the session that bound it says");
+    XCTAssertEqual(_changedFiles.count, 2u);
+
+    [_store sessionDidEnd:page];
+    XCTAssertFalse(breakpoint.verified, @"what the other session said, again");
+    XCTAssertEqualObjects(breakpoint.message, @"No code at this line.");
+    [_store sessionDidEnd:server];
+    XCTAssertTrue(breakpoint.verified, @"no session says otherwise");
     XCTAssertNil(breakpoint.message);
+    XCTAssertEqual(_changedFiles.count, 4u);
+
+    [_store setBreakpoint:breakpoint verified:NO message:@"x" inSession:server];
+    [_store setBreakpoint:breakpoint enabled:NO];
+    XCTAssertTrue(breakpoint.verified, @"disabled: no adapter's to bind");
 }
 
 // ---------------------------------------------------------------------------

@@ -32,6 +32,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// the SDK on macOS, and the folder's own headers.
 + (NSArray<NSString *> *)fallbackCompileFlagsForProject:(UDProject *)project;
 
+/// The build system that says how @a project's files compile (Xcode's, and
+/// GNUstep make's on GNUstep): the chosen scheme's, else the first of the
+/// project's, so a scheme of another language's chosen (a web application
+/// beside the server) leaves clangd as it was; nil: none does.
++ (nullable UDBuildSystem *)compilingBuildSystemOfProject:(UDProject *)project;
+
 @end
 
 NS_ASSUME_NONNULL_END

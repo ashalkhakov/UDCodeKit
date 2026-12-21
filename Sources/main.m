@@ -11,7 +11,7 @@
 #import <UDCodeKit/UDCodeKit.h>
 
 int main(int argc, const char * argv[]) {
-    // Started as the demo's debug adapter (Debug > Run starts UDCode so):
+    // Started as the demo's debug adapter (Product > Run starts UDCode so):
     // no application, its standard input and output.
     if (argc > 1 && [UDDemoDebugAdapterOption isEqualToString:[NSString stringWithUTF8String:argv[1]]]) {
         @autoreleasepool {

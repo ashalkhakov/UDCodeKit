@@ -19,10 +19,10 @@ embedded: UDCode is one app on it, Quarry (UDQuakeTools) another.
 | **Language features** | an extension starts a server with `vscode-languageclient` | the bundle names the server's command; the host starts it (`LSPKit`), one per project and command | same protocol (LSP) |
 | **Debugging** | `contributes.debuggers` and a debug adapter per session | a bundle's `UDDebugger`s (CFamily's lldb-dap and gdb), a language mode's adapter (idScript's), or the project's command; `UDDebugSession` per session | same protocol (DAP) and behaviour; Xcode's views |
 | **Tests** | the Testing API: extensions' test controllers find and run tests | a build system's and the bundles' `UDTestRunner`s find, run and read them; the Test navigator, as Xcode's | same split |
-| **Launch configurations** | `launch.json`: named configurations, a dropdown | VS Code's `launch.json` as it is (Debug › Launch Configuration); without one, `run` in `.udcode/settings.json`, inferred where it can be | same, and less to write |
+| **Launch configurations** | `launch.json`: named configurations, a dropdown | VS Code's `launch.json` as it is (Product › Scheme › Launch Configuration); without one, `run` in `.udcode/settings.json`, inferred where it can be | same, and less to write |
 | **Build** | `tasks.json`, problem matchers (`$gcc`) | VS Code's `tasks.json` as it is (the default build task, Run Task); without one, the project's build command; gcc/clang diagnostics parsed (`UDBuildRunner`) | same, one matcher |
 | **Settings** | `.vscode/settings.json`, `tasks.json`, `launch.json`, user settings | `tasks.json` and `launch.json` read; `.udcode/settings.json` for what they don't say, with `"macos"`/`"gnustep"` sections; the rest guessed from the folder | VS Code's files, and less to write |
-| **Workspace** | a folder, or several (multi-root), and `.code-workspace` files | a folder (File › Open Folder…), or files in a window (`.udworkspace`) | no multi-root yet |
+| **Workspace** | a folder, or several (multi-root), and `.code-workspace` files | a folder (File › Open…), or files in a window (`.udworkspace`) | no multi-root yet |
 | **Files** | Explorer, file watching | the file navigator; the folder watched (FSEvents, inotify), open files read again | same |
 
 ## Where we follow VS Code, and why

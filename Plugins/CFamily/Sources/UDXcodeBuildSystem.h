@@ -30,6 +30,13 @@ NS_ASSUME_NONNULL_BEGIN
 /// Its .xcscheme, as libs-xcode reads it.
 @property (nonatomic, readonly) XCScheme *xcodeScheme;
 
+/// Its Run options are its .xcscheme's launch action's, as Xcode's scheme
+/// editor shows and writes them (CommandLineArguments, EnvironmentVariables,
+/// each with its isEnabled), those turned off kept; a scheme no file holds
+/// (one the tool makes up) has the folder settings' section as every scheme.
+- (UDSchemeRunOptions *)runOptions;
+- (BOOL)saveRunOptions:(UDSchemeRunOptions *)options error:(NSError **)error;
+
 @end
 
 @interface UDXcodeBuildSystem : UDBuildSystem
